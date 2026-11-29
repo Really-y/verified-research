@@ -61,6 +61,8 @@ sual
 | İstinad izləmə | tapılan səhifələrdəki linklər, 1–2 addım dərinliyə qədər | skriptdə |
 | GDELT (dünya xəbərləri), Common Crawl | çox böyük həcm | **bu konteynerdən əlçatmaz** (bağlantı kəsildi); başqa mühitdə yenidən sınamaq |
 
+**Çox motorlu axtarış, açarsız (həyata keçirilib: `scripts/searx_search.py`, `docs/searxng.md`).** Yerli SearXNG vasitəsilə Yandex, Bing, DuckDuckGo, Naver və region motorları. Ölçü (2026-11-29): 4 sorğu (az/ru/en) 184 unikal URL və 131 domen verdi; motorlar demək olar ki üst-üstə düşmür, cəmi 2 URL ortaqdır. Google, Brave və Mojeek bulud IP-sindən bloklandı.
+
 **Ödənişli veb axtarış API-si** (Brave, Tavily, Serper və s.) seçimlidir və `.env`-dəki açarla qoşulur. O olmadan ümumi vebdən URL axını agentin `WebSearch`-ü ilə məhdudlaşır: hər sorğuya təxminən 10 nəticə. Elmi, statistik və rəsmi mənbələrdə minlərlə sənəd isə açarsız da əldə edilir.
 
 ### 3.2 Endirmə qaydaları

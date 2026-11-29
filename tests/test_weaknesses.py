@@ -133,4 +133,30 @@ st, _, note, _ = R2.page(old)
 ok(st == 403 and "source_page" in note, "source_page olmadan imzalı link üçün aydın göstəriş verilir")
 srv.shutdown()
 
+# 12. SearXNG: söndürülmüş motorun yerinə defolt motorların nəticəsi səssizcə gəlirdi (real sınaqda tapıldı)
+import json as _json, io as _io
+import searx_search as SX
+class SXH(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        q = dict(urllib.parse.parse_qsl(urllib.parse.urlsplit(self.path).query))
+        e = q.get("engines")
+        if e == "yandex":
+            body = {"results": [{"url": "https://stat.gov.az/a", "engines": ["yandex"]},
+                                {"url": "https://x.example/b", "engines": ["google cse"]}], "unresponsive_engines": []}
+        elif e == "google":
+            body = {"results": [], "unresponsive_engines": [["google", "CAPTCHA"]]}
+        else:
+            body = {"results": [{"url": "https://stat.gov.az/a", "engines": [e]}], "unresponsive_engines": []}
+        b = _json.dumps(body).encode()
+        self.send_response(200); self.send_header("Content-Type", "application/json"); self.end_headers(); self.wfile.write(b)
+import urllib.parse
+sx = http.server.HTTPServer(("127.0.0.1", 0), SXH)
+threading.Thread(target=sx.serve_forever, daemon=True).start()
+res, st = SX.search(["q1", "q2"], ["yandex", "google", "bing"], "http://127.0.0.1:%d" % sx.server_port, delay=0, log=_io.StringIO())
+ok([r["url"] for r in res] == ["https://stat.gov.az/a"], "başqa motordan gələn nəticə qəbul edilmir")
+ok(res[0]["engines"] == ["bing", "yandex"], "eyni URL bir neçə motordan gəlsə birləşdirilir")
+ok(st["google"]["status"].startswith("bloklandı") and st["google"]["results"] == 0, "CAPTCHA verən motor işləmə boyunca atlanır")
+sx.shutdown()
+
 print("KEÇDİ   zəif yerlər (%d yoxlama)" % n)
