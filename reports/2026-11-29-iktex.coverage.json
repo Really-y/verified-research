@@ -1,0 +1,94 @@
+{
+ "type": [
+  "company",
+  "due_diligence"
+ ],
+ "items": {
+  "identity": {
+   "status": "partial",
+   "searched": [
+    "iktex.az saytı: ad və ünvan var, VÖEN yoxdur",
+    "e-taxes.gov.az kommersiya reyestri: HTTP 403",
+    "mp.kz və ets-tender.kz: VÖEN kimi 1401144091 (rəsmi təsdiqsiz)"
+   ]
+  },
+  "registration": {
+   "status": "partial",
+   "searched": [
+    "e-taxes.gov.az: 403, taxes.gov.az: vaxt aşımı",
+    "opencorporates: 403; bizkontakte: 403",
+    "sayt: qeydiyyat tarixi yoxdur, yalnız '2006-cı ildən'"
+   ]
+  },
+  "ownership": {
+   "status": "not_found",
+   "searched": [
+    "e-taxes.gov.az kommersiya reyestri: 403",
+    "opencorporates, B2B kataloqları, media axtarışı: təsisçi göstərilmir",
+    "şirkətin saytı və təqdimatı: sahiblik yazılmayıb"
+   ]
+  },
+  "financials": {
+   "status": "not_found",
+   "searched": [
+    "şirkət saytı və təqdimatı: maliyyə hesabatı yoxdur",
+    "Maliyyə Hesabatlılığı portalı və media axtarışı ('İKTEX gəlir', 'dövriyyə'): tapılmadı",
+    "MMC olduğu üçün maliyyə hesabatının açıq dərci tələb olunmaya bilər"
+   ]
+  },
+  "business_model": {
+   "status": "found"
+  },
+  "market_position": {
+   "status": "partial",
+   "searched": [
+    "media və tender axtarışı: yalnız DİN süni zəka tenderi",
+    "vendor tərəfdaş kataloqları: UiPath, Apinizer təsdiqlənir; Red Hat, Dynatrace, Microsoft, H3C təsdiqlənmir",
+    "bazar payı haqda heç bir mənbə tapılmadı"
+   ]
+  },
+  "management": {
+   "status": "partial",
+   "searched": [
+    "şirkətin 'Haqqımızda' səhifəsi və xəbəri: Ülvi Babaşov, İsmayıl Hüseynli",
+    "reyestrdə qeydiyyatdakı direktor yoxlanmadı (e-taxes 403)",
+    "LinkedIn və media: Qabil Qasımovun rolu yalnız şirkətin öz xəbərindən"
+   ]
+  },
+  "legal_issues": {
+   "status": "partial",
+   "searched": [
+    "e-mehkeme.gov.az: vaxt aşımı",
+    "veb axtarış 'İKTEX məhkəmə / iddia / qərar' (az, ru, en): heç nə tapılmadı",
+    "publika.az-da 'İmprotex' adlı başqa şirkət haqqında yazı: iktex ilə əlaqəsi yoxdur"
+   ]
+  },
+  "litigation": {
+   "status": "partial",
+   "searched": [
+    "e-mehkeme.gov.az: vaxt aşımı",
+    "veb axtarış (az, ru, en): heç nə tapılmadı"
+   ]
+  },
+  "sanctions": {
+   "status": "found"
+  },
+  "licenses": {
+   "status": "partial",
+   "searched": [
+    "ISO sertifikatları: UAF reyestrində 9001 və 27001 Active; 10002 IRQAO-da (ASCB akkreditasiyası, IAF-da tapılmadı)",
+    "dövlət lisenziyası (məsələn, kriptoqrafiya, informasiya təhlükəsizliyi) reyestri: axtarılmadı/əlçatan deyil",
+    "e-taxes.gov.az: 403"
+   ]
+  },
+  "media": {
+   "status": "found"
+  },
+  "claims_vs_evidence": {
+   "status": "found"
+  },
+  "risks": {
+   "status": "found"
+  }
+ }
+}

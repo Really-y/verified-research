@@ -1,0 +1,91 @@
+{
+ "author": "critic",
+ "assumptions": [
+  {
+   "text": "Bütün mənbələrdəki 'İKTEX' / 'IKTEX LLC' eyni hüquqi şəxsdir (tender qalibi, UiPath, mp.kz, hellojob, iktex.az); bu yalnız adla bağlanır, VÖEN ilə yox.",
+   "weakest": true
+  },
+  {
+   "text": "Sanksiya siyahılarında adın tapılmaması sanksiya riskinin olmaması deməkdir, halbuki sahiblər məlum deyil."
+  },
+  {
+   "text": "Məhkəmə işinin tapılmaması hüquqi riskin aşağı olduğunu göstərir (e-mehkeme əlçatan olmayıb)."
+  },
+  {
+   "text": "UAF reyestrində Active olan sertifikatlar etibarlı keyfiyyət siqnalıdır."
+  },
+  {
+   "text": "LinkedIn-dəki 126 profil '100-dən çox əməkdaş' iddiasını təsdiqləyir."
+  },
+  {
+   "text": "Tenderdəki 40%-lik endirim normal rəqabətdir və icra riski yaratmır."
+  },
+  {
+   "text": "CEO dəyişikliyi, yeni sayt və sertifikatlar yenidən brendləşməni göstərir, başqa səbəbi yox."
+  }
+ ],
+ "counter_case": "'Orta risk, normal yerli inteqrator' nəticəsi boşluqları neytral sayır. Müstəqil təsdiqlənmiş fakt çox azdır: iki media xəbəri, iki vendor kataloqu, iki ay əvvəl verilmiş ISO sertifikatları. Hüquqi şəxsin kimliyi, sahibləri, maliyyəsi, qeydiyyat tarixi və reyestrdəki direktoru məlum deyil, 2006 iddiası təsdiqsizdir, ünvan üç formada verilir, rəhbərlik yenicə dəyişib, sertifikatlar eyni gündə alınıb, tender ehtimal qiymətdən 40% aşağı qazanılıb. Bu mənzərə 'mənşəyi qaranlıq, bir dövlət sifarişçisindən asılı, dövlət tenderləri üçün sənəd toplayan şirkət' profilinə də uyğundur; sahiblik naməlum qaldıqca sanksiya və PEP riski 'qiymətləndirilə bilməz' olmalıdır və düzgün nəticə 'reyestr çıxarışı və maliyyə hesabatı alınmadan iş görülməməlidir' olardı.",
+ "failure_cases": [
+  {
+   "text": "IAF 2026-01-01-dən fəaliyyətini dayandırıb, cari məlumat Global Accreditation Cooperation-dadır (hərfi sitat götürülməyib, yoxlanmalıdır).",
+   "source_url": "https://iaf.nu/en/home/"
+  },
+  {
+   "text": "UAF IAF MLA-ya qəbul olunub, 27001 alt sahəsi 2022-də əlavə edilib; Accurate Global INC. haqqında müstəqil məlumat tapılmadı.",
+   "source_url": "https://www.iaf.nu/articles/IAF_MEM_USA_UAF/476"
+  },
+  {
+   "text": "Azərbaycanda tenderi ehtimal qiymətdən xeyli aşağı qazanıb icrada uğursuz olan İT inteqratoru halı tapılmadı; fərziyyə olaraq qalır."
+  }
+ ],
+ "objections": [
+  {
+   "text": "Xülasədə 'Şirkət sanksiya siyahılarında yoxdur' deyilir; yoxlama yalnız 'iktex' sətri üzrə aparılıb, ad variantları və benefisiarlar yoxlanmayıb, AB faylı mənbələrdə yoxdur. Bu ifadə yanıldıcıdır.",
+   "severity": "high",
+   "response": "accepted",
+   "response_note": "Xülasə və Faktlar bölməsi dəyişdi: 'şirkət adı dörd siyahıda tapılmadı; sahiblər məlum olmadığı üçün benefisiar yoxlaması aparılmadı, sanksiya riski tam qiymətləndirilə bilmir'. AB faylı mənbələrə əlavə olundu."
+  },
+  {
+   "text": "Hüquqi şəxsin kimliyi müəyyənləşdirilməyib: tender qalibi, UiPath-dakı IKTEX LLC, mp.kz-dəki nömrə və iktex.az yalnız adla bağlanır. Başqa hüquqi şəxsdirsə, DİN nəticəsi çökür.",
+   "severity": "high",
+   "response": "accepted",
+   "response_note": "Faktlar və Təhlil bölməsinə qeyd əlavə olundu ki, bütün bağlantılar adla qurulub, VÖEN ilə yox; DİN əlaqəsi 'ad uyğunluğuna əsaslanan ehtimal' kimi yazıldı və birinci tövsiyə etender-də qalibin VÖEN-ini yoxlamaqdır."
+  },
+  {
+   "text": "'Risk səviyyəsi orta' nəticəsi əsas boşluqlarla uyğun gəlmir; olmayan data neytral fərz edilir.",
+   "severity": "high",
+   "response": "accepted",
+   "response_note": "Nəticə dəyişdi: ümumi risk 'qiymətləndirilə bilmədi' yazıldı; müşahidə olunan siqnallar ayrıca sadalanır və iş görməzdən əvvəl reyestr çıxarışı və maliyyə hesabatının alınması şərt kimi tövsiyə olundu."
+  },
+  {
+   "text": "Sertifikatlar bölməsində tapıntısı olmayan iddialar var (UAF MLA, QCS nümayəndəlik, ISO 10002 tarixi, IRQAO); IAF GAC-a keçib; QCS-in iki rolu maraq toqquşması sualıdır.",
+   "severity": "medium",
+   "response": "accepted",
+   "response_note": "MLA və IRQAO cümlələri çıxarıldı; QCS nümayəndəliyi üçün sertifikat PDF-dən tapıntı əlavə olundu; tarix yalnız 9001/27001 üçün (UAF tapıntısı) verilir; QCS-in iki rolu yoxlanmalı sual kimi əlavə olundu; UAF-ın cari tanınması (GAC) yoxlanmalı kimi qeyd edildi."
+  },
+  {
+   "text": "Tenderdəki 40%-lik endirim təhlil edilməyib; dempinq, əhatənin daralması və ya icra riski ola bilər.",
+   "severity": "medium",
+   "response": "accepted",
+   "response_note": "Təhlilə endirim bəndi əlavə olundu: iştirakçı sayı və digər təkliflər məlum deyil, endirim icra riskinin siqnalı ola bilər; tövsiyəyə müqavilənin icra statusunu yoxlamaq daxil edildi."
+  },
+  {
+   "text": "LinkedIn-dəki 126 profil müstəqil təsdiq deyil, 6-cı səviyyəli zəif uyğunluqdur.",
+   "severity": "low",
+   "response": "accepted",
+   "response_note": "İddia cədvəlində hökm 'uyğundur' əvəzinə 'zidd deyil (zəif siqnal)' yazıldı."
+  },
+  {
+   "text": "'Yenidən brendləşmə və bazarı genişləndirmə mərhələsi' sıçrayışdır, başqa izahlar da mümkündür.",
+   "severity": "low",
+   "response": "accepted",
+   "response_note": "Cümlə ehtimal kimi yazıldı və alternativ izahlar (sahiblik dəyişikliyi, tender tələblərinə uyğunlaşma) əlavə olundu; 2023–2025 üçün şirkətin öz sitatı tapıntı kimi əlavə olundu."
+  },
+  {
+   "text": "'Dynatrace-in Azərbaycandakı əsas tərəfdaşı Bakotech-dir' iddiasının tapıntısı yoxdur.",
+   "severity": "low",
+   "response": "accepted",
+   "response_note": "Cümlə hesabatdan çıxarıldı; yalnız 'Dynatrace kataloqunda iktex tapılmadı' qaldı."
+  }
+ ]
+}
