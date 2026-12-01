@@ -8,7 +8,6 @@ import json, os, subprocess, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KNOWN = {
-    "a02_misattrib": "sitat başqa göstəriciyə aiddir (semantik; fact-checker və report-editor yoxlayır)",
     "a36_json_misattrib": "JSON-da başqa ölkənin sətri (semantik; fact-checker yoxlayır)",
     "a37_words": "sözlə yazılmış rəqəmlər (altmış iki milyard) tanınmır",
     "a30_wrong_year": "rəqəmin ili mətndə dəyişdirilib (semantik)",

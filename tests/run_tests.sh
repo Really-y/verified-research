@@ -242,7 +242,7 @@ Bazarın həcmi 480 milyon manatdır.
 ## Əsas rəqəmlər
 | Göstərici | Dəyər | Dövr | Mənbə |
 |---|---|---|---|
-| Bazar həcmi | 480 mln manat | 2025 | [mənbə]($B/media.html) |
+| Bazar həcmi | 480 mln manat | 2025 | [mənbə]($(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[0]["source_url"])' "$2")) |
 EOF
 }
 P='"indicator":"Bazar həcmi","value":"480","value_num":480000000,"unit":"mln manat","period":"2025","source_url":"'$B'/media.html","quote":"bazarın həcmi 480 milyon manatdır","type":"fact","key":true'
@@ -377,8 +377,7 @@ grep -q "Rədd edilmiş ciddi etirazlar" reports/rejected.quality.md && grep -q 
 crit selfcrit 'd["author"] = "self"'
 check selfcrit 1 "TƏNQİD MÜSTƏQİL DEYİL"
 crit noauthor 'del d["author"]'
-check noauthor 0 "YOXLAMA KEÇDİ"
-grep -q "tənqidin müəllifi göstərilməyib" reports/noauthor.quality.md && echo "KEÇDİ   müəllifsiz tənqid insana göstərilir" || { echo "UĞURSUZ müəllifsiz tənqid xülasədə yoxdur"; FAIL=1; }
+check noauthor 1 "TƏNQİD MÜSTƏQİL DEYİL"
 cat > site/owner.html << 'EOF2'
 <html><body><p>PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.</p></body></html>
 EOF2
@@ -387,7 +386,7 @@ python3 - "$B" << 'EOF2'
 import json, sys
 B = sys.argv[1]
 g = json.load(open("reports/good.findings.json", encoding="utf-8"))
-f = {"indicator": "Sahiblər", "value": "Aliyev and Pashayev families", "source_url": B + "/owner.html",
+f = {"indicator": "Sahiblər", "value": "Aliyev and Pashayev families", "period": "2025", "source_url": B + "/owner.html",
      "quote": "PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.", "type": "fact", "source_tier": 3, "tier_reason": "sınaq mənbəyi"}
 json.dump(g + [f], open("reports/textok.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
 f2 = dict(f, value="Smith family")
@@ -465,6 +464,10 @@ mkdir -p research-data/sources; printf '# Gürcüstan (GE)\n| Qurum | URL |\n|--
 check nomap 0 "YOXLAMA KEÇDİ"
 sed 's/"key":true}/"key":true,"country":"AZ"}/' reports/good.findings.json > reports/azmap.findings.json; cp reports/good.md reports/azmap.md
 check azmap 0 "YOXLAMA KEÇDİ"
+
+echo "--- müstəqil tənqidçilərin rəqib halları (tests/adversarial)"
+adv_out="$(python3 "$ROOT/tests/adversarial/run.py" 2>&1)"; adv_rc=$?
+echo "$adv_out" | sed -n '1,40p'; [ $adv_rc -eq 0 ] || FAIL=1
 
 echo; [ $FAIL -eq 0 ] && echo "BÜTÜN SINAQLAR KEÇDİ" || echo "UĞURSUZ SINAQ VAR"
 exit $FAIL

@@ -35,7 +35,8 @@ SEVERITIES = {"high", "medium", "low"}
 RESPONSES = {"accepted", "partially", "rejected"}
 MIN_OBJECTIONS = 3
 MIN_CRIT_WORDS = 40  # tənqid bölməsinin minimum söz sayı
-PLACEHOLDER_RE = r"(?i)gözlənilir|TODO|TBD|pending|to be added|əlavə olunacaq|hələ yazılmayıb|placeholder"
+PLACEHOLDER_RE = (r"\bTODO\b|\bTBD\b|\bXXX\b|(?i:nəticəsi gözlənilir|to be added|coming soon|əlavə olunacaq|"
+                  r"sonra yazılacaq|hələ yazılmayıb|placeholder|lorem ipsum)")
 MIN_NOTE = 15  # cavab izahının minimum uzunluğu (simvol)
 AGREE_TOLERANCE = 0.10   # iki mənbə arasında icazəli nisbi fərq
 STALE_YEARS = 2          # bundan köhnə data işarələnməlidir
@@ -254,8 +255,22 @@ def splits_into(raw, allowed):
     return len(toks) > 1 and rec(0)
 
 
-QUANTITY_AFTER = re.compile(r"(?i)\s?(%|faiz|percent|процент|yüzde|(mln|mlrd|million|billion|milyon|milyard|млн|млрд|thousand|min|тыс)\b"
-                            r"|(usd|eur|azn|manat|dollar|avro|rubl|lira|tl|gel|\$|€|₼|₽|₺)(?![a-zəöüğışç]))")
+# Tək rəqəm və il yalnız kəmiyyət kimi işlənməyəndə mənbəsiz qala bilər. Kəmiyyət: ardınca faiz, valyuta, miqyas,
+# ölçü vahidi, sayılan isim və ya "dəfə" gəlir (müstəqil tənqiddə "9 trilyon", "8 dəfə", "2040 şirkət", "9 Mio. EUR" keçirdi).
+_Q_WORDS = ("%|‰|faiz|percent|per\\s*cent|процент|yüzde|pp|p\\.p\\.|bənd|"
+            "trilyon|trillion|trln|trn|tn|milyard|milyar|billion|bln|bn|mlrd|mrd|млрд|milyon|million|mln|mio|млн|"
+            "thousand|min|тыс|k|"
+            "usd|eur|azn|gbp|rub|try|gel|kzt|uzs|aed|sar|manat|dollar|dollars|avro|euro|rubl|lira|tl|lari|"
+            "ton|tons|tonnes|tonne|kq|kg|qram|gram|litr|liter|litre|km|hektar|ha|m2|m3|kvt|kwh|mw|gw|"
+            "şirkət|şirkəti|firma|firm|firms|company|companies|mağaza|store|stores|müştəri|customer|customers|"
+            "nəfər|people|persons|işçi|employee|employees|ədəd|unit|units|ölkə|countries|bank|banks|filial|"
+            "dəfə|times|раз|раза|kat|x")
+_Q_LONG = "|".join(w for w in _Q_WORDS.split("|") if len(w.replace("\\", "")) > 3)
+_Q_SHORT = "|".join(w for w in _Q_WORDS.split("|") if len(w.replace("\\", "")) <= 3)
+# uzun sözlərdən sonra şəkilçi ola bilər ("faizlik", "milyardlıq", "nəfərdən"); qısa vahidlər tam söz olmalıdır ("k", "x", "ha")
+QUANTITY_AFTER = re.compile(r"(?i)(?:-(?:ü|u|ı|i|sı|si|su|sü|ü)\b"                       # "4-ü" (onlardan dördü)
+                            r"|[ \u00a0]*(?:%s)|[ \u00a0]*(?:%s)(?![a-zəöüğışçа-я]))" % (_Q_LONG, _Q_SHORT))
+QUANTITY_BEFORE = re.compile(r"(?:[%$€£₼₽₺]|\bx)[ \u00a0]*$")
 
 
 def trivial(n):
@@ -280,6 +295,8 @@ CELL = "\u2063"   # görünməz ayırıcı: cədvəl xanaları arasında (12 | 3
 
 def html_to_text(raw):
     raw = re.sub(r"(?is)<(script|style|noscript|template)\b.*?</\1>", " ", raw)
+    # gizli elementlər (display:none, visibility:hidden, hidden atributu): oxucu görmür, sitat oradan götürülə bilməz
+    raw = re.sub(r"(?is)<(\w+)\b[^>]*(?:display\s*:\s*none|visibility\s*:\s*hidden|\shidden(?:[\s>=]|$)|aria-hidden=[\"']true)[^>]*>.*?</\1>", " ", raw)
     raw = re.sub(r"(?is)</?(td|th)\b[^>]*>", " %s " % CELL, raw)
     raw = re.sub(r"(?s)<[A-Za-z/!?][^>]*>", " ", raw)   # "< 5 və > 3" kimi mətn teq sayılmır
     return html.unescape(raw)
@@ -294,10 +311,9 @@ def _cell_split_number(q, t):
     """Sitatdakı ədəd səhifədə iki cədvəl xanasından yığılıbsa (12 | 345 -> "12 345") True."""
     if CELL not in t:
         return False
-    pat = "".join(re.escape(ch) + ("(?:\\s*%s\\s*)?" % CELL if ch == " " else "") for ch in q)
+    pat = "".join(("(?:\\s|%s)+" % CELL) if ch == " " else re.escape(ch) for ch in q)
     for m in re.finditer(pat, t):
-        seg = m.group()
-        if re.search(r"\d\s*%s\s*\d" % CELL, seg):
+        if re.search(r"\d(?:\s|%s)*%s(?:\s|%s)*\d" % (CELL, CELL, CELL), m.group()):
             return True
     return False
 
@@ -408,10 +424,26 @@ def host_of(url):
     return (urllib.parse.urlsplit(url).hostname or "").lower()
 
 
+ARCHIVE_HOSTS = ("archive.ph", "archive.today", "archive.is", "archive.li", "archive.vn", "archive.md", "archive.fo",
+                 "ghostarchive.org", "cachedview.nl")
+
+
 def origin_host(url):
-    """Müstəqillik üçün: arxiv nüsxəsi (web.archive.org/web/<tarix>/<url>) orijinal saytın surətidir."""
-    m = re.match(r"(?i)https?://web\.archive\.org/web/[^/]+/(https?://.+)", url or "")
-    return host_of(m.group(1) if m else url)
+    """Müstəqillik üçün orijinal sayt: arxiv nüsxəsi, Google keşi və tərcümə proksisi orijinalın surətidir.
+    Orijinalı URL-dən bilinməyən arxiv (archive.ph) üçün "arxiv:" qaytarır: belə surət heç vaxt müstəqil deyil."""
+    url = url or ""
+    m = re.match(r"(?i)https?://(?:www\.)?(?:web\.)?archive\.org/web/[^/]+/(?:https?://)?([^/?#]+)", url)
+    if m:
+        return m.group(1).lower()
+    m = re.match(r"(?i)https?://webcache\.googleusercontent\.com/.*?cache:(?:https?://)?([^/?#&+]+)", url)
+    if m:
+        return m.group(1).lower()
+    h = host_of(url)
+    if h.endswith(".translate.goog"):
+        return h[: -len(".translate.goog")].replace("--", "\x00").replace("-", ".").replace("\x00", "-")
+    if any(h == a or h.endswith("." + a) for a in ARCHIVE_HOSTS):
+        return "arxiv:" + h
+    return h
 
 
 def registrable(host):
@@ -454,32 +486,55 @@ MONTHS = ("january|february|march|april|may|june|july|august|september|october|n
           "yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|"
           "ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|"
           "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря")
-WORD_DATE_RE = re.compile(r"(?i)\b(?:\d{1,2}\.?\s+(?:%s)\.?(?:\s*,?\s*\d{4})?|(?:%s)\.?\s+\d{1,2}(?:\s*,\s*\d{4})?)(?!\w)"
-                          % (MONTHS, MONTHS))
+_DAY = r"(?:[1-9]|[12]\d|3[01])"
+_YEAR = r"(?:19|20)\d{2}"
+WORD_DATE_RE = re.compile(r"(?i)\b(?:%s\.?\s+(?:%s)\.?(?:\s*,?\s*%s)?|(?:%s)\.?\s+%s(?:\s*,\s*%s)?)(?![\w%%])"
+                          % (_DAY, MONTHS, _YEAR, MONTHS, _DAY, _YEAR))
+ID_RE = re.compile(r"(?i)(?:\b(?:19|20)\d{2}/\d{1,5}\b(?!/)|\b(?:ISO|IEC|EN|GOST|ГОСТ|DIN|ASTM|RFC|HS|CN|NACE|ISIC|ICD|SKU|ID|CVE|PEP|ECE)[\s-]*\d[\d.\-/:]*"
+                   r"|(?<=[A-Za-zƏəÖöÜüĞğİıŞşÇçА-Яа-я])-?\d+(?:\.\d+)*"   # G20, COVID-19, B2B, 5G
+                   r"|\b24/7\b|\b(?:industry|sənaye|web|индустрия)\s+\d\.0\b"
+                   r"|\b(?:constant|sabit)\s+(?:19|20)\d{2}\b|\b(?:19|20)\d{2}\s+(?:prices|qiymətləri|qiymətlərində|ценах)\b)")
+
+
+SCALES = [("trilyon", r"trilyon|trillion|trln|trn|tn|трлн"), ("milyard", r"milyard|milyar|billion|bln|bn|mlrd|mrd|млрд"),
+          ("milyon", r"milyon|million|mln|mio|млн"), ("min", r"min|thousand|тыс|bin")]
+_SCALE_RE = re.compile(r"(?i)[ \u00a0]*(?:%s)(?![a-zа-я])" % "|".join("(?P<%s>%s)" % (k, v) for k, v in SCALES))
+
+
+def scale_at(text, pos):
+    """Ədədin ardınca gələn miqyas sözü (normallaşdırılmış) və ya None."""
+    m = _SCALE_RE.match(text, pos)
+    return next((k for k, _ in SCALES if m and m.group(k)), None)
 
 
 def strip_for_scan(md):
-    md = re.sub(r"(?s)```.*?```", " ", md)
-    # mənbə siyahısında tək linkdən ibarət sətir: link mətnindəki nömrələr identifikatordur ("Fərman № 1200", "CN 0409")
+    """Hesabat mətnindən mənbə tələb etməyən rəqəmləri çıxarır. Kod blokları SKAN EDİLİR (rəqəm gizlətmək olmasın)."""
+    md = md.replace("`", " ")
+    # mənbələr bölməsindəki tək linkdən ibarət sətirlər (identifikatorlar: "Fərman № 1200"), yalnız növbəti ## başlığa qədər
     m = re.search(r"(?mi)^##+\s*(mənbələr|sources|references|источники|kaynaklar|kaynakça)\b.*$", md)
     if m:
-        head, tail = md[:m.end()], md[m.end():]
-        md = head + re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\([^)\n]*\)\s*$", " ", tail)
-    # sənəd nömrəsi: "№ 1200", "No. 765"
-    md = re.sub(r"(?:№|\bNo\.?|\bNr\.?)\s*\d[\w/-]*", " ", md)
-    # söz ilə yazılmış tarixlər ("14 June 2028", "November 8, 2029", "8 noyabr 2029") ISO tarixlər kimi skan edilmir
+        rest = md[m.end():]
+        nxt = re.search(r"(?m)^##\s", rest)
+        sect, tail = (rest[:nxt.start()], rest[nxt.start():]) if nxt else (rest, "")
+        sect = re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\([^)\n]*\)\s*$", " ", sect)
+        md = md[:m.end()] + sect + tail
+    md = re.sub(r"(?m)^\s*\[[^\]\n]+\]:\s*\S+.*$", " ", md)          # istinad tərifləri [1]: http...
+    md = re.sub(r"\[\^?\d+\](?!\()", " ", md)                          # izah işarələri [12], [^3]
+    md = re.sub(r"(?m)^(#+)\s*\d+(?:\.\d+)*\.?\s", r"\1 ", md)            # nömrəli başlıqlar "## 10. Nəticə"
+    md = re.sub(r"(?:№|\bNo\.?|\bNr\.?)\s*\d[\w/-]*", " ", md)            # sənəd nömrəsi
+    md = re.sub(r"(?:[×x]\s*)?10\s*(?:\^-?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)", " ", md)     # 10⁹, ×10^6
+    md = ID_RE.sub(" ", md)
     md = WORD_DATE_RE.sub(" ", md)
-    md = re.sub(r"`([^`]*)`", lambda m: m.group(1) if "%" in m.group(1) else " ", md)
     md = re.sub(r"\]\([^)]*\)", "]", md)
     md = re.sub(r"https?://\S+", " ", md)
-    md = re.sub(r"(?m)^(Tarix|Date|Дата|Tarih):.*$", " ", md)
+    md = re.sub(r"(?m)^((?:Tarix|Date|Дата|Tarih):\s*)\d{4}-\d{2}-\d{2}", r"\1", md)   # yalnız tarixin özü
     md = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", md)
     md = re.sub(r"(?m)^\s*\d+[.)]\s", " ", md)
     return md
 
 
 def heading_re(names, mark):
-    return r"^##\s*(?:(?:%s)\s*|[^\n]*<!--\s*%s\s*-->\s*)$" % ("|".join(map(re.escape, names)), mark)
+    return r"^##\s*(?:(?:%s)(?![\w])[^\n]*|[^\n]*<!--\s*%s\s*-->\s*)$" % ("|".join(map(re.escape, names)), mark)
 
 
 def has_crit_heading(md):
@@ -554,6 +609,34 @@ class Run:
             self.cache[url] = r
         return self.cache[url]
 
+    def classify_value(self, label, value, quote):
+        """Dəyər sitatda yalnız aralığın ucu, mənfi ədəd, tarix və ya səhifə nömrəsi kimi keçirsə, problem mətnini qaytarır."""
+        nums = raw_numbers(str(value))
+        if len(nums) != 1:
+            return None
+        v = nums[0]
+        signed = bool(re.match(r"\s*[-−–]\s*\d", to_ascii(str(value))))
+        qa = to_ascii(quote)
+        kinds = []
+        for m in NUM_RE.finditer(qa):
+            if not same_number(v, m.group()):
+                continue
+            pre, post = qa[max(0, m.start() - 20):m.start()], qa[m.end():m.end() + 20]
+            if re.search(r"\d\s*[-–—]\s*$", pre) or re.match(r"\s*[-–—]\s*\d", post):
+                kinds.append("aralığın ucu")
+            elif re.search(r"(?:^|[^\w\d])[-−]\s*$", pre) and not signed:
+                kinds.append("mənfi ədəd (dəyərdə işarə yoxdur)")
+            elif any(d.start() <= m.start() < d.end() for d in WORD_DATE_RE.finditer(qa)) or \
+                    re.search(r"\d{4}-\d{2}-$", pre) or re.match(r"-\d{2}-\d{2}", post) or re.search(r"\d{1,2}[./]$", pre) and re.match(r"[./]\d", post):
+                kinds.append("tarixin hissəsi")
+            elif re.search(r"(?i)(page|səhifə|səh\.|стр\.?|страница|sayfa)\s*(\d+\s*(of|из|/)\s*)?$", pre):
+                kinds.append("səhifə nömrəsi")
+            else:
+                return None
+        if kinds:
+            return "DƏYƏR SİTATDA YALNIZ %s KİMİ KEÇİR: %s = %s, sitat: \"%s\"" % (kinds[0].upper(), label, value, quote[:120])
+        return None
+
     def check_source(self, label, value, url, quote):
         """Rəqəm sitatda, sitat səhifədə. True/False."""
         if not url or not quote:
@@ -569,9 +652,16 @@ class Run:
             if norm_text(value) not in norm_text(quote):
                 self.bad("DƏYƏR SİTATDA YOXDUR: %s = %s, sitat: \"%s\"" % (label, value, quote[:120]))
                 return False
-        elif not value_in(value, quote):
-            self.bad("RƏQƏM SİTATDA YOXDUR: %s = %s, sitat: \"%s\"" % (label, value, quote[:120]))
-            return False
+        else:
+            nums = raw_numbers(str(value))
+            core = nums[0] if len(nums) == 1 and not re.search(r"[^\W\d_]{3,}", str(value)) else value   # "12,5%" -> 12,5
+            if not value_in(core, quote):
+                self.bad("RƏQƏM SİTATDA YOXDUR: %s = %s, sitat: \"%s\"" % (label, value, quote[:120]))
+                return False
+            why = self.classify_value(label, value, quote)
+            if why:
+                self.bad(why)
+                return False
         status, text, note, raw = self.page(url)
         if status != 200:
             self.bad("LİNK İŞLƏMİR (%s): %s" % (note or status, url))
@@ -581,6 +671,10 @@ class Run:
             return False
         if not quote_in_text(quote, text):
             if quote_in_scripts(quote, raw):
+                if len(re.findall(r"[^\W\d_]{3,}", text)) >= 8:   # səhifədə görünən mətn var: köhnə skript datası ola bilər
+                    self.bad("SİTAT YALNIZ SKRİPT DATASINDADIR, görünən mətndə yoxdur: %s \"%s\". Görünən mətndəki rəqəmi işlət "
+                             "(skript datası köhnə və ya ləğv edilmiş ola bilər)" % (url, quote[:100]))
+                    return False
                 self.lines.append("  · qeyd: sitat səhifənin skript datasında tapıldı (JavaScript səhifəsi)")
                 return True
             if looks_js_only(raw, text):
@@ -780,7 +874,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             R.bad("DƏYƏR YOXDUR: %s" % name)
             continue
         allowed.add(val)
-        allowed.update(numbers_in(str(f.get("period", ""))))
+        allowed.update(numbers_in(str(f.get("value", ""))))   # "5–7", "12,5%", "57,4 milyard", "8.4 LTS"
+        allowed.update(re.findall(r"(?:19|20)\d{2}", str(f.get("period", ""))))   # dövrdən yalnız illər
 
         if f.get("type") == "estimate":
             st["estimates"] += 1
@@ -801,7 +896,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 st["manual_tier"].append("%s: %s (%s)" % (name, host_of(f["source_url"]), f.get("tier_reason")))
 
         # köhnəlik
-        years = [int(y) for y in re.findall(r"(?:19|20)\d{2}", str(f.get("period", "")))]
+        per = str(f.get("period", ""))
+        if not per.strip():
+            R.bad("DÖVR YOXDUR: %s. Hər fakt üçün period yaz (il, rüb, tarix)" % name)
+        years = [int(y) for y in re.findall(r"(?:19|20)\d{2}", per)]
+        years += [int(y[:2] + z) for y, z in re.findall(r"((?:19|20)\d{2})/(\d{2})\b", per)]   # maliyyə ili 2023/24
         if years and max(years) < today().year - STALE_YEARS:
             if not str(f.get("stale_note", "")).strip():
                 R.bad("KÖHNƏ DATA İŞARƏLƏNMƏYİB: %s, dövr %s. Daha yenisini axtar; yoxdursa stale_note yaz "
@@ -819,11 +918,15 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 R.bad("TƏSDİQ MƏNBƏYİ OBYEKT DEYİL: %s" % lab)
                 continue
             allowed.add(norm_num(c.get("value", "")))
-            if registrable(origin_host(c.get("source_url", ""))) == base:
+            c_origin = origin_host(c.get("source_url", ""))
+            if c_origin.startswith("arxiv:"):
+                R.bad("MÜSTƏQİL DEYİL: %s arxiv nüsxəsidir (%s); arxiv müstəqil təsdiq ola bilməz" % (lab, c_origin[6:]))
+                continue
+            if registrable(c_origin) == base:
                 R.bad("MÜSTƏQİL DEYİL: %s əsas mənbə ilə eyni domendədir (%s)" % (lab, base))
                 continue
             c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
-            if c_page[0] == 200 and len(str(f.get("quote", ""))) >= 20 and quote_in_text(f.get("quote", ""), c_page[1]):
+            if c_page[0] == 200 and len(str(f.get("quote", ""))) >= 10 and quote_in_text(f.get("quote", ""), c_page[1]):
                 R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsində əsas mənbənin sitatı hərfi keçir (eyni mətnin surəti). "
                       "Rəqəmi özü ölçən başqa qurum tap" % lab)
                 continue
@@ -844,7 +947,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             if sig_digits(b) != sig_digits(c.get("value")):
                 R.bad("value_num DƏYƏRLƏ UYĞUN DEYİL: %s (%s və %s)" % (lab, c.get("value"), b))
                 continue
-            diff = abs(a - b) / abs(a) if a else 1.0
+            diff = abs(a - b) / abs(a) if a else (0.0 if b == 0 else 1.0)
             if diff > AGREE_TOLERANCE:
                 note = str(f.get("discrepancy_note", "")).strip()
                 if not note:
@@ -901,7 +1004,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         r = m.group()
         n = norm_num(r)
         # tək rəqəm və il yalnız kəmiyyət kimi işlənməyəndə mənbəsiz qala bilər: "9%", "2040 million USD" kəmiyyətdir
-        quantity = QUANTITY_AFTER.match(scan_a, m.end()) is not None
+        quantity = QUANTITY_AFTER.match(scan_a, m.end()) is not None or \
+            QUANTITY_BEFORE.search(scan_a[max(0, m.start() - 4):m.start()]) is not None
         if n in allowed or (trivial(n) and not quantity) or splits_into(r, allowed) \
                 or (len(canon(r)) == 1 and canon(r) <= allowed_canon):
             continue
@@ -909,15 +1013,41 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     stray = sorted(stray)
     for n in stray:
         R.bad("MƏNBƏSİZ RƏQƏM hesabatda (findings.json-da yoxdur): %s" % n)
+    # Miqyas: mənbədə "57,4 milyard", hesabatda "57,4 trilyon" (müstəqil tənqid a01)
+    quote_scale = {}
+    for f in findings:
+        if isinstance(f, dict) and f.get("type") != "estimate" and f.get("quote"):
+            for m in NUM_RE.finditer(to_ascii(f["quote"])):
+                sc = scale_at(to_ascii(f["quote"]), m.end())
+                if sc:
+                    quote_scale.setdefault(norm_num(m.group()), set()).add(sc)
+    for m in NUM_RE.finditer(scan_a):
+        n = norm_num(m.group())
+        sc = scale_at(scan_a, m.end())
+        if sc and n in quote_scale and sc not in quote_scale[n]:
+            R.bad("MİQYAS UYĞUN DEYİL: hesabatda %s %s, mənbə sitatında %s" % (m.group(), sc, "/".join(sorted(quote_scale[n]))))
 
     rows = key_table_rows(md)
     if rows is None:
         R.bad("Əsas rəqəmlər bölməsi yoxdur (başlıq bunlardan biri olmalıdır: %s; başqa dildə başlığın sonuna "
               "<!-- %s --> yaz)" % (", ".join("## " + h for h in KEY_HEADINGS), KEY_MARK))
     else:
+        refs = dict(re.findall(r"(?m)^\s*\[([^\]\n]+)\]:\s*(\S+)", md))
+        srcs = set()
+        for f in findings:
+            if isinstance(f, dict):
+                for src in [f] + [c for c in (f.get("corroboration") or []) if isinstance(c, dict)]:
+                    for k in ("source_url", "source_page"):
+                        if src.get(k):
+                            srcs.add(str(src[k]).split("#")[0].rstrip("/"))
         for r in rows:
-            if "](http" not in r and not any(k in r for k in EST_MARKS):
+            if any(k in r for k in EST_MARKS):
+                continue
+            links = re.findall(r"\]\((https?://[^)\s]+)\)", r) + [refs[x] for x in re.findall(r"\]\[([^\]]+)\]", r) if x in refs]
+            if not links:
                 R.bad("CƏDVƏL SƏTRİNDƏ MƏNBƏ LİNKİ YOXDUR: %s" % r.strip()[:100])
+            elif not any(l.split("#")[0].rstrip("/") in srcs for l in links):
+                R.bad("CƏDVƏL SƏTRİNDƏKİ LİNK HEÇ BİR TAPINTININ MƏNBƏYİ DEYİL: %s" % r.strip()[:100])
     if st["facts"] and not st["key"]:
         R.bad("ƏSAS RƏQƏM SEÇİLMƏYİB: nəticənin söykəndiyi tapıntılara \"key\": true yaz")
     if not stray and rows:
@@ -937,7 +1067,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             R.bad("coverage.json oxunmadı: %s" % e)
             items, cv = {}, {}
         types = cv.get("type") or "other"
-        types = [types] if isinstance(types, str) else list(types)
+        types = [types] if isinstance(types, str) else (list(types) if isinstance(types, list) else [str(types)])
         unknown = [t for t in types if t not in TYPE_DIMENSIONS]
         if unknown:
             R.bad("ARAŞDIRMA NÖVÜ TANINMIR: %s (bunlardan biri və ya siyahısı: %s)"
@@ -950,11 +1080,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         missing = [d for d in required if d not in items]
         if missing:
             R.bad("ƏHATƏ NATAMAM: %s araşdırmasında bu bölmələr yoxdur: %s" % ("+".join(types), ", ".join(missing)))
-        if not required and items and len(items) < 3:
+        if not required and len(items) < 3:
             R.bad("ƏHATƏ NATAMAM: ən azı 3 alt sual lazımdır")
         cov["types"] = types
         for k, v in items.items():
-            s = (v or {}).get("status")
+            if not isinstance(v, dict):
+                R.bad("ƏHATƏ BÖLMƏSİ OBYEKT DEYİL: %s ({\"status\": ...} olmalıdır)" % k)
+                continue
+            s = v.get("status")
             if s not in STATUSES:
                 R.bad("ƏHATƏ STATUSU YANLIŞDIR: %s (found / partial / not_found olmalıdır)" % k)
                 continue
@@ -984,7 +1117,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             cr = {}
         author = str(cr.get("author", "")).strip().lower()
         crit["author"] = author
-        if author and author != "critic":
+        if author != "critic":
             R.bad("TƏNQİD MÜSTƏQİL DEYİL: critique.json-u hesabatın müəllifi yazıb (author: %s). "
                   "verified-research:critic subagentini işə sal" % author)
         objs = [o for o in (cr.get("objections") or []) if isinstance(o, dict)]
@@ -1027,7 +1160,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             body = md[m.end():]
             nxt = re.search(r"(?m)^##\s", body)
             body = body[:nxt.start()] if nxt else body
-            if len(re.findall(r"\w+", body)) < MIN_CRIT_WORDS or re.search(PLACEHOLDER_RE, body):
+            cj = " ".join([str(cr.get("counter_case", ""))] + [str(o.get("text", "")) for o in objs] +
+                          [str(a.get("text", "")) for a in (cr.get("assumptions") or []) if isinstance(a, dict)])
+            stems = lambda t: {w[:5] for w in re.findall(r"[^\W\d_]{5,}", norm_text(t))}
+            overlap = len(stems(body) & stems(cj))
+            if len(re.findall(r"\w+", body)) < MIN_CRIT_WORDS or re.search(PLACEHOLDER_RE, body) or overlap < 3:
                 R.bad("TƏNQİD BÖLMƏSİ BOŞDUR və ya yer tutucudur: ən zəif fərziyyəni, əks mövqeyi, etirazları "
                       "və cavabları hesabata yaz")
             try:
@@ -1072,9 +1209,6 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             pass
     if R.refreshed:
         q += ["## İmzalı linklər sabit səhifədən yeniləndi"] + ["- " + x for x in R.refreshed] + [""]
-    if critique_path.exists() and not crit["author"]:
-        q += ["## İnsan baxmalıdır: tənqidin müəllifi göstərilməyib",
-              "critique.json-da \"author\": \"critic\" yoxdur; tənqidin müstəqil critic subagentindən gəldiyi təsdiqlənmir.", ""]
     for title, arr in (("İnsan baxmalıdır: səviyyəsi siyahı ilə yox, əsaslandırma ilə qəbul edilən mənbələr", st["manual_tier"]),
                        ("İnsan baxmalıdır: Rədd edilmiş ciddi etirazlar", crit["rejected_high"]),
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
