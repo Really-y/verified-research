@@ -15,7 +15,9 @@ Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 
 Qaydalar:
 - Hesabatdakı hər rəqəm `findings.json`-dakı bir tapıntıya uyğun gəlməlidir (eyni yazılışla).
-- Əsas rəqəmlər cədvəlində hər sətirdə mənbə linki olmalıdır.
+- Əsas rəqəmlər cədvəlində hər sətirdə mənbə linki olmalıdır və bu link `findings.json`-dakı tapıntının `source_url`-u (və ya təsdiq mənbəyinin URL-i) olmalıdır; başqa səhifəyə link skript tərəfindən rədd edilir.
+- Hesabat mətnindəki hər rəqəm tapıntıdan gəlir; kod blokunda və ya `inline code`-da olan rəqəmlər də yoxlanılır. Kəmiyyət kimi işlənən tək rəqəm də ("8 dəfə", "3 milyard", "9%") tapıntı tələb edir. Metodoloji saylar ("3 ssenari", "12 bölmə") və illər sərbəstdir.
+- Tənqid bölməsində `critique.json`-dakı ən zəif fərziyyəni, əks mövqeyi və etirazları öz sözlərinlə yaz; hesabatı tənqiddən **sonra** yenidən yaz (skript köhnə hesabatı rədd edir).
 - Faktları, təhlili və tövsiyələri ayrı bölmələrdə saxla.
 - Tapılmayan data boşluqlar bölməsində yazılır; `coverage.json`-dakı hər `partial` və `not_found` bölmə orada görünməlidir.
 - Əsas rəqəm iki mənbədə fərqlidirsə, hər ikisini göstər.
