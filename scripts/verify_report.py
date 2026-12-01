@@ -1216,7 +1216,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             import sqlite3
             cdb = sqlite3.connect(str(corpus))
             scanned = cdb.execute("select count(*) from docs").fetchone()[0]
-            okd, doms = cdb.execute("select count(*), count(distinct domain) from docs where status = 200 and text_len > 200").fetchone()
+            okd, doms = cdb.execute("select count(*), count(distinct domain) from docs where status = 200 and text_len > 200 and kind != 'off-topic'").fetchone()
             nq = cdb.execute("select count(*) from queries").fetchone()[0]
             cited = {f.get("source_url") for f in findings if isinstance(f, dict) and f.get("source_url")}
             q.insert(len(q) - 1,

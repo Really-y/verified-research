@@ -22,7 +22,8 @@ TIER_W = {1: 1.0, 2: 0.9, 3: 0.7, 4: 0.6, 5: 0.5, 6: 0.3, None: 0.55}
 
 
 def terms(q):
-    return list(dict.fromkeys(w for w in re.findall(r"\w+", q.lower()) if len(w) > 1))[:24]
+    q = str(q).replace("İ", "I").replace("\u0307", "").lower()
+    return list(dict.fromkeys(w for w in re.findall(r"\w+", q) if len(w) > 1))[:24]
 
 
 def fts_query(q):
@@ -61,8 +62,8 @@ def search(db, query, section=None, k=30, per_doc=2, per_domain=6):
     fq = " AND ".join('"%s"' % w for w in must) if len(must) == 2 else fts_query(query)
     if must and len(must) == 2:
         n_must = db.execute("select count(*) from passages where passages match ?", (fq,)).fetchone()[0]
-        if n_must < min(k, 5):   # çox azdırsa, ən nadir bir söz məcburi, qalanları seçimli
-            fq = '"%s"' % must[0]
+        if n_must < min(k, 5):   # çox azdırsa, bütün sözlər seçimli (bir nadir söz axtarışı ələ keçirməsin)
+            fq = fts_query(" ".join(content or words))
     sql = ("select bm25(passages) as s, p.text, d.url, d.domain, d.title, d.kind, p.n from passages p "
            "join docs d on d.id = p.doc_id where passages match ? %s order by s limit ?")
     args = [fq]
@@ -118,8 +119,13 @@ def variants(value):
             sig = re.sub(r"\D", "", txt).lstrip("0")
             orig = re.sub(r"\D", "", next(iter(c))).lstrip("0")
             # ən azı 3 əhəmiyyətli rəqəm və ilk 2 rəqəm eyni ("99800" -> "100" variantı atılır)
-            if len(sig) >= 3 and sig[:2] == orig[:2]:
+            if (len(sig) >= 4 or ("." in txt and len(sig) >= 3)) and sig[:2] == orig[:2]:
                 out.append(txt)
+    # eyni dəqiq dəyərin başqa yazılışları: 1399043.46 = 1 399 043,46 = 1,399,043.46
+    ip, _, fr = next(iter(c)).partition(".")
+    grp = "{:,}".format(int(ip)) if ip.isdigit() else ip
+    for sep, dec in ((" ", ","), (",", "."), (".", ",")):
+        out.append(grp.replace(",", sep) + (dec + fr if fr else ""))
     return list(dict.fromkeys(out))
 
 
@@ -130,6 +136,8 @@ def corroborate(db, value, exclude=None, limit=20, context=None):
     if len("".join(re.findall(r"\d+", V.to_ascii(value)))) < 4:
         raise SystemExit("dəyər çox qısadır (%s): ən azı 4 rəqəmli, fərqləndirici dəyər ver; qısa ədədlər təsadüfən uyğun gəlir" % value)
     ctx = [w for w in re.findall(r"\w+", (context or "").lower()) if len(w) > 2]
+    if exclude and "://" in exclude:
+        exclude = V.origin_host(exclude)
     ex = V.registrable(exclude.split(":")[0]) if exclude else None
     out, seen, ctxs = [], set(), []
     trusted = V.load_trusted()
@@ -146,7 +154,7 @@ def corroborate(db, value, exclude=None, limit=20, context=None):
         except sqlite3.OperationalError:
             continue
         for text, url, domain in rows:
-            reg = V.registrable(domain.split(":")[0])
+            reg = V.registrable(V.origin_host(url).split(":")[0])   # arxiv surəti orijinal saytın özüdür
             if reg == ex or reg in seen or not V.value_in(var, text):
                 continue
             if var != str(value):

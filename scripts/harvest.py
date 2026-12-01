@@ -104,7 +104,8 @@ def src_official(queries, country, per_section=2):
     qs = ["site:%s %s" % (d, q) for q in queries[:per_section] for d in doms]
     res, _ = SX.search(qs, ["bing", "duckduckgo", "yandex"], os.environ["SEARXNG_URL"], delay=1.0, log=open(os.devnull, "w"))
     keep = tuple(doms)
-    return [(r["url"], r["queries"][0].split(" ", 1)[1]) for r in res if r["domain"].endswith(keep)]
+    return [(r["url"], r["queries"][0].split(" ", 1)[1]) for r in res
+            if any(r["domain"] == d or r["domain"].endswith("." + d) for d in keep)]
 
 
 def wayback(url):
@@ -208,7 +209,7 @@ class Polite:
                     rp.parse(r.read(500_000).decode("utf-8", "replace").splitlines())
             except urllib.error.HTTPError as e:
                 # RFC 9309: 4xx (401/403 istisna) robots.txt yoxdur = icazə; 401/403 və 5xx = qadağa
-                rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403) or e.code >= 500 else [])
+                rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403, 429) or e.code >= 500 else [])
             except Exception:
                 rp.parse(["User-agent: *", "Disallow: /"])  # sayt cavab vermir: ehtiyatla qadağa sayılır
             try:
@@ -282,21 +283,41 @@ def topic_terms(queries):
     return out
 
 
+def fold(t):
+    """Türk dillərindəki İ hərfi: "İxrac".lower() = "i̇xrac" (nöqtəli), "ixrac" ilə uyğun gəlmirdi."""
+    return str(t).replace("İ", "I").replace("\u0307", "").lower()
+
+
+def _has_term(low, term):
+    """Söz başlanğıcı ilə uyğunluq (şəkilçilərə icazə): "oil" "soil"-də, "su" "results"-da keçmir."""
+    t = fold(term).strip()
+    if not t:
+        return False
+    stem = t if len(t) <= 4 else t[:max(4, min(len(t), 6))]
+    tail = r"\w*" if len(t) > 4 else r"(?!\w)"
+    return re.search(r"(?<!\w)" + re.escape(stem) + tail, low) is not None
+
+
 def on_topic(text, terms, need=2, core=None):
     """Sənəd mövzuya aiddirmi. core (planın "topic" siyahısı: məhsul/mövzu adı bir neçə dildə) verilibsə,
     onlardan ən azı biri mütləq olmalıdır; əks halda bölmə sözlərindən ən azı need-i (söz başlanğıcı ilə)."""
-    low = text.lower()
+    low = fold(text)
     if core:
-        return any(c.lower()[:6] in low for c in core)
+        return any(_has_term(low, c) for c in core)
     if not terms:
         return True
-    hits = sum(1 for t in terms if t[:6] in low)
+    hits = sum(1 for t in terms if _has_term(low, t))
     return hits >= min(need, len(terms))
 
 
 def store(db, url, status, text, note, title, kind="web", terms=None, core=None):
     text = (text or "")[:400_000]
+    if url.startswith("file://"):
+        terms, core = None, None   # istifadəçinin öz faylları mövzu süzgəcindən keçmir
     if status == 200 and (terms is not None or core) and not on_topic(text, terms, core=core):
+        prev = db.execute("select kind from docs where url = ?", (url,)).fetchone()
+        if prev and prev[0] not in ("off-topic", None):
+            return   # başqa bölmə üçün indeksdə olan sənəd "mövzudan kənar" ilə əvəz edilmir
         status, note, text = 200, "mövzudan kənar (bölmə sözləri yoxdur): indeksə salınmadı", text
         kind = "off-topic"
     prev = db.execute("select id, status, text_len from docs where url = ?", (url,)).fetchone()
@@ -309,7 +330,7 @@ def store(db, url, status, text, note, title, kind="web", terms=None, core=None)
     if status == 200 and kind != "off-topic" and len(text.split()) >= 30:
         db.execute("delete from passages where doc_id = ?", (cur.lastrowid,))
         db.executemany("insert into passages(text, doc_id, n) values(?,?,?)",
-                       [(p, cur.lastrowid, i) for i, p in enumerate(split_passages(text))])
+                       [(p.replace("İ", "I").replace("\u0307", ""), cur.lastrowid, i) for i, p in enumerate(split_passages(text))])
 
 
 def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr, topics=None, core=None):
@@ -328,10 +349,15 @@ def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr
         return ts or None
     rnd = (db.execute("select coalesce(max(round), 0) from cand").fetchone()[0] or 0) + 1
     todo, seen = [], set()
-    fresh = {u for (u,) in db.execute("select url from docs where fetched_at > ?", (time.time() - 86400,))}
+    # mövzudan kənar sayılan sənəd keşdən atlanmır: başqa bölmə üçün mövzuya aid ola bilər
+    fresh = {u for (u,) in db.execute("select url from docs where fetched_at > ? and kind != 'off-topic'", (time.time() - 86400,))}
     for url, section, source, query in cands:
         url = url.split("#")[0].strip()
-        if not url.startswith(("http", "file://")) or SKIP_EXT.search(url) or SKIP_HOST.search(urllib.parse.urlsplit(url).netloc):
+        try:
+            host = urllib.parse.urlsplit(url).netloc
+        except ValueError:
+            continue   # pozuq URL ("http://[bad") bütün toplamanı dayandırmasın
+        if not url.startswith(("http", "file://")) or SKIP_EXT.search(url) or SKIP_HOST.search(host):
             continue
         db.execute("insert or ignore into cand values(?,?,?,?,?)", (url, section, source, query, rnd))
         if url not in seen and url not in fresh:
@@ -386,7 +412,7 @@ def stats(db):
          "official_domains_ok": db.execute("select count(*) from docs d where status = 200 and exists (select 1 from cand c where c.url = d.url and c.source = 'official')").fetchone()[0],
          "off_topic": db.execute("select count(*) from docs where kind = 'off-topic'").fetchone()[0],
          "robots_blocked": db.execute("select count(*) from docs where status = -1").fetchone()[0],
-         "domains": db.execute("select count(distinct domain) from docs where status = 200").fetchone()[0],
+         "domains": db.execute("select count(distinct domain) from docs where status = 200 and kind != 'off-topic'").fetchone()[0],
          "passages": db.execute("select count(*) from passages").fetchone()[0],
          "queries": db.execute("select count(*) from queries").fetchone()[0],
          "by_source": dict(db.execute("select source, count(distinct url) from cand group by source").fetchall()),
