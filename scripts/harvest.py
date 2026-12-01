@@ -269,8 +269,36 @@ def split_passages(text, size=220, overlap=30):
     return [" ".join(words[i:i + size]) for i in range(0, max(len(words) - overlap, 1), step)]
 
 
-def store(db, url, status, text, note, title, kind="web"):
+GENERIC = set("""market bazar bazarı рынок size həcm volume growth artım export ixrac экспорт import idxal импорт price qiymət
+цена company şirkət компания report hesabat отчет data statistics statistika статистика total cəmi annual illik year il
+2019 2020 2021 2022 2023 2024 2025 2026 2027 with from that this have will were their about which also more than other""".split())
+
+
+def topic_terms(queries):
+    """Bölmənin sorğularından mövzu sözləri (4+ hərf, ümumi sözlər çıxmaqla)."""
+    out = set()
+    for q in queries:
+        out |= {w for w in re.findall(r"[^\W\d_]{4,}", q.lower()) if w not in GENERIC}
+    return out
+
+
+def on_topic(text, terms, need=2, core=None):
+    """Sənəd mövzuya aiddirmi. core (planın "topic" siyahısı: məhsul/mövzu adı bir neçə dildə) verilibsə,
+    onlardan ən azı biri mütləq olmalıdır; əks halda bölmə sözlərindən ən azı need-i (söz başlanğıcı ilə)."""
+    low = text.lower()
+    if core:
+        return any(c.lower()[:6] in low for c in core)
+    if not terms:
+        return True
+    hits = sum(1 for t in terms if t[:6] in low)
+    return hits >= min(need, len(terms))
+
+
+def store(db, url, status, text, note, title, kind="web", terms=None, core=None):
     text = (text or "")[:400_000]
+    if status == 200 and (terms is not None or core) and not on_topic(text, terms, core=core):
+        status, note, text = 200, "mövzudan kənar (bölmə sözləri yoxdur): indeksə salınmadı", text
+        kind = "off-topic"
     prev = db.execute("select id, status, text_len from docs where url = ?", (url,)).fetchone()
     if prev and prev[1] == 200 and prev[2] > 200 and status != 200:
         return   # əvvəlki uğurlu nüsxə uğursuz təkrar cəhdlə əvəz edilmir
@@ -278,14 +306,26 @@ def store(db, url, status, text, note, title, kind="web"):
         db.execute("delete from passages where doc_id = ?", (prev[0],))
     cur = db.execute("insert or replace into docs(url, domain, title, kind, status, note, text_len, fetched_at) values(?,?,?,?,?,?,?,?)",
                      (url, urllib.parse.urlsplit(url).netloc.removeprefix("www."), title, kind, status, note, len(text), time.time()))
-    if status == 200 and len(text.split()) >= 30:
+    if status == 200 and kind != "off-topic" and len(text.split()) >= 30:
         db.execute("delete from passages where doc_id = ?", (cur.lastrowid,))
         db.executemany("insert into passages(text, doc_id, n) values(?,?,?)",
                        [(p, cur.lastrowid, i) for i, p in enumerate(split_passages(text))])
 
 
-def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr):
-    """cands: [(url, section, source, query)]; əvvəllər endirilənlər (24 saat) atlanır."""
+def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr, topics=None, core=None):
+    """cands: [(url, section, source, query)]; əvvəllər endirilənlər (24 saat) atlanır.
+    topics: {bölmə: mövzu sözləri}; verilibsə, heç bir bölməsinin sözlərini ehtiva etməyən sənəd indeksə düşmür."""
+    url_secs = {}
+    for url, section, source, query in cands:
+        url_secs.setdefault(url.split("#")[0].strip(), set()).add(section)
+
+    def terms_for(u):
+        if not topics:
+            return None
+        ts = set()
+        for sec in url_secs.get(u, ()):
+            ts |= topics.get(sec, set())
+        return ts or None
     rnd = (db.execute("select coalesce(max(round), 0) from cand").fetchone()[0] or 0) + 1
     todo, seen = [], set()
     fresh = {u for (u,) in db.execute("select url from docs where fetched_at > ?", (time.time() - 86400,))}
@@ -322,11 +362,11 @@ def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr
             status, text, note, title = res[:4]
             if len(res) == 5:   # canlı səhifə əlçatmazdır, arxiv nüsxəsi ayrıca (yoxlanıla bilən) URL kimi saxlanılır
                 store(db, futs[f], 0, "", note, title)
-                store(db, res[4], 200, text, "arxiv nüsxəsi: " + futs[f], title, kind="wayback")
+                store(db, res[4], 200, text, "arxiv nüsxəsi: " + futs[f], title, kind="wayback", terms=terms_for(futs[f]), core=core)
                 for sec, src, qq in db.execute("select section, source, query from cand where url = ?", (futs[f],)).fetchall():
                     db.execute("insert or ignore into cand values(?,?,?,?,?)", (res[4], sec, src, qq, rnd))
             else:
-                store(db, futs[f], status, text, note, title)
+                store(db, futs[f], status, text, note, title, terms=terms_for(futs[f]), core=core)
             done += 1
             if done % 100 == 0:
                 db.commit()
@@ -341,9 +381,10 @@ def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr
 def stats(db):
     d = {"candidates": db.execute("select count(distinct url) from cand").fetchone()[0],
          "fetched": db.execute("select count(*) from docs").fetchone()[0],
-         "ok": db.execute("select count(*) from docs where status = 200 and text_len > 200").fetchone()[0],
+         "ok": db.execute("select count(*) from docs where status = 200 and text_len > 200 and kind != 'off-topic'").fetchone()[0],
          "from_archive": db.execute("select count(*) from docs where kind = 'wayback'").fetchone()[0],
          "official_domains_ok": db.execute("select count(*) from docs d where status = 200 and exists (select 1 from cand c where c.url = d.url and c.source = 'official')").fetchone()[0],
+         "off_topic": db.execute("select count(*) from docs where kind = 'off-topic'").fetchone()[0],
          "robots_blocked": db.execute("select count(*) from docs where status = -1").fetchone()[0],
          "domains": db.execute("select count(distinct domain) from docs where status = 200").fetchone()[0],
          "passages": db.execute("select count(*) from passages").fetchone()[0],
@@ -362,6 +403,8 @@ def main():
     ap.add_argument("--urls", help="hər sətirdə bir URL")
     ap.add_argument("--local-dir", help="öz fayllarınız olan qovluq")
     ap.add_argument("--sources", default="searx,official,openalex,pubmed,wikipedia")
+    ap.add_argument("--topic", help="əsas mövzu sözləri vergüllə, bir neçə dildə (plan.json-dakı \"topic\" əvəzinə)")
+    ap.add_argument("--no-topic-filter", action="store_true", help="mövzudan kənar sənədləri də indeksə sal")
     ap.add_argument("--no-wayback", action="store_true", help="əlçatmaz səhifələr üçün arxiv nüsxəsini axtarma")
     ap.add_argument("--wiki-langs", default="en")
     ap.add_argument("--db", default="research-data/corpus.db")
@@ -374,11 +417,13 @@ def main():
     USE_WAYBACK = not a.no_wayback
     db = connect(a.db)
     sections = {}
+    core = [t for t in (a.topic or "").split(",") if t.strip()]
     country = a.country
     if a.plan:
         plan = json.loads(Path(a.plan).read_text(encoding="utf-8"))
         country = country or plan.get("country") or ",".join(plan.get("countries", []))
         sections = {k: list(v.get("queries", [])) for k, v in plan.get("sections", {}).items()}
+        core = core or list(plan.get("topic", []))
     if a.query:
         sections.setdefault(a.section, []).extend(a.query)
     srcs = set(a.sources.split(","))
@@ -405,7 +450,11 @@ def main():
         cands += [(u.strip(), a.section, "urls", "") for u in Path(a.urls).read_text(encoding="utf-8").splitlines() if u.strip()]
     if a.local_dir:
         cands += [(u, a.section, "local", "") for u in local_docs(a.local_dir)]
-    n, done = harvest(db, cands, a.max_docs, a.time, a.workers)
+    topics = None if a.no_topic_filter else {sec: topic_terms(qs) for sec, qs in sections.items()}
+    if not core:
+        print("XƏBƏRDARLIQ: planda \"topic\" yoxdur; mövzu süzgəci zəifdir (yalnız bölmə sözləri). "
+              "Məhsul/mövzu adını bir neçə dildə yaz: \"topic\": [\"hazelnut\", \"fındıq\", \"фундук\"]", file=sys.stderr)
+    n, done = harvest(db, cands, a.max_docs, a.time, a.workers, topics=topics, core=core)
     s = stats(db)
     print(json.dumps(s, ensure_ascii=False, indent=1))
     print("Bu işləmə: %d yeni URL, %d endirildi. Korpus: %s" % (n, done, a.db), file=sys.stderr)

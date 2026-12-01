@@ -73,6 +73,15 @@ with tempfile.TemporaryDirectory() as d:
     ok(not any(o["rounded"] for o in C.corroborate(db3, "172 163,5", exclude="x")), "kontekstsiz yuvarlaqlaşdırılmış variant axtarılmır")
     rr = [o for o in C.corroborate(db3, "172 163,5", exclude="x", context="mineral ixracı") if o["rounded"]]
     ok([o["url"].split("/")[-1] for o in rr] == ["round"], "yuvarlaqlaşdırılmış variant yalnız rəqəmin yanında kontekst sözləri olanda tapılır")
+    # mövzu süzgəci: bölmə sözlərini ehtiva etməyən sənəd indeksə düşmür
+    db4 = H.connect(d + "/research-data/c4.db")
+    H.harvest(db4, [(A + "/stat", "trade", "urls", ""), (A + "/other", "trade", "urls", "")], time_limit=30, workers=2,
+              log=io.StringIO(), topics={"trade": H.topic_terms(["mineral su ixracı"])})
+    st4 = H.stats(db4)
+    ok(st4["off_topic"] == 1 and [x["url"] for x in C.search(db4, "fındıq")] == [], "mövzudan kənar sənəd indeksə düşmür")
+    ok(C.search(db4, "mineral su ixracı")[0]["url"] == A + "/stat", "mövzuya aid sənəd indeksdədir")
+    ok(H.on_topic("Fındıq ixracı artıb", None, core=["hazelnut", "fındıq"]) and not H.on_topic("Saudi Arabia imports dates", {"saudi", "arabia"}, core=["hazelnut", "fındıq"]),
+       "planın topic siyahısı: əsas mövzu sözü olmayan sənəd atılır, dildən asılı olmayaraq")
     # əlçatanlıq: əlçatmaz səhifə üçün arxiv nüsxəsi (şəbəkəsiz, saxta arxiv)
     H.USE_WAYBACK = True
     H.wayback = lambda u: A + "/stat" if u.endswith("/gone") else None

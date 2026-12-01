@@ -16,8 +16,11 @@ Sən orkestratorsan: planı qurursan, skriptləri işə salırsan, bölmələri 
 - fərqli bucaqlardan: rəsmi termin, gündəlik ifadə, qurum adı + göstərici, HS kodu və ya qanun nömrəsi;
 - elmi suallarda ingiliscə akademik terminlərlə (OpenAlex və PubMed üçün).
 
+**`topic` məcburidir:** araşdırmanın əsas mövzusu (məhsul, sahə, texnologiya) bütün dillərdə. Toplayıcı bu sözlərdən heç birini ehtiva etməyən sənədi indeksə salmır (real sınaqda korpusun ~80%-i mövzudan kənar idi).
+
 ```json
-{"country": "GE", "sections": {
+{"country": "GE", "topic": ["bottled water", "mineral water", "минеральная вода", "მინერალური წყალი", "mineral su"],
+ "sections": {
   "trade": {"queries": ["Georgia mineral water exports 2025", "экспорт минеральной воды Грузия 2025", "მინერალური წყლის ექსპორტი 2025"]},
   "regulation": {"queries": ["..."]}}}
 ```
