@@ -27,7 +27,8 @@ def page(path, body, ctype="text/html; charset=utf-8"):
     PAGES[path] = (ctype, body if isinstance(body, bytes) else body.encode("utf-8")); return path
 def html(p): return "<html><head><meta charset='utf-8'></head><body>%s</body></html>" % p
 DIMS = ["market_size","growth","segments","customers","competitors","pricing","channels","regulation","trade","entry_barriers","trends","risks"]
-COV = {"type": "market", "items": {d: {"status": "found"} for d in DIMS}}
+# bu hallar başqa mexanizmləri sınayır: brief.json və bazar həcmi üsulları tələb olunmasın deyə "other"
+COV = {"type": "other", "items": {d: {"status": "found"} for d in DIMS[:3]}}
 CRIT = {"author": "critic", "assumptions": [{"text": "Tələb növbəti üç ildə indiki tempdə artacaq", "weakest": True}],
  "counter_case": "Bazar artıq doymuş ola bilər: artım yalnız qiymət artımından gəlir.",
  "objections": [{"text": "Güclü rəqib artıq bazardadır və qiyməti aşağı sala bilər", "severity": "high", "response": "rejected", "response_note": "Rəqibin payı kiçikdir və başqa seqmentdə işləyir"},
@@ -52,8 +53,12 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""
-    r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / (name + ".md")), "--delay", "0"], capture_output=True, text=True, env=env)
-    out = r.stdout + r.stderr
+    try:
+        r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / (name + ".md")), "--delay", "0"],
+                           capture_output=True, text=True, env=env, timeout=60)
+        out = r.stdout + r.stderr
+    except subprocess.TimeoutExpired:
+        out = "Traceback: HANG >60s"
     (d.parent / "output.txt").write_text(out, encoding="utf-8")
     res = "PASS" if "YOXLAMA KEÇDİ" in out else ("CRASH" if "Traceback" in out else "REJECT")
     probs = [l.strip()[:150] for l in out.splitlines() if "✘" in l]

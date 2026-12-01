@@ -10,21 +10,23 @@ HERE = Path(__file__).resolve().parent
 KNOWN = {
     "a36_json_misattrib": "JSON-da başqa ölkənin sətri (semantik; fact-checker yoxlayır)",
     "a37_words": "sözlə yazılmış rəqəmlər (altmış iki milyard) tanınmır",
+    "r20c_est_cagr_3y": "CAGR-da dövr sayı (3) tapıntıların illərindən çıxmalıdır; bu fikstürdə illər fərqi 3 deyil, rədd məntiqlidir",
     "a30_wrong_year": "rəqəmin ili mətndə dəyişdirilib (semantik)",
 }
 out = Path(tempfile.mkdtemp(prefix="adv-"))
 env = dict(os.environ, ADV_OUT=str(out))
 res = {}
-for f in ("adv.py", "adv2.py", "fr.py"):
-    r = subprocess.run([sys.executable, str(HERE / f)], env=env, capture_output=True, text=True, timeout=900)
+for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py"):
+    r = subprocess.run([sys.executable, str(HERE / f)], env=env, capture_output=True, text=True, timeout=3000)
     if r.returncode:
         print("GENERATOR XƏTASI", f, r.stderr[-500:]); sys.exit(1)
-for f in ("adv_results.json", "adv2_results.json", "fr_results.json"):
+for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json"):
     for name, result, note, probs in json.load(open(out / f, encoding="utf-8")):
         res[name] = (result, note, probs)
 bad, known = [], []
 for name, (result, note, probs) in sorted(res.items()):
-    want = "PASS" if name.startswith(("f", "a00_control")) else "REJECT"
+    # f*, r*: düzgün hesabat (PASS); a*, n*, x*, p*, c*: yanlış və ya pozuq (REJECT); r24 düzgün rədd edilməlidir (mənbəsiz 33.8)
+    want = "PASS" if (name.startswith(("f", "a00_control", "n00_control", "r")) and name != "r24_en_report") else "REJECT"
     if result == want:
         continue
     (known if name in KNOWN else bad).append((name, result, want, note, probs))

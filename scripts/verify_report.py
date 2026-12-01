@@ -80,16 +80,30 @@ GO_CCTLD = {"jp", "kr", "id", "th", "ke", "tz", "ug", "cr", "ci", "cm", "bj", "p
 OFFICIAL_RE = re.compile(r"(^|\.)(?:(gov|mil)|(gob|gouv|govt|gov|mil|gc)\.([a-z]{2})|go\.([a-z]{2}))$")
 
 
+# gov.xx / gob.xx / gouv.xx / mil.xx yalnız bu zonaların dövlətə ayrıldığı ölkələrdə (gov.nl, gc.de rəsmi deyil)
+GOV_CCTLD = set("""ae af ag al ao ar au az ba bb bd bh bm bn bo br bs bt bw by bz cd cl cm cn co cu cy dm do dz ec eg et fj gh ge
+gr gt gy hk ie il in iq ir it jm jo kg kh kn kw kz lb lc lk lr ls lt lv ly ma mk mm mn mo mt mu mv mw mx my mz na ng np nz om pa pe pg
+ph pk pl pr ps pt py qa ro rs ru rw sa sb sd sg sl sn so ss sy sz tj tl tm tn tr tt tw ua uk uy uz vc ve vn ye za zm zw""".split())
+GOB_CCTLD = {"mx", "ar", "es", "pe", "cl", "bo", "ve", "gt", "hn", "ni", "sv", "pa", "do", "ec", "cu", "uy", "py", "cr"}
+GOUV_CCTLD = {"fr", "ci", "sn", "ml", "bf", "ne", "td", "ht", "cm", "bj", "tg", "ga", "cg", "cd", "mg", "dj", "km", "qc", "mr", "gn"}
+
+
 def is_official(host):
     m = OFFICIAL_RE.search(host or "")
     if not m:
         return False
     if m.group(2):
         return True
-    cc = m.group(4) or m.group(5)
     if m.group(5):
-        return cc in GO_CCTLD
-    return cc not in OPEN_CCTLD
+        return m.group(5) in GO_CCTLD
+    zone, cc = m.group(3), m.group(4)
+    if zone == "gc":
+        return cc == "ca"
+    if zone == "gob":
+        return cc in GOB_CCTLD
+    if zone == "gouv":
+        return cc in GOUV_CCTLD
+    return cc in GOV_CCTLD and cc not in OPEN_CCTLD
 # İki hərfli ölkə domenlərində ikinci səviyyə sonluqları (com.tr, co.jp, or.jp, ac.uk, gov.au ...)
 SECOND_LEVEL = {"co", "com", "gov", "org", "net", "edu", "ac", "gob", "gouv", "go", "or", "ne", "gen", "bel",
                 "ltd", "plc", "sch", "mil", "nic", "int", "res", "biz", "info", "gv", "govt", "nom", "web",
@@ -243,15 +257,23 @@ def copied_quote(a, b):
 
 def splits_into(raw, allowed):
     toks = re.split(SP, raw)
+    if len(toks) > 40:
+        return False   # çox uzun ədəd sırası: bölünmə yoxlanmır (eksponensial axtarış ilişirdi)
+    memo = {}
 
     def rec(i):
         if i == len(toks):
             return True
+        if i in memo:
+            return memo[i]
+        ok = False
         for j in range(i + 1, len(toks) + 1):
             n = norm_num("".join(toks[i:j]))
             if (n in allowed or trivial(n)) and rec(j):
-                return True
-        return False
+                ok = True
+                break
+        memo[i] = ok
+        return ok
     return len(toks) > 1 and rec(0)
 
 
@@ -264,12 +286,15 @@ _Q_WORDS = ("%|‰|faiz|percent|per\\s*cent|процент|yüzde|pp|p\\.p\\.|b�
             "ton|tons|tonnes|tonne|kq|kg|qram|gram|litr|liter|litre|km|hektar|ha|m2|m3|kvt|kwh|mw|gw|"
             "şirkət|şirkəti|firma|firm|firms|company|companies|mağaza|store|stores|müştəri|customer|customers|"
             "nəfər|people|persons|işçi|employee|employees|ədəd|unit|units|ölkə|countries|bank|banks|filial|"
-            "dəfə|times|раз|раза|kat|x")
+            "abunəçi|subscriber|subscribers|istifadəçi|user|users|pasiyent|patient|patients|tələbə|student|students|"
+            "mvt|mw|gwh|mwh|kvt|tonluq|qat|fold|kat|"
+            "dəfə|times|раз|раза|x")
+_AZ_SUFFIX = r"(?:lıq|lik|luq|lük|dan|dən|da|də|ın|in|un|ün|a|ə|ı|i|u|ü|lar|lər|dır|dir|na|nə|ya|yə|nın|nin|sı|si|su|sü|un|ün)*(?![a-zəöüğışçа-я])"
 _Q_LONG = "|".join(w for w in _Q_WORDS.split("|") if len(w.replace("\\", "")) > 3)
 _Q_SHORT = "|".join(w for w in _Q_WORDS.split("|") if len(w.replace("\\", "")) <= 3)
 # uzun sözlərdən sonra şəkilçi ola bilər ("faizlik", "milyardlıq", "nəfərdən"); qısa vahidlər tam söz olmalıdır ("k", "x", "ha")
 QUANTITY_AFTER = re.compile(r"(?i)(?:-(?:ü|u|ı|i|sı|si|su|sü|ü)\b"                       # "4-ü" (onlardan dördü)
-                            r"|[ \u00a0]*(?:%s)|[ \u00a0]*(?:%s)(?![a-zəöüğışçа-я]))" % (_Q_LONG, _Q_SHORT))
+                            r"|[ \u00a0]*(?:%s)%s|[ \u00a0]*(?:%s)(?![a-zəöüğışçа-я]))" % (_Q_LONG, _AZ_SUFFIX, _Q_SHORT))
 QUANTITY_BEFORE = re.compile(r"(?:[%$€£₼₽₺]|\bx)[ \u00a0]*$")
 
 
@@ -293,11 +318,60 @@ def sig_digits(x):
 CELL = "\u2063"   # görünməz ayırıcı: cədvəl xanaları arasında (12 | 345 "12 345" kimi oxunmasın)
 
 
+class _HiddenStripper(__import__("html.parser").parser.HTMLParser):
+    """Gizli alt ağacları (display:none, hidden, aria-hidden) iç-içə teqlərlə birlikdə atır."""
+    VOID = {"br", "img", "hr", "input", "meta", "link", "area", "base", "col", "embed", "source", "track", "wbr"}
+
+    def __init__(self):
+        super().__init__(convert_charrefs=False)
+        self.out, self.stack = [], []
+
+    def handle_starttag(self, tag, attrs):
+        a = dict((k, v or "") for k, v in attrs)
+        hidden = "hidden" in a or a.get("aria-hidden", "").lower() == "true" or \
+            re.search(r"display\s*:\s*none|visibility\s*:\s*hidden", a.get("style", ""), re.I)
+        if tag in self.VOID:
+            if not self.stack:
+                self.out.append(self.get_starttag_text() or "")
+            return
+        if self.stack or hidden:
+            self.stack.append(tag)
+            return
+        self.out.append(self.get_starttag_text() or "")
+
+    def handle_endtag(self, tag):
+        if self.stack:
+            if tag in self.stack:
+                while self.stack and self.stack.pop() != tag:
+                    pass
+            return
+        self.out.append("</%s>" % tag)
+
+    def handle_data(self, d):
+        if not self.stack:
+            self.out.append(d)
+
+    def handle_entityref(self, name):
+        if not self.stack:
+            self.out.append("&%s;" % name)
+
+    def handle_charref(self, name):
+        if not self.stack:
+            self.out.append("&#%s;" % name)
+
+
 def html_to_text(raw):
+    raw = re.sub(r"(?s)<!--.*?-->", " ", raw)                                   # HTML şərhləri görünmür
     raw = re.sub(r"(?is)<(script|style|noscript|template)\b.*?</\1>", " ", raw)
-    # gizli elementlər (display:none, visibility:hidden, hidden atributu): oxucu görmür, sitat oradan götürülə bilməz
-    raw = re.sub(r"(?is)<(\w+)\b[^>]*(?:display\s*:\s*none|visibility\s*:\s*hidden|\shidden(?:[\s>=]|$)|aria-hidden=[\"']true)[^>]*>.*?</\1>", " ", raw)
-    raw = re.sub(r"(?is)</?(td|th)\b[^>]*>", " %s " % CELL, raw)
+    if len(raw) < 3_000_000 and re.search(r"(?i)display\s*:\s*none|visibility\s*:\s*hidden|\shidden\b|aria-hidden", raw):
+        try:
+            hs = _HiddenStripper()
+            hs.feed(raw)
+            hs.close()
+            raw = "".join(hs.out)
+        except Exception:
+            pass
+    raw = re.sub(r"(?is)</?(td|th|div|p|li|dd|dt|h[1-6]|section|article|tr|br|blockquote)\b[^>]*>", " %s " % CELL, raw)
     raw = re.sub(r"(?s)<[A-Za-z/!?][^>]*>", " ", raw)   # "< 5 və > 3" kimi mətn teq sayılmır
     return html.unescape(raw)
 
@@ -311,14 +385,20 @@ def _cell_split_number(q, t):
     """Sitatdakı ədəd səhifədə iki cədvəl xanasından yığılıbsa (12 | 345 -> "12 345") True."""
     if CELL not in t:
         return False
-    pat = "".join(("(?:\\s|%s)+" % CELL) if ch == " " else re.escape(ch) for ch in q)
-    for m in re.finditer(pat, t):
-        if re.search(r"\d(?:\s|%s)*%s(?:\s|%s)*\d" % (CELL, CELL, CELL), m.group()):
-            return True
+    for num in NUM_RE.finditer(q):
+        raw = num.group()
+        if not re.search(SP, raw):
+            continue   # boşluqsuz ədəd xanadan xanaya keçə bilməz
+        pat = "".join(("(?:\\s|%s)+" % CELL) if re.match(SP, ch) else re.escape(ch) for ch in raw)
+        plain = "".join(r"[ \u00a0]" if re.match(SP, ch) else re.escape(ch) for ch in raw)
+        split = any(CELL in m.group() for m in re.finditer(r"(?<![\d.,])" + pat + r"(?![\d])", t))
+        whole = re.search(r"(?<![\d.,])" + plain + r"(?![\d])", t) is not None
+        if split and not whole:
+            return True   # "12 345" səhifədə yalnız "12 | 345" kimi iki xanadadır
     return False
 
 
-def quote_in_text(quote, text):
+def quote_in_text(quote, text, glue=True):
     """Sitat mətndə keçirmi. PDF mətnində sözlərin içinə boşluq düşə bilər ('real ifad ədə',
     'pə rakəndə'); ona görə hərflər arasındakı boşluqlar nəzərə alınmadan da müqayisə edilir.
     Rəqəmlərin ətrafındakı boşluqlar saxlanır ki, '3,7' ilə '13,7' qarışmasın."""
@@ -327,19 +407,37 @@ def quote_in_text(quote, text):
     t = re.sub(r" {2,}", " ", t)
     if _bounded_in(q, t):
         return not _cell_split_number(q, t_cells)
-    return _bounded_in(_glue_letters(q), _glue_letters(t))
+    # PDF: sözlərin içinə boşluq düşə bilər ("pə rakəndə"); hərflər birləşəndə söz sərhədi yoxdur, ona görə yalnız PDF/mətn üçün
+    return glue and _bounded_in(_glue_letters(q), _glue_letters(t), words=False)
 
 
-def _bounded_in(q, t):
+def _bounded_in(q, t, words=True):
     """q t-nin içindədir və rəqəmlə başlayıb-bitirsə, böyük ədədin parçası deyil ('3.7% artdı' '13.7% artdı'-da keçmir)."""
     if not q:
         return False
     # ədədin sərhədi: əvvəlində/sonunda rəqəm, ayırıcı+rəqəm və ya minlik qrupu ("10 180,8" -> "180,8" və "10" keçmir)
     starts_num = q[0].isdigit() or re.match(r"[.,]\d", q)
     ends_num = q[-1].isdigit() or re.search(r"\d[.,]$", q)
-    pre = r"(?<![\d])(?<![\d][.,])(?<!\d[ \u00a0])" if starts_num else ""
-    post = r"(?![\d])(?![.,][\d])(?![ \u00a0]\d{3}(?!\d))" if ends_num else ""
-    return re.search(pre + re.escape(q) + post, t) is not None
+    lead = re.match(r"[.,]?(\d+)", q)
+    trail = re.search(r"(\d+)[.,]?$", q)
+    if starts_num:
+        # minlik qrupu yalnız sitatın ilk tokeni 3 rəqəmli və ayırıcısızdırsa qonşu ilə bir ədəd ola bilər ("10 180,8" -> "180,8")
+        grp = r"(?<!\d[ \u00a0])" if lead and len(lead.group(1)) == 3 else ""
+        pre = r"(?<![\d])(?<![\d][.,'’])(?<![-−–])" + grp
+    elif q[0].isalpha() and words:
+        pre = r"(?<![^\W\d_])"   # söz ortasından başlamır ("employment" "unemployment"-də keçmir)
+    else:
+        pre = ""
+    if ends_num:
+        grp = r"(?![ \u00a0]\d{3}(?![\d]))" if trail and len(trail.group(1)) <= 3 and not re.search(r"[.,]\d+$", q) else ""
+        # sitat miqyas sözündən əvvəl kəsilə bilməz ("57,4" mənbədə "57,4 milyard")
+        post = r"(?![\d])(?![.,'’][\d])(?!%s)" % _SCALE_RE.pattern.replace("(?i)", "") + grp
+    elif q[-1].isalpha() and words:
+        post = r"(?![^\W\d_])"
+    else:
+        post = ""
+    flags = re.I if ends_num else 0
+    return re.search(pre + re.escape(q) + post, t, flags) is not None
 
 
 def looks_js_only(raw, text):
@@ -421,7 +519,10 @@ FINAL_URL = {}   # yönləndirmə: ilkin URL -> son URL (başqa domenə gedənd�
 
 # ---------- mənbə keyfiyyəti ----------
 def host_of(url):
-    return (urllib.parse.urlsplit(url).hostname or "").lower()
+    try:
+        return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+    except ValueError:
+        return ""   # pozuq URL (məs. "http://[::1/") çökdürməsin
 
 
 ARCHIVE_HOSTS = ("archive.ph", "archive.today", "archive.is", "archive.li", "archive.vn", "archive.md", "archive.fo",
@@ -485,20 +586,43 @@ MONTHS = ("january|february|march|april|may|june|july|august|september|october|n
           "jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|"
           "yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|"
           "ocak|şubat|mart|nisan|mayıs|haziran|temmuz|ağustos|eylül|ekim|kasım|aralık|"
+          "yanvarın|fevralın|martın|aprelin|mayın|iyunun|iyulun|avqustun|sentyabrın|oktyabrın|noyabrın|dekabrın|"
           "января|февраля|марта|апреля|мая|июня|июля|августа|сентября|октября|ноября|декабря")
-_DAY = r"(?:[1-9]|[12]\d|3[01])"
+_DAY = r"(?:0?[1-9]|[12]\d|3[01])(?:st|nd|rd|th|-?(?:ci|cı|cu|cü|də|da|i|ı|u|ü|si|sı))?"
 _YEAR = r"(?:19|20)\d{2}"
 WORD_DATE_RE = re.compile(r"(?i)\b(?:%s\.?\s+(?:%s)\.?(?:\s*,?\s*%s)?|(?:%s)\.?\s+%s(?:\s*,\s*%s)?)(?![\w%%])"
                           % (_DAY, MONTHS, _YEAR, MONTHS, _DAY, _YEAR))
-ID_RE = re.compile(r"(?i)(?:\b(?:19|20)\d{2}/\d{1,5}\b(?!/)|\b(?:ISO|IEC|EN|GOST|ГОСТ|DIN|ASTM|RFC|HS|CN|NACE|ISIC|ICD|SKU|ID|CVE|PEP|ECE)[\s-]*\d[\d.\-/:]*"
-                   r"|(?<=[A-Za-zƏəÖöÜüĞğİıŞşÇçА-Яа-я])-?\d+(?:\.\d+)*"   # G20, COVID-19, B2B, 5G
-                   r"|\b24/7\b|\b(?:industry|sənaye|web|индустрия)\s+\d\.0\b"
+ID_RE = re.compile(r"(?:\b(?:19[5-9]\d|20\d{2})/\d{1,4}(?:/(?:EC|EU|EEC|EÜ|AT|Aİ|ЕС))?\b(?![/\d])"    # akt nömrəsi 2021/405, 2001/110/EC
+                   r"|\b(?:ISO|IEC|GOST|ГОСТ|DIN|ASTM|RFC|NACE|ISIC|ICD|CVE|PEP|ECE)[ -]?\d[\d.\-/:]*"          # standartlar (böyük hərflə)
+                   r"|\b(?:HS|CN|GTİP|ТН ВЭД)\s*(?:kodu?|kodları|code)?\s*\d{4,10}(?:\s*(?:və|and|,)\s*\d{4,10})*\b(?![.,]\d)"  # HS kodları
+                   r"|(?<![^\W\d_])0\d{3,9}(?![\d.,])"                                                   # 080221 (aparıcı sıfır)
+                   r"|(?<![\w])(?!(?:AZN|USD|EUR|GBP|RUB|TRY|GEL|KZT|UZS|AED|SAR|TL)\d)[A-Za-z]{1,3}-?\d{1,3}(?:-\d{1,3})?(?![\d%]|[.,]\d)(?=\W|$)"   # G20, B2B, x86-64
+                   r"|(?<![\w])[a-z]{2,5}\d{1,4}(?![\d%]|[.,]\d)(?=\W|$)|\b\d[A-Za-z]{1,2}\b"             # cp1251, utf8; 5G, 4K
+                   r"|\b[A-Z]{3,6}-\d{1,2}\b"                                                                # COVID-19
+                   r"|\b24/7\b|\b(?:[Ii]ndustry|[Ss]ənaye|[Ww]eb|[Ии]ндустрия)\s+\d\.0\b"
+                   r"|\b(?:[Mm]addə|[Mm]adde|[Aa]rticle|[Aa]rt\.|§|[Aa]nnex|[Əə]lavə|[Bb]ənd|[Ff]əsil|[Cc]hapter|[Ss]ection|"
+                   r"[Ss]tatya|[Сс]татья|[Пп]ункт|HTTP|IAS|IFRS|MHBS|TMS|ISA|[Dd]irektiv|[Dd]irective|[Rr]egulation|[Rr]eqlament)"
+                   r"\s*(?:№\s*)?\d+(?:[.\-]\d+)*(?:\(\d+\))*(?:-(?:ci|cı|cu|cü)\b)?"                              # maddə 56(1)
+                   r"|\b\d+(?:[.\-]\d+)*(?:-(?:ci|cı|cu|cü))?\s+(?:maddə|bənd|əlavə|fəsil|article|annex)"
                    r"|\b(?:constant|sabit)\s+(?:19|20)\d{2}\b|\b(?:19|20)\d{2}\s+(?:prices|qiymətləri|qiymətlərində|ценах)\b)")
 
 
 SCALES = [("trilyon", r"trilyon|trillion|trln|trn|tn|трлн"), ("milyard", r"milyard|milyar|billion|bln|bn|mlrd|mrd|млрд"),
           ("milyon", r"milyon|million|mln|mio|млн"), ("min", r"min|thousand|тыс|bin")]
-_SCALE_RE = re.compile(r"(?i)[ \u00a0]*(?:%s)(?![a-zа-я])" % "|".join("(?P<%s>%s)" % (k, v) for k, v in SCALES))
+_SCALE_RE = re.compile(r"(?i)[ \u00a0]*(?:%s)(?:(?<=[a-zа-я]{4})[a-zəöüğışçа-я]*|(?![a-zа-я]))" % "|".join("(?P<%s>%s)" % (k, v) for k, v in SCALES))
+
+
+_PCT = re.compile(r"[ \u00a0]*(?:%|faiz|percent|процент)", re.I)
+_CUR = re.compile(r"(?i)[ \u00a0]*(?:(?:trilyon|trillion|milyard|billion|mlrd|bn|milyon|million|mln|min|thousand|тыс|млрд|млн)\w*[ \u00a0]*)?"
+                  r"(?:manat|azn|usd|eur|dollar|avro|euro|rubl|rub|lira|try|gel|lari|\$|€|₼|₽)")
+
+
+def unit_kind(text, pos):
+    if _PCT.match(text, pos):
+        return "faiz"
+    if _CUR.match(text, pos):
+        return "valyuta"
+    return None
 
 
 def scale_at(text, pos):
@@ -507,29 +631,81 @@ def scale_at(text, pos):
     return next((k for k, _ in SCALES if m and m.group(k)), None)
 
 
+NUMERIC_DATE_RE = re.compile(r"(?<![\d.,/])(?:(?:0?[1-9]|[12]\d|3[01])[./-](?:0?[1-9]|1[0-2])[./-](?:19|20)\d{2}"
+                             r"|(?:19|20)\d{2}-(?:0[1-9]|1[0-2])(?:-(?:0[1-9]|[12]\d|3[01]))?)(?![\d%])")
+NONQUANT_RE = re.compile(r"(?i)(?:\b(?:[01]?\d|2[0-3]):[0-5]\d\b"                                # 14:30
+                         r"|\b(?:19|20)\d{2}\s*[–/-]\s*\d{2}\b(?![\d.,%])"                          # 2023–24, 2023/24
+                         r"|\(\s*(?:19|20)\d{2}\s*=\s*100\s*\)"                                     # (2015=100)
+                         r"|\b(?:per|hər|на|for\s+every)\s+(?:1[ \u00a0,.]?000[ \u00a0,.]?000|100[ \u00a0,.]?000|10[ \u00a0,.]?000|1[ \u00a0,.]?000|100|10|1)(?![\d]|[.,]\d)"  # hər 100 000 nəfərə
+                         r"|\b\d{1,3}/\d{1,3}\b(?![\d/])|\b\d{1,3}:\d{1,3}\b(?![\d:])"                 # 50/50, 1:1
+                         r"|(?:\bsəh\.|\bs\.|\bp\.|\bpp\.|\bpage|\bsəhifə|\bстр\.|\bsayfa)\s*\d+(?:\s*[–-]\s*\d+)?"  # səh. 45
+                         r"|\b(?:windows|ios|android|macos|office|fortune|top|web|industry|sənaye|php|python|java|node|"
+                         r"tls|ssl|http|https|ipv|usb|wi-?fi|pcie|ddr|lte|ieee|iso|s&p|ftse|dax|nasdaq|msci|"
+                         r"postgresql|mysql|mariadb|oracle|redis|kafka|rabbitmq|kubernetes|docker|ubuntu|debian|centos|"
+                         r"rhel|net|\.net|c\+\+|ecmascript|es|html|css|unicode|utf)[\s/-]*v?\d+(?:\.\d+)*(?:\s*[–-]\s*\d+(?:\.\d+)*)?"
+                         r"|\b\d+-(?:ci|cı|cu|cü)\s+(?:əsr|əsrdə|il\b|illər)"                          # 21-ci əsr
+                         r"|\b\d+(?:st|nd|rd|th)\s+century"
+                         r"|(?<![\d.,])\d{1,2}\.\d{1,2}\.\d{1,3}(?:\.\d+)?(?![\d,])"                     # 8.4.12 versiyalar (1.234.567 deyil)
+                         r"|\b(?:v|version|versiya|версия)\s*\d+(?:\.\d+)*"
+                         r"|\b(?:[1-9]|1[0-2])\s+(?:ay|aylıq|ayda|aydan|month|months|месяц\w*|il|ildə|ildən|illik|year|years|"
+                         r"год\w*|лет|həftə\w*|week\w*)\b|\b24\s+(?:saat|hour|hours|час\w*)\b"
+                         r"|\b(?:7|30|31|365)\s+(?:gün|günlük|day|days|дн\w*)\b"
+                         r"|\b(?:constant|sabit|в\s+ценах)\s+(?:19|20)\d{2}\b|\b(?:19|20)\d{2}\s+(?:prices|qiymətləri|qiymətlərində|ценах|fiyatları)\b)")
+
+
+def _not_quantity(fn):
+    """Əvəzləmə yalnız ardınca kəmiyyət sözü gəlmirsə (gizlətmə yolu olmasın: "№ 62 faiz", "## 62.1 mlrd")."""
+    def sub(m):
+        if QUANTITY_AFTER.match(m.string, m.end()) or _SCALE_RE.match(m.string, m.end()):
+            return m.group()
+        return fn(m) if callable(fn) else fn
+    return sub
+
+
+_STRONG_Q = re.compile(r"(?i)[ \u00a0]*(?:%|‰|(?:faiz|percent|процент|yüzde|trilyon|trillion|trln|milyard|milyar|billion|bln|bn|mlrd|mrd|"
+                       r"milyon|million|mln|mio|usd|eur|azn|gbp|rub|try|manat|dollar|euro|avro|rubl|lira)(?![a-zа-я])|[$€£₼₽₺])")
+
+
+def _not_strong_quantity(fn):
+    def sub(m):
+        if _STRONG_Q.match(m.string, m.end()):
+            return m.group()
+        return fn
+    return sub
+
+
 def strip_for_scan(md):
-    """Hesabat mətnindən mənbə tələb etməyən rəqəmləri çıxarır. Kod blokları SKAN EDİLİR (rəqəm gizlətmək olmasın)."""
+    """Hesabat mətnindən mənbə tələb etməyən rəqəmləri çıxarır. Kod blokları SKAN EDİLİR (rəqəm gizlətmək olmasın).
+    Hər istisna dar və kəmiyyət sözü ilə gələndə tətbiq olunmur (müstəqil tənqiddə geniş istisnalar real rəqəmləri gizlədirdi)."""
+    md = "".join(ch for ch in md if unicodedata.category(ch) != "Cf")          # görünməz simvollar (U+2061 və s.)
+    md = re.sub(r"<!--(?!\s*(?:key-figures|critique)\s*-->).*?-->", " ", md, flags=re.S)   # HTML şərhləri (başlıq işarələrindən başqa)
+    md = re.sub(r"<[A-Za-z/][^>]*>", "", md)                                  # "6<b></b>2" -> "62"
+    md = re.sub(r"(?<=\d)[*_~]+(?=\d)|(?<=\d)[*_]+(?=[ \u00a0]*[^\W\d_])|(?<=[ \u00a0])[*_]+(?=[^\W\d_])", "", md)  # 6**2**, 57,4 **trilyon**
     md = md.replace("`", " ")
-    # mənbələr bölməsindəki tək linkdən ibarət sətirlər (identifikatorlar: "Fərman № 1200"), yalnız növbəti ## başlığa qədər
-    m = re.search(r"(?mi)^##+\s*(mənbələr|sources|references|источники|kaynaklar|kaynakça)\b.*$", md)
+    md = NUMERIC_DATE_RE.sub(" ", md)
+    md = NONQUANT_RE.sub(" ", md)
+    # mənbələr bölməsindəki tək linkdən ibarət sətirlər, istənilən növbəti başlığa qədər
+    m = re.search(r"(?mi)^#+\s*(mənbələr|sources|references|источники|kaynaklar|kaynakça)\b.*$", md)
     if m:
         rest = md[m.end():]
-        nxt = re.search(r"(?m)^##\s", rest)
+        nxt = re.search(r"(?m)^#", rest)
         sect, tail = (rest[:nxt.start()], rest[nxt.start():]) if nxt else (rest, "")
-        sect = re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\([^)\n]*\)\s*$", " ", sect)
+        sect = re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\((?:https?://|www\.)[^)\n]*\)\s*$", " ", sect)
         md = md[:m.end()] + sect + tail
-    md = re.sub(r"(?m)^\s*\[[^\]\n]+\]:\s*\S+.*$", " ", md)          # istinad tərifləri [1]: http...
-    md = re.sub(r"\[\^?\d+\](?!\()", " ", md)                          # izah işarələri [12], [^3]
-    md = re.sub(r"(?m)^(#+)\s*\d+(?:\.\d+)*\.?\s", r"\1 ", md)            # nömrəli başlıqlar "## 10. Nəticə"
-    md = re.sub(r"(?:№|\bNo\.?|\bNr\.?)\s*\d[\w/-]*", " ", md)            # sənəd nömrəsi
-    md = re.sub(r"(?:[×x]\s*)?10\s*(?:\^-?\d+|[⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+)", " ", md)     # 10⁹, ×10^6
-    md = ID_RE.sub(" ", md)
-    md = WORD_DATE_RE.sub(" ", md)
-    md = re.sub(r"\]\([^)]*\)", "]", md)
-    md = re.sub(r"https?://\S+", " ", md)
-    md = re.sub(r"(?m)^((?:Tarix|Date|Дата|Tarih):\s*)\d{4}-\d{2}-\d{2}", r"\1", md)   # yalnız tarixin özü
+    md = re.sub(r"(?m)^\s*\[[^\]\n]+\]:\s*(?:https?://|www\.)\S+\s*(?:\"[^\"\n]*\")?\s*$", " ", md)   # yalnız əsl istinad tərifi
+    md = re.sub(r"\[\^?\d{1,3}\](?!\()", " ", md)                                # izah işarələri [12], [^3]
+    md = re.sub(r"(?m)^(#+)\s*\d{1,2}(?:\.\d{1,2})*\.?\s+(?=[^\W\d_])", _not_quantity(lambda m: m.group(1) + " "), md)
+    md = re.sub(r"(?:№|\bNo\.|\bNr\.)\s*\d[\w/-]*", _not_quantity(" "), md)    # sənəd nömrəsi
+    _exp = {"3": " min ", "6": " milyon ", "9": " milyard ", "12": " trilyon "}
+    md = re.sub(r"(?:[×x]\s*)?10\s*(?:\^(-?\d+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+))",
+                lambda m: _exp.get(m.group(1) or (m.group(2) or "").translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")), " "), md)  # 10⁹ -> milyard
+    md = ID_RE.sub(_not_strong_quantity(" "), md)
+    md = WORD_DATE_RE.sub(_not_quantity(" "), md)
+    md = re.sub(r"\]\((?:https?://|www\.|/|#|\./|\.\./)[^)\s]*\)", "]", md)       # yalnız əsl link ünvanı
+    md = re.sub(r"https?://\S+|\bwww\.\S+", " ", md)
+    md = re.sub(r"(?m)^((?:Tarix|Date|Дата|Tarih):\s*)\d{4}-\d{2}-\d{2}", r"\1", md)
     md = re.sub(r"\b\d{4}-\d{2}-\d{2}\b", " ", md)
-    md = re.sub(r"(?m)^\s*\d+[.)]\s", " ", md)
+    md = re.sub(r"(?m)^\s*\d{1,2}[.)]\s+(?=[^\W\d_])", _not_quantity(" "), md)   # siyahı nömrəsi "3. Bazar"
     return md
 
 
@@ -616,17 +792,28 @@ class Run:
             return None
         v = nums[0]
         signed = bool(re.match(r"\s*[-−–]\s*\d", to_ascii(str(value))))
+        decline = bool(re.search(r"(?i)azal|düşüş|decline|decrease|fall|drop|снижен|сокращ|spad|geriləmə|minus", str(label)))
+        is_year = bool(re.fullmatch(r"(?:19|20)\d{2}", norm_num(v)))
         qa = to_ascii(quote)
         kinds = []
         for m in NUM_RE.finditer(qa):
             if not same_number(v, m.group()):
                 continue
             pre, post = qa[max(0, m.start() - 20):m.start()], qa[m.end():m.end() + 20]
-            if re.search(r"\d\s*[-–—]\s*$", pre) or re.match(r"\s*[-–—]\s*\d", post):
-                kinds.append("aralığın ucu")
-            elif re.search(r"(?:^|[^\w\d])[-−]\s*$", pre) and not signed:
-                kinds.append("mənfi ədəd (dəyərdə işarə yoxdur)")
-            elif any(d.start() <= m.start() < d.end() for d in WORD_DATE_RE.finditer(qa)) or \
+            left = re.search(r"(\d[\d.,]*)\s*(?:[-–—]|\bto|-?d[əa]n|ilə|до|bis)\s*$", pre)
+            right = re.match(r"\s*(?:[-–—]|to\b|-?(?:d[əa]n|ədək|dək|qədər)\b|до\b|bis\b)\s*(\d[\d.,]*)", post)
+            yearish = lambda x: bool(re.fullmatch(r"(?:19|20)\d{2}", x.strip(".,")))
+            iso = re.search(r"\d{4}-\d{2}-$", pre) or re.match(r"-\d{2}-\d{2}", post) or re.match(r"-\d{2}\b", post) and is_year \
+                or re.match(r"[./]\d{1,2}[./]\d{2,4}", post) or re.search(r"\d{1,2}[./]\d{1,2}[./]$", pre)
+            if iso:
+                if is_year:
+                    return None   # il tam tarixdən götürülüb: qanunidir
+                kinds.append("tarixin hissəsi")
+            elif (left and not (yearish(left.group(1)) and not is_year)) or (right and not (yearish(right.group(1)) and not is_year)):
+                kinds.append("aralığın ucu")   # "5–7%"; amma "2024 – 54,2" zaman sırasıdır, aralıq deyil
+            elif re.search(r"(?:^|[\s(:;,=])[-−–]$", pre) and not signed and not decline:
+                kinds.append("mənfi ədəd (dəyərdə işarə yoxdur)")   # yalnız işarə rəqəmə bitişikdirsə: "−3,1"; "X - 5,4%" ayırıcıdır
+            elif not is_year and any(d.start() <= m.start() < d.end() for d in WORD_DATE_RE.finditer(qa)) or \
                     re.search(r"\d{4}-\d{2}-$", pre) or re.match(r"-\d{2}-\d{2}", post) or re.search(r"\d{1,2}[./]$", pre) and re.match(r"[./]\d", post):
                 kinds.append("tarixin hissəsi")
             elif re.search(r"(?i)(page|səhifə|səh\.|стр\.?|страница|sayfa)\s*(\d+\s*(of|из|/)\s*)?$", pre):
@@ -652,6 +839,12 @@ class Run:
             if norm_text(value) not in norm_text(quote):
                 self.bad("DƏYƏR SİTATDA YOXDUR: %s = %s, sitat: \"%s\"" % (label, value, quote[:120]))
                 return False
+            nums_t = raw_numbers(str(value))
+            if len(nums_t) == 1:
+                why = self.classify_value(label, nums_t[0] if not re.match(r"\s*[-−–]", str(value)) else "-" + nums_t[0], quote)
+                if why:
+                    self.bad(why)
+                    return False
         else:
             nums = raw_numbers(str(value))
             core = nums[0] if len(nums) == 1 and not re.search(r"[^\W\d_]{3,}", str(value)) else value   # "12,5%" -> 12,5
@@ -669,7 +862,7 @@ class Run:
         if note:
             self.bad("%s: %s" % (note, url))
             return False
-        if not quote_in_text(quote, text):
+        if not quote_in_text(quote, text, glue=not raw):   # raw boşdursa mənbə PDF-dir
             if quote_in_scripts(quote, raw):
                 if len(re.findall(r"[^\W\d_]{3,}", text)) >= 8:   # səhifədə görünən mətn var: köhnə skript datası ola bilər
                     self.bad("SİTAT YALNIZ SKRİPT DATASINDADIR, görünən mətndə yoxdur: %s \"%s\". Görünən mətndəki rəqəmi işlət "
@@ -688,7 +881,7 @@ class Run:
     def check_tier(self, label, item):
         """Səviyyəni yoxlayır; (səviyyə, 'siyahı'|'əsaslandırma') və ya (None, None)."""
         t = item.get("source_tier")
-        if not isinstance(t, int) or not 1 <= t <= 6:
+        if isinstance(t, bool) or not isinstance(t, int) or not 1 <= t <= 6:
             self.bad("MƏNBƏ SƏVİYYƏSİ YOXDUR (source_tier 1–6 lazımdır): %s" % label)
             return None, None
         url = item.get("source_url", "")
@@ -744,13 +937,16 @@ def _is_constant(x):
 def safe_calc(expr):
     """Yalnız ədədlər, + - * / ** və mötərizə. (nəticə, [literallar]) və ya xəta mətni."""
     import ast
+    expr = str(expr)
+    if len(expr) > 500:
+        return None, None, "ifadə çox uzundur"
     try:
-        tree = ast.parse(str(expr).replace("^", "**").replace("×", "*").replace("÷", "/"), mode="eval")
-    except SyntaxError as e:
-        return None, None, "sintaksis xətası: %s" % e.msg
+        tree = ast.parse(expr.replace("^", "**").replace("×", "*").replace("÷", "/"), mode="eval")
+    except (SyntaxError, RecursionError, ValueError, MemoryError) as e:
+        return None, None, "sintaksis xətası: %s" % getattr(e, "msg", type(e).__name__)
     lits = []
     ops = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
-           ast.Div: lambda a, b: a / b, ast.Pow: lambda a, b: a ** b}
+           ast.Div: lambda a, b: a / b, ast.Pow: lambda a, b: (a ** b) if abs(b) <= 64 else float("inf")}
 
     def ev(n):
         if isinstance(n, ast.Expression):
@@ -765,9 +961,45 @@ def safe_calc(expr):
             return -v if isinstance(n.op, ast.USub) else v
         raise ValueError("icazəsiz ifadə: %s" % type(n).__name__)
     try:
-        return ev(tree), lits, None
-    except (ValueError, ZeroDivisionError, OverflowError) as e:
-        return None, None, str(e)
+        v = ev(tree)
+    except (ValueError, ZeroDivisionError, OverflowError, RecursionError, TypeError, MemoryError) as e:
+        return None, None, "%s: %s" % (type(e).__name__, str(e)[:80])
+    import math
+    if isinstance(v, complex) or not isinstance(v, float) or not math.isfinite(v):
+        return None, None, "nəticə sonlu həqiqi ədəd deyil: %r" % (v,)
+    if any(not math.isfinite(x) for x in lits):
+        return None, None, "sonsuz literal"
+    return v, lits, None
+
+
+def depends_on_facts(calc, facts):
+    """calc-dakı fakt literallarını 10% dəyişəndə nəticə dəyişirmi ("(57.4 - 57.4) + 62.1" kimi oyunlar)."""
+    import ast
+    try:
+        tree = ast.parse(str(calc).replace("^", "**").replace("×", "*").replace("÷", "/"), mode="eval")
+    except Exception:
+        return True
+
+    consts = [n for n in ast.walk(tree) if isinstance(n, ast.Constant) and isinstance(n.value, (int, float))
+              and any(_scaled_eq(float(n.value), x) for x in facts)]
+    a, _, e1 = safe_calc(calc)
+    if e1 or a is None or not consts:
+        return True
+    groups = {}
+    for n in consts:   # eyni dəyərin bütün yerləri birlikdə: "(57.4 - 57.4)" öz-özünü silir
+        groups.setdefault(float(n.value), []).append(n)
+    for val, nodes in groups.items():   # fərqli faktlar ayrıca: nisbətdə (57.4 / 54.2) hər biri nəticəni dəyişir
+        for n in nodes:
+            n.value = val * 1.1
+        try:
+            b, _, e2 = safe_calc(ast.unparse(tree))
+        except Exception:
+            b, e2 = None, "x"
+        for n in nodes:
+            n.value = val
+        if not e2 and b is not None and abs(a - b) > 1e-9 * max(1.0, abs(a)):
+            return True
+    return False
 
 
 def check_estimate(R, name, f, md, findings, st):
@@ -775,6 +1007,15 @@ def check_estimate(R, name, f, md, findings, st):
     ən azı biri mənbəli faktdır. (Müstəqil tənqiddə: düstursuz, səhv hesablanmış və ya mənbəsiz təxminlər keçirdi.)"""
     if not any(k in md for k in EST_MARKS):
         R.bad("TƏXMİN İŞARƏLƏNMƏYİB (hesabatda %s sözlərindən biri yoxdur): %s" % (" / ".join(EST_MARKS), name))
+    else:
+        # təxmin dəyəri hesabatda keçən hər sətirdə (cədvəl sətri və ya cümlə) TƏXMİN işarəsi olmalıdır
+        vraw = raw_numbers(str(f.get("value", "")))
+        if len(vraw) == 1:
+            bare = [ln for ln in md.splitlines() if not ln.lstrip().startswith(("<!--", "#")) and
+                    any(same_number(vraw[0], r) for r in raw_numbers(ln)) and not any(k in ln for k in EST_MARKS)]
+            if bare:
+                R.bad("TƏXMİN İŞARƏSİZ İŞLƏNİB: %s = %s hesabatda TƏXMİN işarəsi olmayan sətirdə keçir: \"%s\""
+                      % (name, f.get("value"), bare[0].strip()[:100]))
     if not f.get("formula"):
         R.bad("TƏXMİN ƏSASSIZDIR (formula lazımdır: hesablamanın sözlə izahı): %s" % name)
     calc = f.get("calc")
@@ -786,25 +1027,38 @@ def check_estimate(R, name, f, md, findings, st):
     if err:
         R.bad("TƏXMİNİN HESABLAMASI OXUNMUR: %s (%s): %s" % (name, calc, err))
         return
+    vn0 = f.get("value_num")
+    if isinstance(vn0, (int, float)) and not isinstance(vn0, bool):
+        nv = raw_numbers(str(f.get("value", "")))
+        cv = [float(c) for c in canon(nv[0])] if len(nv) == 1 else []
+        if cv and not any(_scaled_eq(float(vn0), x, 1e-6) or _scaled_eq(float(vn0), x * 100, 1e-6) or _scaled_eq(float(vn0), x / 100, 1e-6) for x in cv):
+            R.bad("value_num DƏYƏRLƏ UYĞUN DEYİL: %s (%s və %s)" % (name, f.get("value"), vn0))
     def all_nums(v):
         out = []
-        for c in canon(str(v)):
-            try:
-                out.append(float(c))
-            except ValueError:
-                pass
+        parts = raw_numbers(str(v)) if re.search(r"[^\W\d_]{2,}", str(v)) else [str(v)]   # "57,4 milyard" -> 57,4
+        for part in parts[:1] if len(parts) > 1 and re.search(r"[^\W\d_]{2,}", str(v)) else parts:
+            for c in canon(part):
+                try:
+                    out.append(float(c))
+                except ValueError:
+                    pass
         return out
     facts = [y for x in findings if isinstance(x, dict) and x.get("type") != "estimate" for y in all_nums(x.get("value"))]
     others = [y for x in findings if isinstance(x, dict) and x.get("type") == "estimate" and x is not f
               for y in all_nums(x.get("value"))]
-    assum = [_num(r) for a in (f.get("assumptions") or []) for r in raw_numbers(str(a))]
+    assum_list = f.get("assumptions") if isinstance(f.get("assumptions"), list) else []
+    assum = [_num(r) for a in assum_list for r in raw_numbers(str(a))]
     assum = [x for x in assum if x is not None]
+    years = sorted({int(y) for x in findings if isinstance(x, dict) for y in re.findall(r"(?:19|20)\d{2}", str(x.get("period", "")))})
+    spans = {float(b - a) for a in years for b in years if b > a}   # CAGR dövr sayı: 2022 -> 2025 = 3
     from_fact, loose = 0, []
     for v in lits:
         if any(_scaled_eq(v, x) for x in facts):
             from_fact += 1
-        elif any(_scaled_eq(v, x) for x in others + assum) or _is_constant(v):
+        elif any(_scaled_eq(v, x) for x in others + assum) or _is_constant(v) or v in spans or (v and 1.0 / v in spans):
             continue
+        elif any(_scaled_eq(v * 100, x) or _scaled_eq(v / 100, x) for x in facts):
+            from_fact += 1   # 12,5% calc-da 0.125 kimi
         else:
             loose.append(("%g" % v))
     if loose:
@@ -812,26 +1066,35 @@ def check_estimate(R, name, f, md, findings, st):
               "nə də sabitin dəyəridir" % (name, ", ".join(loose[:6])))
     if not from_fact:
         R.bad("TƏXMİN HEÇ BİR MƏNBƏLİ FAKTA SÖYKƏNMİR: %s. Hesablamada ən azı bir mənbəli fakt tapıntısının dəyəri olmalıdır" % name)
-    val = _num(f.get("value"))
+    elif not depends_on_facts(calc, facts):
+        R.bad("TƏXMİN MƏNBƏLİ FAKTDAN ASILI DEYİL: %s. calc-dakı fakt dəyərləri dəyişəndə nəticə dəyişmir (%s); "
+              "nəticə sabitlərdən və ya fərziyyələrdən yığılıb" % (name, calc))
+    vtxt = re.sub(r"^[\s≈~∼]*|(?i:təxminən|approx\.?|около|yaklaşık)", "", str(f.get("value", "")))
+    vnums = raw_numbers(vtxt)
+    val = _num(vnums[0]) if len(vnums) == 1 else _num(vtxt)
     vn = f.get("value_num")
-    ok_val = val is not None and any(abs(result - val * 1000.0 ** k) <= 0.01 * abs(result) + 1e-9 for k in range(-4, 5))
+    # dəqiqlik dəyərin yazılışından: "1,9" -> ±0,05; ən azı 1%
+    dec = re.search(r"[.,](\d+)$", to_ascii(vnums[0])) if len(vnums) == 1 and len(canon(vnums[0])) == 1 else None
+    half = 0.5 * 10 ** -(len(dec.group(1)) if dec else 0) if val is not None else 0
+    ok_val = val is not None and any(abs(result - val * s_) <= max(0.01 * abs(result), half * abs(s_)) + 1e-9
+                                     for s_ in [1000.0 ** k for k in range(-4, 5)] + [0.01, 100.0])
     if isinstance(vn, (int, float)) and abs(result - vn) <= 0.01 * abs(result) + 1e-9:
         ok_val = True
     if not ok_val:
         R.bad("TƏXMİN HESABLAMAYA UYĞUN DEYİL: %s = %s, amma calc (%s) = %s" % (name, f.get("value"), calc, "%g" % result))
-    for inp in [str(x) for x in (f.get("inputs") or [])]:
+    for inp in [str(x) for x in (f.get("inputs") if isinstance(f.get("inputs"), list) else [])]:
         for raw in raw_numbers(inp):
             xs = all_nums(raw)
             if not xs or trivial(norm_num(raw)) or any(_is_constant(x) or any(_scaled_eq(x, y) for y in facts + others) for x in xs):
                 continue
             R.bad("TƏXMİN GİRİŞİ MƏNBƏSİZDİR: %s; inputs-dakı %s heç bir fakt tapıntısının dəyəri deyil "
                   "(öz fərziyyəndirsə \"assumptions\"-a yaz)" % (name, raw))
-    assumptions = [str(x) for x in (f.get("assumptions") or [])]
+    assumptions = [str(x) for x in (f.get("assumptions") if isinstance(f.get("assumptions"), list) else [])]
     if assumptions:
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json")
 
 
 def report_hash(report_path):
@@ -846,6 +1109,77 @@ def report_hash(report_path):
         except OSError:
             h.update(b"-")
     return h.hexdigest()[:16]
+
+
+# Bazar həcmi üsulları (peşəkar praktika: ən azı iki müstəqil üsul və uzlaşdırma)
+SIZING_METHODS = {"top_down", "bottom_up", "apparent_consumption", "per_capita_analogue", "leader_share", "supply_side",
+                  "official_statistic"}
+SIZING_TYPES = {"market", "business", "global_market"}
+# Qərar yönümlü növlər: araşdırma bir qərar üçündür, brief.json məcburidir
+DECISION_TYPES = {"market", "business", "target_markets", "marketing", "tech_recommendation", "global_market",
+                  "company", "due_diligence"}
+
+
+def check_sizing(R, types, items, findings):
+    """market_size "found" isə: ən azı iki fərqli üsul, hər birinin dəyəri tapıntılarda, və uzlaşdırma izahı."""
+    if not (set(types) & SIZING_TYPES):
+        return
+    ms = items.get("market_size") if isinstance(items, dict) else None
+    if not isinstance(ms, dict) or ms.get("status") != "found":
+        return
+    methods = [m for m in (ms.get("methods") or []) if isinstance(m, dict)]
+    names = {str(m.get("method")) for m in methods}
+    bad = names - SIZING_METHODS
+    if bad:
+        R.bad("BAZAR HƏCMİ ÜSULU TANINMIR: %s (bunlardan biri: %s)" % (", ".join(sorted(bad)), ", ".join(sorted(SIZING_METHODS))))
+    if len(names & SIZING_METHODS) < 2:
+        R.bad("BAZAR HƏCMİ BİR ÜSULLA: market_size \"found\" üçün coverage.json-da ən azı iki fərqli üsul lazımdır "
+              "(methods: [{\"method\": \"top_down\", \"value\": \"...\"}, {\"method\": \"bottom_up\", ...}]); "
+              "ikinci üsul mümkün deyilsə status \"partial\" yaz və səbəbini göstər")
+    values = {norm_num(str(f.get("value"))) for f in findings if isinstance(f, dict) and f.get("value") not in (None, "")}
+    for m in methods:
+        if norm_num(str(m.get("value", ""))) not in values:
+            R.bad("BAZAR HƏCMİ ÜSULUNUN DƏYƏRİ TAPINTILARDA YOXDUR: %s = %s (hər üsulun nəticəsi fakt və ya təxmin tapıntısı olmalıdır)"
+                  % (m.get("method"), m.get("value")))
+    if len(str(ms.get("reconciliation", "")).strip()) < 30:
+        R.bad("BAZAR HƏCMİ UZLAŞDIRILMAYIB: market_size-da \"reconciliation\" yaz: üsullar arasındakı fərq, səbəbi və hansına niyə daha çox etibar edirsən")
+
+
+def check_brief(R, stem, types, items, cov):
+    """Qərar yönümlü araşdırmada brief.json: hansı qərar, meyarlar, kritik məchullar; cavabsız kritik məchul üçün
+    ilkin araşdırma planı (müstəqil Opus tənqidi: hesabatlar qərar sualı olmadan yoxlama siyahısı doldururdu)."""
+    if not (set(types) & DECISION_TYPES):
+        return
+    bp = Path(str(stem) + ".brief.json")
+    if not bp.exists():
+        R.bad("QƏRAR ÇƏRÇİVƏSİ YOXDUR: %s. Araşdırmadan əvvəl yaz: {\"decision\": \"hansı qərar verilir\", "
+              "\"criteria\": [\"qərarı nə müəyyən edir\"], \"critical_unknowns\": [{\"question\": \"...\", \"section\": \"<coverage açarı>\"}]}" % bp.name)
+        return
+    try:
+        b = json.loads(bp.read_text(encoding="utf-8"))
+        assert isinstance(b, dict)
+    except Exception as e:
+        R.bad("brief.json oxunmadı: %s" % e)
+        return
+    if len(re.findall(r"[^\W\d_]{3,}", str(b.get("decision", "")))) < 4:
+        R.bad("QƏRAR YAZILMAYIB: brief.json-da \"decision\" bir cümlə olmalıdır (kim, nəyi seçir və ya edir)")
+    if not [c for c in (b.get("criteria") or []) if str(c).strip()]:
+        R.bad("QƏRAR MEYARLARI YOXDUR: brief.json-da \"criteria\" siyahısı")
+    unk = [u for u in (b.get("critical_unknowns") or []) if isinstance(u, dict) and str(u.get("question", "")).strip()]
+    if not unk:
+        R.bad("KRİTİK MƏCHULLAR YOXDUR: brief.json-da \"critical_unknowns\": qərarı dəyişə biləcək ən azı bir sual")
+    for u in unk:
+        sec = u.get("section")
+        st_ = (items.get(sec) or {}).get("status") if isinstance(items, dict) and isinstance(items.get(sec), dict) else None
+        resolved = st_ == "found" or str(u.get("answer", "")).strip()
+        if not resolved:
+            plan = u.get("primary_research") or {}
+            if not (isinstance(plan, dict) and str(plan.get("method", "")).strip() and str(plan.get("sample", "")).strip()):
+                R.bad("CAVABSIZ KRİTİK MƏCHUL ÜÇÜN İLKİN ARAŞDIRMA PLANI YOXDUR: \"%s\". primary_research: {\"method\": "
+                      "\"sorğu / müsahibə / sahə yoxlaması / sınaq satışı\", \"sample\": \"kimlərdən, neçə\", \"cost_time\": \"...\"}"
+                      % str(u.get("question"))[:80])
+            else:
+                cov.setdefault("plans", []).append("%s -> %s (%s)" % (u.get("question"), plan.get("method"), plan.get("sample")))
 
 
 def verify(report_path, delay=1.0, out=sys.stdout):
@@ -873,11 +1207,27 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
           "key_primary": 0, "key_corroborated": 0, "stale": [], "discrepancies": []}
 
+    # Tip normallaşdırması: mətn sahələri mətn olmalıdır (siyahı və ya rəqəm skripti çökdürürdü)
+    type_errors = []
+    for i, f in enumerate(findings, 1):
+        if not isinstance(f, dict):
+            continue
+        for src in [f] + [c for c in (f.get("corroboration") if isinstance(f.get("corroboration"), list) else []) if isinstance(c, dict)]:
+            for k in ("source_url", "quote", "value", "indicator", "period", "source_page", "tier_reason"):
+                v = src.get(k)
+                if v is not None and not isinstance(v, str):
+                    if isinstance(v, (int, float)) and not isinstance(v, bool) and k in ("value", "period"):
+                        src[k] = str(v)
+                    else:
+                        type_errors.append("#%d %s: %s" % (i, k, type(v).__name__))
+                        src[k] = ""
     for f in findings:
         if isinstance(f, dict):
-            for src in [f] + [c for c in (f.get("corroboration") or []) if isinstance(c, dict)]:
+            for src in [f] + [c for c in (f.get("corroboration") if isinstance(f.get("corroboration"), list) else []) if isinstance(c, dict)]:
                 if src.get("source_page") and src.get("source_url"):
                     R.landing[src["source_url"]] = src["source_page"]
+    for te in type_errors:
+        R.bad("SAHƏNİN TİPİ YANLIŞDIR (mətn olmalıdır): %s" % te)
     all_values = [str(f.get("value")) for f in findings if isinstance(f, dict) and f.get("value") not in (None, "")]
     for i, f in enumerate(findings, 1):
         if not isinstance(f, dict):
@@ -897,7 +1247,12 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if f.get("type") == "estimate":
             st["estimates"] += 1
             check_estimate(R, name, f, md, findings, st)
-            for part in [str(x) for x in (f.get("inputs") or [])] + [str(x) for x in (f.get("assumptions") or [])]:
+            lst = lambda v: v if isinstance(v, list) else ([] if v in (None, "") else [v])
+            _, lits_used, _ = safe_calc(f.get("calc", "")) if f.get("calc") else (None, [], None)
+            used_assum = [str(x) for x in lst(f.get("assumptions"))
+                          if any(any(_scaled_eq(L, float(c)) for c in canon(r) if re.fullmatch(r"-?\d+(?:\.\d+)?", c))
+                                 for r in raw_numbers(str(x)) for L in (lits_used or []))]
+            for part in [str(x) for x in lst(f.get("inputs"))] + used_assum:
                 allowed.update(numbers_in(part))   # hər giriş ayrıca: "9 800", "73", "640" birləşib "73 640" olmasın
             continue
 
@@ -929,7 +1284,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         good_corr, corr_tiers = 0, []
         base = registrable(origin_host(f.get("source_url", "")))
         corr = f.get("corroboration") or []
-        for j, c in enumerate(corr if isinstance(corr, list) else [], 1):
+        if not isinstance(corr, list):
+            R.bad("TƏSDİQ SİYAHI DEYİL: %s (corroboration [{...}] olmalıdır)" % name)
+            corr = []
+        for j, c in enumerate(corr, 1):
             lab = "%s, təsdiq mənbəyi %d" % (name, j)
             if not isinstance(c, dict):
                 R.bad("TƏSDİQ MƏNBƏYİ OBYEKT DEYİL: %s" % lab)
@@ -943,7 +1301,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 R.bad("MÜSTƏQİL DEYİL: %s əsas mənbə ilə eyni domendədir (%s)" % (lab, base))
                 continue
             c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
-            if c_page[0] == 200 and len(str(f.get("quote", ""))) >= 10 and quote_in_text(f.get("quote", ""), c_page[1]):
+            m_page = R.page(f.get("source_url", "")) if f.get("source_url") else (0, "", "", "")
+            if (c_page[0] == 200 and len(str(f.get("quote", ""))) >= 10 and quote_in_text(f.get("quote", ""), c_page[1])) or \
+                    (m_page[0] == 200 and len(str(c.get("quote", ""))) >= 8 and quote_in_text(c.get("quote", ""), m_page[1])):
                 R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsində əsas mənbənin sitatı hərfi keçir (eyni mətnin surəti). "
                       "Rəqəmi özü ölçən başqa qurum tap" % lab)
                 continue
@@ -1014,7 +1374,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
 
     # hesabat mətni
     R.lines.append("[hesabat mətni]")
-    allowed_canon = {next(iter(canon(a))) for a in allowed if len(canon(a)) == 1}
+    allowed_canon = {c for a in allowed for c in canon(a)}
     stray = set()
     scan_a = to_ascii(scan)
     for m in NUM_RE.finditer(scan_a):
@@ -1023,6 +1383,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         # tək rəqəm və il yalnız kəmiyyət kimi işlənməyəndə mənbəsiz qala bilər: "9%", "2040 million USD" kəmiyyətdir
         quantity = QUANTITY_AFTER.match(scan_a, m.end()) is not None or \
             QUANTITY_BEFORE.search(scan_a[max(0, m.start() - 4):m.start()]) is not None
+        if quantity and re.fullmatch(r"(?:19|20)\d{2}", n):
+            after = scan_a[m.end():m.end() + 25]
+            before = scan_a[max(0, m.start() - 12):m.start()]
+            strong = re.match(r"(?i)[ \u00a0]*(?:%|(?:faiz|percent|процент|yüzde|trilyon|trillion|milyard|billion|mlrd|bn|milyon|million|mln|"
+                              r"usd|eur|azn|manat|dollar)(?![a-zəöüğışçа-я])|\$|€|₼)", after)
+            if not strong and (re.match(r"[ \u00a0]*[A-ZƏÖÜĞİŞÇА-Я]", after) or
+                               re.search(r"(?i)\b(?:in|since|until|by|from|to|of|il|ildən|ilədək|в|с|до|yılında|year)\s*$", before)):
+                quantity = False   # "In 2019 companies", "2018 Bank of England": il, kəmiyyət deyil
         if n in allowed or (trivial(n) and not quantity) or splits_into(r, allowed) \
                 or (len(canon(r)) == 1 and canon(r) <= allowed_canon):
             continue
@@ -1038,11 +1406,22 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 sc = scale_at(to_ascii(f["quote"]), m.end())
                 if sc:
                     quote_scale.setdefault(norm_num(m.group()), set()).add(sc)
+    quote_kind = {}
+    for f in findings:
+        if isinstance(f, dict) and f.get("type") != "estimate" and f.get("quote"):
+            qa_ = to_ascii(f["quote"])
+            for m in NUM_RE.finditer(qa_):
+                quote_kind.setdefault(norm_num(m.group()), set()).add(unit_kind(qa_, m.end()))
     for m in NUM_RE.finditer(scan_a):
         n = norm_num(m.group())
         sc = scale_at(scan_a, m.end())
         if sc and n in quote_scale and sc not in quote_scale[n]:
             R.bad("MİQYAS UYĞUN DEYİL: hesabatda %s %s, mənbə sitatında %s" % (m.group(), sc, "/".join(sorted(quote_scale[n]))))
+        elif n in quote_scale and not sc and unit_kind(scan_a, m.end()) == "valyuta":
+            R.bad("MİQYAS DÜŞÜB: hesabatda %s (miqyassız), mənbə sitatında %s" % (m.group(), "/".join(sorted(quote_scale[n]))))
+        k = unit_kind(scan_a, m.end())
+        if k in ("faiz", "valyuta") and n in quote_kind and quote_kind[n] - {None} and k not in quote_kind[n]:
+            R.bad("VAHİD UYĞUN DEYİL: hesabatda %s %s, mənbə sitatında %s" % (m.group(), k, "/".join(sorted(x for x in quote_kind[n] if x))))
 
     rows = key_table_rows(md)
     if rows is None:
@@ -1085,6 +1464,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             items, cv = {}, {}
         types = cv.get("type") or "other"
         types = [types] if isinstance(types, str) else (list(types) if isinstance(types, list) else [str(types)])
+        types = [t if isinstance(t, str) else json.dumps(t, ensure_ascii=False) for t in types]
         unknown = [t for t in types if t not in TYPE_DIMENSIONS]
         if unknown:
             R.bad("ARAŞDIRMA NÖVÜ TANINMIR: %s (bunlardan biri və ya siyahısı: %s)"
@@ -1117,6 +1497,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     cov["gaps"].append("%s (%s): axtarılıb: %s" % (k, s, "; ".join(map(str, searched))))
         if items and not any("ƏHATƏ" in p or "AXTARIŞ" in p for p in R.problems):
             R.ok("əhatə siyahısı tamdır: %d tapıldı, %d qismən, %d tapılmadı" % (cov["found"], cov["partial"], cov["not_found"]))
+        check_sizing(R, types, items, findings)
+        check_brief(R, stem, types, items, cov)
 
     # tənqid
     R.lines.append("[tənqid]")
@@ -1137,7 +1519,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if author != "critic":
             R.bad("TƏNQİD MÜSTƏQİL DEYİL: critique.json-u hesabatın müəllifi yazıb (author: %s). "
                   "verified-research:critic subagentini işə sal" % author)
-        objs = [o for o in (cr.get("objections") or []) if isinstance(o, dict)]
+        objs = [o for o in (cr.get("objections") if isinstance(cr.get("objections"), list) else []) if isinstance(o, dict)]
         if len(objs) < MIN_OBJECTIONS:
             R.bad("TƏNQİD NATAMAM: ən azı %d etiraz lazımdır, %d var" % (MIN_OBJECTIONS, len(objs)))
         for k, o in enumerate(objs, 1):
@@ -1163,7 +1545,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         crit["counter"] = str(cr.get("counter_case", "")).strip()
         if len(crit["counter"]) < MIN_NOTE:
             R.bad("ƏKS MÖVQE YOXDUR: counter_case yaz (nəticənin əksini müdafiə edən ən güclü arqument)")
-        weak = [a for a in (cr.get("assumptions") or []) if isinstance(a, dict) and a.get("weakest") and str(a.get("text", "")).strip()]
+        weak = [a for a in (cr.get("assumptions") if isinstance(cr.get("assumptions"), list) else []) if isinstance(a, dict) and a.get("weakest") and str(a.get("text", "")).strip()]
         if not weak:
             R.bad("ƏN ZƏİF FƏRZİYYƏ GÖSTƏRİLMƏYİB: assumptions siyahısında birinə \"weakest\": true yaz")
         else:
@@ -1177,11 +1559,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             body = md[m.end():]
             nxt = re.search(r"(?m)^##\s", body)
             body = body[:nxt.start()] if nxt else body
+            body = re.sub(r"(?s)<!--.*?-->", " ", body)   # şərhdəki mətn oxucuya görünmür
             cj = " ".join([str(cr.get("counter_case", ""))] + [str(o.get("text", "")) for o in objs] +
-                          [str(a.get("text", "")) for a in (cr.get("assumptions") or []) if isinstance(a, dict)])
+                          [str(a.get("text", "")) for a in (cr.get("assumptions") if isinstance(cr.get("assumptions"), list) else [])
+                           if isinstance(a, dict)])
             stems = lambda t: {w[:5] for w in re.findall(r"[^\W\d_]{5,}", norm_text(t))}
             overlap = len(stems(body) & stems(cj))
-            if len(re.findall(r"\w+", body)) < MIN_CRIT_WORDS or re.search(PLACEHOLDER_RE, body) or overlap < 3:
+            need = max(3, min(8, len(stems(cj)) // 4))   # tənqidin məzmunundan kifayət qədər (3 sözlə doldurma keçməsin)
+            if len(re.findall(r"\w+", body)) < MIN_CRIT_WORDS or re.search(PLACEHOLDER_RE, body) or overlap < need:
                 R.bad("TƏNQİD BÖLMƏSİ BOŞDUR və ya yer tutucudur: ən zəif fərziyyəni, əks mövqeyi, etirazları "
                       "və cavabları hesabata yaz")
             try:
@@ -1230,6 +1615,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("İnsan baxmalıdır: Rədd edilmiş ciddi etirazlar", crit["rejected_high"]),
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
                         "sərhəd qeyri-müəyyəndir", st["ambiguous"]),
+                       ("Cavabsız kritik məchullar və onları bağlamaq üçün ilkin araşdırma planı", cov.get("plans", [])),
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
                        ("Köhnə data", st["stale"]), ("Mənbələr arası fərqlər", st["discrepancies"]),

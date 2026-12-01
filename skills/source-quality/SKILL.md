@@ -17,8 +17,8 @@ Hər mənbəni istifadə etməzdən əvvəl qiymətləndir. Nəticəni tapıntı
 ## Səviyyələr
 | Səviyyə | Nədir | Təkbaşına əsas rəqəm üçün yetərlidir? |
 |---|---|---|
-| 1 | İlkin rəsmi mənbə: statistika qurumu, mərkəzi bank, tənzimləyici, qanun mətni, auditdən keçmiş şirkət hesabatı | bəli |
-| 2 | Beynəlxalq təşkilat, resenziyalı elmi nəşr | bəli |
+| 1 | İlkin rəsmi mənbə: statistika qurumu, mərkəzi bank, tənzimləyici, qanun mətni, auditdən keçmiş şirkət hesabatı | skript üçün bəli; amma ikinci mənbə axtar (aşağıya bax) |
+| 2 | Beynəlxalq təşkilat, resenziyalı elmi nəşr | skript üçün bəli; amma ikinci mənbə axtar |
 | 3 | Şirkətin öz açıqlaması (sayt, press-reliz) | yox, ikinci mənbə lazımdır |
 | 4 | Araşdırma şirkəti, sahə assosiasiyası, preprint | yox, ikinci mənbə lazımdır |
 | 5 | Media | yox, 1–3 səviyyəli mənbə ilə təsdiq lazımdır |
@@ -28,7 +28,8 @@ Hər mənbəni istifadə etməzdən əvvəl qiymətləndir. Nəticəni tapıntı
 - `source_tier` hər fakt üçün yazılmalıdır.
 - Tanınmış domenlərin səviyyəsi `scripts/trusted_domains.txt`-dən gəlir və şişirdilə bilməz. Dövlət domenləri avtomatik 1 sayılır.
 - Siyahıda olmayan mənbəyə 1–3 səviyyə verirsənsə, `tier_reason` yaz: bu qurum kimdir və niyə ilkin mənbədir. Bu mənbələr keyfiyyət xülasəsində "insan baxmalıdır" bölməsində göstərilir. Siyahını özün dəyişmə.
-- Nəticənin söykəndiyi tapıntılara `"key": true` yaz. Əsas rəqəm ya 1–2 səviyyəli mənbədən olmalı, ya da başqa domendəki müstəqil mənbə ilə təsdiqlənməlidir (`corroboration`).
+- Nəticənin söykəndiyi tapıntılara `"key": true` yaz. **Skriptin məcbur etdiyi minimum:** əsas rəqəm ya 1–2 səviyyəli mənbədən olmalı, ya da başqa domendəki müstəqil mənbə ilə təsdiqlənməlidir (`corroboration`). **Yaxşı praktika:** 1–2 səviyyəli əsas rəqəm üçün də ikinci mənbə axtar (ticarətdə güzgü data, milli və beynəlxalq statistika); tapılmırsa, keyfiyyət xülasəsi onu "tək mənbəyə söykənən" kimi insana göstərir.
+- **Siyasiləşmiş və ya zəif statistika:** ölkənin rəsmi datası beynəlxalq qiymətləndirmələrdə (IMF, Dünya Bankı data keyfiyyəti qeydləri, müstəqil tədqiqatlar) etibarsız sayılırsa, 1-ci səviyyə avtomatik etibar demək deyil: rəsmi rəqəmi müstəqil göstəricilərlə (güzgü ticarət datası, beynəlxalq təxminlər, peyk/fiziki göstəricilər) tutuşdur və fərqi hesabatda göstər.
 - Müqayisə üçün hər iki mənbədə `value_num` yaz: eyni vahidə çevrilmiş ədəd (məsələn, `58 997,7 mln` və `59,0 mlrd` üçün 58997700000 və 59000000000).
 - Mənbələr 10%-dən çox fərqlənirsə, səbəbi tap (fərqli tərif, dövr, valyuta, əhatə), `discrepancy_note` yaz və hesabatda hər iki rəqəmi göstər. Səbəbi tapmasan, bunu yaz; rəqəmlərdən birini səssizcə seçmə.
 - 2 ildən köhnə data üçün əvvəlcə yenisini axtar. Yoxdursa `stale_note` yaz: harada axtardın və niyə yenisi yoxdur.
