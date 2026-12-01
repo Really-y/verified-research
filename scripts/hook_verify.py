@@ -140,8 +140,9 @@ def check_one(p):
                      % (n, MAX_ATTEMPTS, ", irəliləyiş var: %d -> %d problem, cəhd sayılmadı" % (prev, nprob) if progress else "",
                         p.name, buf.getvalue()))
     if n >= MAX_ATTEMPTS:
-        sys.stderr.write("LİMİT: %d uğursuz cəhd. Hesabatı daha dəyişmə. Dayan və yuxarıdakı "
-                         "uğursuz rəqəmləri istifadəçiyə göstər.\n" % n)
+        sys.stderr.write("LİMİT: %d uğursuz cəhd. Uğursuz RƏQƏMLƏRİ daha düzəltməyə çalışma (onları hesabatdan çıxar və ya "
+                         "\"yoxlanmayıb\" kimi işarələ). Amma qalan mərhələləri BİTİR: tənqid (critic), critique.json, "
+                         "tənqid bölməsi. Sonda uğursuz rəqəmləri istifadəçiyə göstər.\n" % n)
     else:
         sys.stderr.write("Uğursuz rəqəmləri mənbədən düzəlt və ya hesabatdan və findings.json-dan çıxar. Rəqəm uydurma.\n")
     return 2

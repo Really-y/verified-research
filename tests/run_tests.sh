@@ -272,7 +272,9 @@ Bazarın həcmi 480 milyon manatdır.
 ## Əsas rəqəmlər
 | Göstərici | Dəyər | Dövr | Mənbə |
 |---|---|---|---|
-| Bazar həcmi | 480 mln manat | 2025 | [mənbə]($(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[0]["source_url"])' "$2")) |
+| Bazar həcmi | 480 mln manat | 2025 | [mənbə]($(python3 -c 'import json,sys
+try: print((lambda d: (d[0] if isinstance(d, list) else d))(json.loads(sys.argv[1]))["source_url"])
+except Exception: print("")' "$2")) |
 EOF
 }
 P='"indicator":"Bazar həcmi","value":"480","value_num":480000000,"unit":"mln manat","period":"2025","source_url":"'$B'/media.html","quote":"bazarın həcmi 480 milyon manatdır","type":"fact","key":true'

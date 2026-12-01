@@ -53,8 +53,12 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""
-    r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / (name + ".md")), "--delay", "0"], capture_output=True, text=True, env=env)
-    out = r.stdout + r.stderr
+    try:
+        r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / (name + ".md")), "--delay", "0"],
+                           capture_output=True, text=True, env=env, timeout=60)
+        out = r.stdout + r.stderr
+    except subprocess.TimeoutExpired:
+        out = "Traceback: HANG >60s"
     (d.parent / "output.txt").write_text(out, encoding="utf-8")
     res = "PASS" if "YOXLAMA KEÇDİ" in out else ("CRASH" if "Traceback" in out else "REJECT")
     probs = [l.strip()[:150] for l in out.splitlines() if "✘" in l]
