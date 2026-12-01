@@ -28,11 +28,24 @@ Bazar araşdırması on iki bölmənin hamısını əhatə etməlidir. Araşdır
 ```json
 {"type": "market",
  "items": {
-   "market_size": {"status": "found"},
+   "market_size": {"status": "found",
+     "methods": [{"method": "top_down", "value": "212,5"}, {"method": "bottom_up", "value": "186"}],
+     "reconciliation": "Yuxarıdan-aşağı rəsmi dövriyyədən, aşağıdan-yuxarı mağaza sayı × orta satışdan; 13% fərq qeyri-rəsmi satışdan gəlir, baza kimi aşağıdan-yuxarını götürürük"},
    "pricing": {"status": "partial", "searched": ["rəqib saytları (5-dən 3-ü qiymət göstərir)", "elan saytları"]},
    "segments": {"status": "not_found", "searched": ["milli statistika: seqment bölgüsü yoxdur", "sahə assosiasiyası: hesabat pulludur"]}
  }}
 ```
+
+## Bazar həcmi: ən azı iki üsul (skript məcbur edir)
+`market_size` `found`-dursa, `methods`-də ən azı iki **fərqli** üsul olmalıdır; hər birinin `value`-su `findings.json`-da fakt və ya təxmin dəyəridir, `reconciliation` isə fərqi və hansına niyə etibar etdiyini izah edir. Üsullar:
+- `official_statistic`: statistika qurumunun bazar rəqəmi (nadir hallarda birbaşa olur);
+- `top_down`: daha geniş məcmu × pay (məs. pərakəndə dövriyyə × kateqoriyanın payı);
+- `bottom_up`: alıcı sayı × tezlik × orta çek, və ya satış nöqtəsi sayı × orta dövriyyə;
+- `apparent_consumption`: istehsal + idxal − ixrac (ticarət datası ilə);
+- `per_capita_analogue`: oxşar ölkənin adambaşına istehlakı × əhali (gəlir fərqi ilə düzəldilmiş);
+- `leader_share`: liderin gəliri ÷ bazar payı;
+- `supply_side`: təchizatçıların cəmi satışı.
+İkinci üsul mümkün deyilsə, `status: "partial"` yaz və `searched`-də səbəbi göstər. Bir rəqəmə "bazar həcmi" demə.
 
 ## Qaydalar
 - `found`: bölmədə ən azı bir təsdiqlənmiş tapıntı var. `partial`: bəzi suallar cavabsızdır. `not_found`: mənbəli cavab yoxdur.
