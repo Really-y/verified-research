@@ -130,6 +130,15 @@ grep -q "irəliləyiş var" "$W/err" && grep -q "cəhd 2/3" "$W/err" && echo "KE
 hook "$W/reports/prog.md" >/dev/null
 grep -q "cəhd 3/3" "$W/err" && grep -q "LİMİT" "$W/err" && echo "KEÇDİ   irəliləyiş olmayanda limit yenə işləyir" || { echo "UĞURSUZ limit işləmədi"; FAIL=1; }
 
+# müstəqil tənqiddə tapıldı: Bash ilə (skriptlə) yazılan hesabat hook-dan yayınırdı
+cp reports/fabricated.md reports/viabash.md; cp reports/fabricated.findings.json reports/viabash.findings.json; cp default.coverage.json reports/viabash.coverage.json; cp default.critique.json reports/viabash.critique.json
+rm -f reports/*.quality.md; touch -d "10 minutes ago" reports/*.md; touch reports/viabash.md
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$W\",\"tool_input\":{\"command\":\"python3 assemble.py\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?)
+exp "Bash ilə yazılan uydurma hesabat" "$r" 2
+grep -q "viabash.md" "$W/err" && echo "KEÇDİ   hook Bash-dan sonra təzə hesabatı tapıb yoxlayır" || { echo "UĞURSUZ hook Bash hesabatını tapmadı"; FAIL=1; }
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$W/site\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
+exp "hesabatla əlaqəsiz Bash əmri" "$r" 0
+
 echo "--- save_findings.py"
 python3 "$ROOT/scripts/save_findings.py" reports/good.findings.json --question "test" --sector "pərakəndə" >/dev/null
 n=$(python3 -c "import sqlite3;print(sqlite3.connect('data/research.db').execute('select count(*) from findings').fetchone()[0])")
@@ -397,6 +406,20 @@ printf '\n## Tənqid və əks mövqe\nƏn zəif fərziyyə tələbin növbəti �
 touch -d "2 minutes ago" reports/stalecrit.md; cp default.critique.json reports/stalecrit.critique.json
 check stalecrit 1 "HESABAT TƏNQİDDƏN SONRA YENİLƏNMƏYİB"
 
+# müstəqil tənqiddə tapıldı: təxminin "inputs" sahəsi mənbəsiz rəqəmlər üçün ağ siyahı kimi işlənirdi
+for t in estloose estassume; do cp reports/good.md reports/$t.md; done
+python3 - << 'EOF2'
+import json
+g = json.load(open("reports/good.findings.json", encoding="utf-8"))
+e = dict(g[2], formula="57,4 mlrd x 640 / 73", inputs=["57,4", "640", "73"])
+json.dump(g[:2] + [e], open("reports/estloose.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
+e2 = dict(e, inputs=["57,4"], assumptions=["640 mağaza (öz fərziyyəm)", "73 gün"])
+json.dump(g[:2] + [e2], open("reports/estassume.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
+EOF2
+check estloose 1 "TƏXMİN GİRİŞİ MƏNBƏSİZDİR"
+check estassume 0 "YOXLAMA KEÇDİ"
+grep -q "mənbəsiz fərziyyələr" reports/estassume.quality.md && echo "KEÇDİ   təxmin fərziyyələri keyfiyyət xülasəsində insana göstərilir" || { echo "UĞURSUZ fərziyyələr xülasədə yoxdur"; FAIL=1; }
+
 echo "--- zəif yerlər (GOAL şərt 9)"
 python3 "$ROOT/tests/test_weaknesses.py" || FAIL=1
 echo "--- toplayıcı və korpus (v0.7)"
@@ -407,7 +430,7 @@ cat > site/copy.html << 'EOF'
 EOF
 C_COPY='{"source_url":"'$L'/copy.html","quote":"bazarın həcmi 480 milyon manatdır","value":"480","value_num":480000000,"source_tier":1,"tier_reason":"sınaq"}'
 q copied "[{$P,\"source_tier\":5,\"corroboration\":[$C_COPY]}]"
-check copied 1 "köçürmə əlaməti"
+check copied 1 "MÜSTƏQİL DEYİL"
 # JavaScript səhifəsi: məzmun skriptdə, görünən mətn yoxdur
 cat > site/spa.html << 'EOF'
 <html><head><script src="/app.js"></script></head><body><div id="root"></div><noscript>Enable JavaScript</noscript></body></html>

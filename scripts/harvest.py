@@ -24,6 +24,7 @@ import sqlite3
 import sys
 import threading
 import time
+import urllib.error
 import urllib.parse
 import urllib.request
 import urllib.robotparser
@@ -190,7 +191,7 @@ class Polite:
     """Domen başına fasilə və robots.txt."""
 
     def __init__(self, delay=1.0):
-        self.delay, self.lock, self.next_ok, self.robots = delay, threading.Lock(), {}, {}
+        self.delay, self.lock, self.next_ok, self.robots, self.host_delay = delay, threading.Lock(), {}, {}, {}
 
     def allowed(self, url):
         parts = urllib.parse.urlsplit(url)
@@ -205,8 +206,18 @@ class Polite:
                 req = urllib.request.Request("%s://%s/robots.txt" % (parts.scheme, host), headers={"User-Agent": UA})
                 with urllib.request.urlopen(req, timeout=10) as r:
                     rp.parse(r.read(500_000).decode("utf-8", "replace").splitlines())
+            except urllib.error.HTTPError as e:
+                # RFC 9309: 4xx (401/403 istisna) robots.txt yoxdur = icazə; 401/403 və 5xx = qadağa
+                rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403) or e.code >= 500 else [])
             except Exception:
-                rp.parse([])  # robots.txt yoxdur və ya oxunmur: icazə var sayılır
+                rp.parse(["User-agent: *", "Disallow: /"])  # sayt cavab vermir: ehtiyatla qadağa sayılır
+            try:
+                cd = rp.crawl_delay("verified-research")
+                if cd:
+                    with self.lock:
+                        self.host_delay[host] = min(float(cd), 30.0)
+            except Exception:
+                pass
             with self.lock:
                 self.robots[host] = rp
         return rp.can_fetch("verified-research", url)
@@ -217,7 +228,7 @@ class Polite:
             with self.lock:
                 now = time.time()
                 if now >= self.next_ok.get(host, 0):
-                    self.next_ok[host] = now + self.delay
+                    self.next_ok[host] = now + max(self.delay, self.host_delay.get(host, 0))
                     return
                 pause = self.next_ok[host] - now
             time.sleep(min(pause, 1.0))
@@ -240,7 +251,7 @@ def fetch_one(url, polite):
         return -1, "", "robots.txt icazə vermir", ""
     polite.wait(url)
     status, text, note, raw = V._fetch_once(url, 20)
-    if status in (0, 403, 404, 410, 500, 502, 503) and USE_WAYBACK and "archive.org" not in url:
+    if status in (0, 404, 410, 500, 502, 503) and USE_WAYBACK and "archive.org" not in url:
         snap = wayback(url)
         if snap:
             polite.wait(snap)
@@ -260,6 +271,11 @@ def split_passages(text, size=220, overlap=30):
 
 def store(db, url, status, text, note, title, kind="web"):
     text = (text or "")[:400_000]
+    prev = db.execute("select id, status, text_len from docs where url = ?", (url,)).fetchone()
+    if prev and prev[1] == 200 and prev[2] > 200 and status != 200:
+        return   # əvvəlki uğurlu nüsxə uğursuz təkrar cəhdlə əvəz edilmir
+    if prev:
+        db.execute("delete from passages where doc_id = ?", (prev[0],))
     cur = db.execute("insert or replace into docs(url, domain, title, kind, status, note, text_len, fetched_at) values(?,?,?,?,?,?,?,?)",
                      (url, urllib.parse.urlsplit(url).netloc.removeprefix("www."), title, kind, status, note, len(text), time.time()))
     if status == 200 and len(text.split()) >= 30:

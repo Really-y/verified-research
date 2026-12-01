@@ -25,7 +25,7 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), 
 5. Nəticənin söykəndiyi rəqəmlərə `"key": true` yaz. Əsas rəqəm 1–2 səviyyəli mənbədən deyilsə, başqa domendə müstəqil ikinci mənbə tap (`corroboration`). Fərq 10%-dən çoxdursa, səbəbini tap (fərqli tərif, dövr, valyuta, metod), `discrepancy_note` yaz və hər iki rəqəmi göstər.
 6. Etibarlılıq: yüksək (ilkin rəsmi mənbə və ya resenziyalı nəşr), orta (beynəlxalq təşkilat, iki uyğun ikinci dərəcəli mənbə), aşağı (tək ikinci dərəcəli mənbə, media, təxmini alətlər).
 7. Data yoxdursa "tapılmadı" yaz və harada axtardığını göstər. **Rəqəm uydurma.**
-8. Hesablama və ya təxmin varsa, tapıntıda `"type": "estimate"` yaz, düsturu və giriş rəqəmlərini göstər. Hesablamanı kodla apar.
+8. Hesablama və ya təxmin varsa, tapıntıda `"type": "estimate"` yaz, düsturu və giriş rəqəmlərini göstər. Hesablamanı kodla apar. `inputs`-dakı hər rəqəm bir fakt tapıntısının dəyəri olmalıdır (skript yoxlayır); öz fərziyyəni `"assumptions": ["30% xammal payı (fərziyyə)"]` kimi ayrıca yaz.
 9. Ölkələr arası müqayisədə valyutanı, ili və tərifi eyniləşdir; çevirmə məzənnəsinin mənbəyini və tarixini tapıntı kimi qeyd et.
 10. Hesabatı yazmazdan əvvəl `verified-research:fact-checker` subagentinə bütün əsas tapıntıları yoxlat; `düzəliş lazımdır` və `rədd` hökmlərini həll et.
 11. Qaralama hazır olanda `critical-review` skill-ini izlə: `verified-research:critic` nəticəni sındırmağa çalışır, sən hər etiraza yazılı cavab verirsən (`reports/<ad>.critique.json`).
@@ -87,7 +87,7 @@ Sitat qaydaları:
 - Sitatı `WebFetch`-in xülasəsindən götürmə. Mətni yoxlama skriptinin gördüyü kimi al:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar söz>"` (HTML, PDF və JSON üçün).
 - `value` sahəsini **mənbədə yazıldığı kimi** yaz: `1,234,567.89` (ingilis), `1.234.567,89` (alman, türk), `58 997,7` (Azərbaycan, rus). Hesabat mətnində də eyni yazılışı işlət.
-- Rəqəm sitatın içində olmalıdır. Cədvəl sətri də sitat ola bilər.
+- Rəqəm sitatın içində olmalıdır. Cədvəl sətri də sitat ola bilər, amma sətrin adı ilə birlikdə: sitatda rəqəmin nəyə aid olduğunu göstərən ən azı iki söz olmalıdır (yalnız `13.9 14.4 12.6` rədd edilir). Sitat ədədin ortasından başlaya və ya bitə bilməz.
 - PDF-dən sitat götürəndə çıxarılmış mətndən götür: sətir sonu defisləri itə bilər.
 - JavaScript ilə yüklənən səhifədə sitat tapılmaya bilər; statik səhifə, PDF və ya API variantını axtar.
 

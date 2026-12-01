@@ -29,11 +29,12 @@ Regional və ya qlobal sualda `"country"` əvəzinə `"countries": ["SA", "AE", 
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/harvest.py" --plan research-data/plan.json --max-docs 2500 --time 600 --wiki-langs en,ru
 ```
 - Mənbələr: çox motorlu axtarış (`.env`-də `SEARXNG_URL` varsa: Yandex, Bing, DuckDuckGo, Naver), **rəsmi qurum saytlarında hədəfli axtarış** (ölkə mənbə xəritəsindəki domenlər üzrə `site:` sorğuları; xəritə nə qədər dolu olsa, ilkin mənbə o qədər çox olur), OpenAlex, PubMed, Vikipediya istinadları.
-- Silinmiş və ya əlçatmaz səhifə (404, 403, 5xx) üçün Internet Archive nüsxəsi avtomatik axtarılır və `web.archive.org` URL-i ilə saxlanılır; hesabatda arxiv nüsxəsi olduğunu və tarixini yaz.
+- Silinmiş və ya cavab verməyən səhifə (404, 410, 5xx) üçün Internet Archive nüsxəsi avtomatik axtarılır və `web.archive.org` URL-i ilə saxlanılır; hesabatda arxiv nüsxəsi olduğunu və tarixini yaz.
 - `WebSearch` ilə tapdığın URL-ləri fayla yazıb əlavə et: `--urls research-data/urls.txt --section <bölmə>`.
 - İstifadəçinin öz faylları (ödənişli hesabat, PDF): `--local-dir <qovluq> --section <bölmə>`.
 - Skript `robots.txt`-ə əməl edir və bloklanan səhifəni keçmir. Sən də keçməyə çalışma.
-- Elmi olmayan sualda `--sources searx,wikipedia` yaz ki, korpus elmi məqalələrlə dolmasın.
+- Elmi olmayan sualda `--sources searx,official,wikipedia` yaz ki, korpus elmi məqalələrlə dolmasın (`official`-ı çıxarma: rəsmi saytlardakı hədəfli axtarış odur).
+- **Əvvəlcə ölkə mənbə xəritələrini yaz** (`research-method`, addım 2), sonra toplamanı işə sal: rəsmi sayt axtarışı xəritədəki domenləri oxuyur.
 
 ## 3. Bölmələri paralel payla
 Hər bölmə (və ya 2–3 yaxın bölmə) üçün **bir mesajda** uyğun subagenti çağır (`research-types` cədvəli). Hər birinə ver: sual, ölkə, dövr, bölmənin sualları və bu təlimat:
@@ -50,14 +51,17 @@ Subagentlər qayıdanda `coverage.json`-u yenilə. `partial` və `not_found` bö
 Dövrə yeni mənbə gətirmirsə, dayan: bölmə `not_found` qalır və harada axtardığın yazılır. Rəqəm uydurma.
 
 ## 5. Çarpaz təsdiq
-Hər əsas rəqəm (`"key": true`) üçün:
+**Bu addım məcburidir, mənbə 1-ci səviyyə olsa belə.** Hər əsas rəqəm (`"key": true`) üçün:
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/corpus_search.py" corroborate "<dəyər, mənbədəki yazılışla>" --exclude <əsas mənbənin domeni>
 ```
-Dəyər ən azı 4 rəqəmli olmalıdır. Nəticədə `ifadə ... ilə eynidir` qeydi olan sayt surətdir, təsdiq deyil. Başqa domendə tapılırsa, onu canlı yoxla və `corroboration`-a əlavə et. Diqqət: eyni press-relizi təkrarlayan saytlar müstəqil təsdiq deyil; rəqəmi **özü ölçən** və ya fərqli üsulla alan mənbə axtar. Fərqli rəqəm tapılırsa, `discrepancy_note` yaz və hər ikisini göstər.
+Xam API rəqəmi (`1399043.46`) başqa saytda belə yazılmır: yuvarlaqlaşdırılmış və vahidi dəyişdirilmiş variantları da sına (`1 399`, `1,4 mln`) və nəticənin həmin göstəriciyə aid olduğunu kontekstdən yoxla. Ticarət datasında müstəqil təsdiq **güzgü datadır** (tərəfdaş ölkənin bildirdiyi rəqəm) və ya milli statistika. Dəyər ən azı 4 rəqəmli olmalıdır. Nəticədə `ifadə ... ilə eynidir` qeydi olan sayt surətdir, təsdiq deyil. Başqa domendə tapılırsa, onu canlı yoxla və `corroboration`-a əlavə et. Diqqət: eyni press-relizi təkrarlayan saytlar müstəqil təsdiq deyil; rəqəmi **özü ölçən** və ya fərqli üsulla alan mənbə axtar. Fərqli rəqəm tapılırsa, `discrepancy_note` yaz və hər ikisini göstər.
 
 ## 6. Yekun
 `research-method`-un 10–13-cü addımları: `fact-checker`, hesabat, `critic`, cavablar, hesabatın tənqiddən sonra yenilənməsi, `verify_report.py`. Skript `quality.md`-yə korpus sətrini özü yazır (taranan sənəd, domen, sorğu sayı); hesabatın "Metod" bölməsində də bu rəqəmləri göstər: **tarandı / oxundu / istinad edildi**.
+
+## Təxminlər
+Təxminin `inputs` sahəsindəki hər rəqəm bir fakt tapıntısının dəyəri olmalıdır; öz fərziyyən `assumptions` siyahısına gedir və keyfiyyət xülasəsində insana göstərilir. Hədləri, sayğacları və ya cədvəl dəyərlərini "təxmin" kimi yazıb hesabata keçirmə: onlar ya mənbəli faktdır, ya da hesabatda olmamalıdır.
 
 ## Hədlər
 - Kəmiyyət sübut deyil: 50 saytın təkrarladığı rəqəm bir mənbədir. Mənbə səviyyəsi qaydaları dəyişmir.

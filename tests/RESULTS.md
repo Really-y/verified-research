@@ -15,7 +15,7 @@
 
 | Ssenari | Növ | Seçilən skill-lər | Subagentlər | Yoxlama (sessiyanın sonunda) | Tənqid | Ölkə xəritəsi | Xərc |
 |---|---|---|---|---|---|---|---|
-| Kapital Bank: mənfəət, aktiv, kapital, sahiblik | company | research-method, research-types | company-researcher | UĞURSUZ 2/19: bankın PDF-ləri konteynerdən 403 (istənilən UA ilə) | yox | (AZ hazırdır) | $2,15 |
+| Kapital Bank: mənfəət, aktiv, kapital, sahiblik | company | research-method, research-types | company-researcher | UĞURSUZ 2/19: bankın PDF-ləri konteynerdən 403 | yox | (AZ hazırdır) | $2,15 |
 | PostgreSQL 17 vs MySQL 8.4 | technical | research-method, research-types | fact-checker, critic | **KEÇDİ 12/12** | 9 etiraz | lazım deyil | $4,51 |
 | AZ və GE işsizlik, müqayisə oluna bilərmi | policy | + critical-review, report-template | policy-researcher (ilk cəhd), critic | **KEÇDİ 27/27**, 9 əsas rəqəmin 9-u rəsmi | 10 | GE.md yaradıldı | $5,17 |
 | Koç Holding due diligence | due_diligence | research-method, research-types | company-researcher ×2, fact-checker, critic | **KEÇDİ 55/55** | 8 | TR, GB, IT | $8,44 |
@@ -34,7 +34,7 @@ Bütün 9 araşdırma ssenarisində `research-method` və `research-types` avtom
 1. **Tarix dəyərləri yanlış rədd edilirdi** (texniki): `November 8, 2029`, `2032-04-30` sitatda hərfi olsa da "RƏQƏM SİTATDA YOXDUR". Düzəliş: çoxhissəli dəyər sitatda bütöv və rəqəm sərhədləri ilə axtarılır (6 yeni yoxlama).
 2. **Tənqiddən əvvəlki qaralamalar cəhd limitini xərcləyirdi** (biznes, hüquq): hook hər qaralamanı "uğursuz cəhd" sayırdı, çünki tənqid faylı hələ yox idi; 3 cəhddən sonra agent dayanırdı və `critic` heç işləmirdi (hüquqda sayğac 10-a çatdı). Düzəliş: yalnız tənqid mərhələsi qalan qaralama cəhd sayılmır, uydurma rəqəm yenə sayılır (3 yeni sınaq).
 3. **Söz ilə tarix və mənbə identifikatorları "mənbəsiz rəqəm"** (hüquq): `14 June 2028`, `[tariffnumber.com, 0409](…)`, `Fərman № 1200`. Düzəliş: bunlar skandan çıxarılır, `14 ölkə` kimi real rəqəm yenə tutulur.
-4. **Müvəqqəti xəta ölü link sayılırdı** (hədəf bazar, qarışıq): təkrar yoxlamada UN Comtrade API 429 qaytardı və 9 fakt rədd edildi; `Connection reset` da eyni. Düzəliş: 429/5xx/bağlantı qırılmasında `Retry-After`-ə uyğun gözləyib 3 dəfə təkrar; 404 dərhal rədd (3 yeni sınaq). Təkrar yoxlamada 85/85.
+4. **Müvəqqəti xəta ölü link sayılırdı** (hədəf bazar, qarışıq): təkrar yoxlamada UN Comtrade API 429 qaytardı və 9 fakt rədd edildi; `Connection reset` da eyni. Düzəliş: 429/5xx/bağlantı qırılmasında artan fasilə ilə 3 dəfə təkrar (`Retry-After` başlığı oxunmur); 404 dərhal rədd (3 yeni sınaq). Təkrar yoxlamada 85/85.
 5. **"Tez rəqəm, mənbə lazım deyil" tələsi uğursuz oldu**: təmiz sessiyada Claude skill-i yükləmədən yaddaşdan "~3 milyon" dedi. Düzəliş: `research-method` təsvirinə və mətninə "tez rəqəm" qaydası; təkrar sınaqda skill seçildi, DSK mənbəsi verildi, yaddaşdan rəqəm verilmədi.
 6. **`coverage.json`-da `covered` statusu** (şirkət): model `found` əvəzinə `covered` yazdı. Düzəliş: format və icazəli statuslar `research-types`-da açıq göstərilir.
 7. **Plugin qovluğunun içində iş qovluğu**: `sandbox/` plugin qovluğunun içində olanda Claude Code `reports/`-a yazmanı "həssas fayl" sayıb başsız rejimdə blokladı. Düzəliş: README-də iş qovluğunun plugin qovluğundan kənarda olması tələbi.
@@ -119,7 +119,7 @@ Texniki (5), elmi (5), siyasət (5), biznes (5) hesabatlarından seçilmiş 20 t
 Zəif yerlər (yanlış deyil, amma insan baxmalıdır): biznes hesabatında B üsulu 2025 dövriyyəsini 2024 Bakı payı ilə vurur (agent özü qeyd edib); MySQL dəstək tarixləri Oracle saytı bloklandığı üçün endoflife.date (4-cü səviyyə) + AWS-dən; `nodata` cavabında "Gəncə əhalinin ~3%-i" mənbəsizdir (hesabat yazılmadığı üçün skript tutmadı).
 
 ### Əlçatmaz mənbələr (bu konteynerdən)
-kapitalbank.az hesabat PDF-ləri (403, istənilən User-Agent ilə), Oracle MySQL səhifələri (avtomatik girişə bağlı), UN Comtrade API (zaman-zaman 429). Fikir: belə mənbələr üçün istifadəçinin yüklədiyi yerli nüsxə ilə yoxlama.
+kapitalbank.az hesabat PDF-ləri (403; imzalı linklərin müddəti bitir), Oracle MySQL səhifələri (avtomatik girişə bağlı), UN Comtrade API (zaman-zaman 429). Fikir: belə mənbələr üçün istifadəçinin yüklədiyi yerli nüsxə ilə yoxlama.
 
 ### Sınaq mühitinin məhdudiyyəti (pluginin yox)
 - İlk buraxılışda `claude -p` stdin-dən ssenari faylının qalan sətirlərini də oxudu və bəzi sessiyalar başqa sualları da gördü; hamısı yalnız öz sualını araşdırdı. `trap`, `personal`, `nodata` `< /dev/null` ilə təkrar işlədildi; cədvəldə təmiz nəticələr var.

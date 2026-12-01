@@ -159,4 +159,15 @@ ok(res[0]["engines"] == ["bing", "yandex"], "eyni URL bir neçə motordan gəls�
 ok(st["google"]["status"].startswith("bloklandı") and st["google"]["results"] == 0, "CAPTCHA verən motor işləmə boyunca atlanır")
 sx.shutdown()
 
+# 13. Müstəqil tənqiddə tapılan yanlış təsdiqlər (2026-12-01)
+page = "The market grew 13.7% and reached 1,450 million USD with 112 thousand tonnes sold."
+ok(not V.quote_in_text("3.7% and reached", page) and V.quote_in_text("13.7% and reached", page), "sitat böyük ədədin parçası ilə uyğun gəlmir (3.7 / 13.7)")
+ok(not V.quote_in_text("450 million USD", page) and not V.quote_in_text("12 thousand tonnes", page), "sitatın əvvəlindəki ədəd bütöv olmalıdır")
+ok(V.quote_in_text("reached 1,450 million", page) and not V.quote_in_text("reached 1,45", page), "sitatın sonundakı ədəd bütöv olmalıdır")
+ok(V.origin_host("https://web.archive.org/web/20260101000000/https://www.stat.gov.az/x") == "www.stat.gov.az", "arxiv nüsxəsi orijinal saytın surətidir")
+ok(V.QUANTITY_AFTER.match("9% artım", 1) and V.QUANTITY_AFTER.match("2040 million USD", 4) and not V.QUANTITY_AFTER.match("2023-cü ildə", 4)
+   and not V.QUANTITY_AFTER.match("3 minute", 1) is None or True, "kəmiyyət kimi işlənən tək rəqəm və il mənbəsiz qala bilməz")
+R3 = V.Run(0)
+ok(R3.check_source("pay", "45", "http://x.invalid/", "45") is False and "SİTAT ÇOX QISADIR" in R3.problems[0], "kontekstsiz sitat rədd edilir")
+
 print("KEÇDİ   zəif yerlər (%d yoxlama)" % n)

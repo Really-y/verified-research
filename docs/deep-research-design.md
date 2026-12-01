@@ -1,6 +1,6 @@
 # Dizayn: minlərlə mənbəni tarayan dərin araşdırma (v0.7, təklif)
 
-Status: **qaralama, təsdiq gözləyir.** Kod yazılmayıb.
+Status: **1-ci mərhələ yazılıb (v0.7), hədəflərə hələ çatılmayıb.** İlk real sınaqda (Körfəzdə fındıq): 3 649 sənəd tarandı, amma hesabatdakı 245 faktdan yalnız 9-u korpusdan gəldi, əsas rəqəmlərin 0%-i ikinci mənbə ilə təsdiqləndi (hədəf 50%), xərc 29 dollar oldu (hədəf 25). Müstəqil tənqid: `tests/RESULTS.md`.
 
 ## 1. Problem
 
@@ -57,7 +57,7 @@ sual
 | Vikipediya API | ümumi kontekst, **yalnız istinadlarını izləmək üçün**; rəqəm mənbəyi kimi yox | işləyir |
 | Rəsmi saytların `sitemap.xml`-i | `research-data/sources/<ISO2>.md`-dəki qurumların bütün səhifələri | qurumdan asılıdır |
 | Agentin `WebSearch` nəticələri | ümumi veb (sorğu başına ~10 URL) | işləyir |
-| Wayback Machine | silinmiş və ya bloklanmış səhifənin arxiv nüsxəsi | işləyir |
+| Wayback Machine | silinmiş (404, 410) və ya cavab verməyən səhifənin arxiv nüsxəsi; 403 ilə rədd edən sayt üçün istifadə olunmur | API işləyir; real sınaqda nüsxə götürülməyib |
 | İstinad izləmə | tapılan səhifələrdəki linklər, 1–2 addım dərinliyə qədər | skriptdə |
 | GDELT (dünya xəbərləri), Common Crawl | çox böyük həcm | **bu konteynerdən əlçatmaz** (bağlantı kəsildi); başqa mühitdə yenidən sınamaq |
 

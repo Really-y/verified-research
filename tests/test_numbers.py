@@ -28,8 +28,10 @@ assert not value_in("2032-04-30", "2032-04-301") and not value_in("8 noyabr 2029
 # hüquq real sınağında tapıldı: söz ilə tarix və mənbə siyahısındakı identifikatorlar mənbəsiz rəqəm sayılırdı
 from verify_report import strip_for_scan, numbers_in
 t = ("- Komissiya 14 June 2028-ə qədər qəbul etməlidir; November 8, 2029; 8 noyabr 2029-cu il.\n"
-     "- [tariffnumber.com, 0409](https://x)\n- AQTA (Fərman № 1200)\nBazar 57,4 mlrd manat, 14 ölkə, June artımı 12,5%.")
+     "- AQTA (Fərman № 1200)\nBazar 57,4 mlrd manat, 14 ölkə, June artımı 12,5%.\n## Mənbələr\n- [tariffnumber.com, 0409](https://x)")
 assert numbers_in(strip_for_scan(t)) == ["57.4", "14", "12.5"], numbers_in(strip_for_scan(t))
+# müstəqil tənqiddə tapıldı: mənbələr bölməsindən kənardakı link sətrindəki rəqəmlər və `61.3%` gizlənirdi
+assert numbers_in(strip_for_scan("- [Lider 5 400 mağaza](https://x)\npay `61.3%`, akt `2021/405`")) == ["5400", "61.3"]
 # deep-research real sınağında tapıldı: onluq kəsrli value_num yanlış rədd edilirdi
 from verify_report import sig_digits
 assert sig_digits(2195294.36) == sig_digits("2195294.36") and sig_digits(10247391.049) == sig_digits("10247391.049")

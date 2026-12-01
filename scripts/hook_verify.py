@@ -23,11 +23,25 @@ def main():
         return 0
     fp = (data.get("tool_input") or {}).get("file_path") or ""
     p = Path(fp)
-    if p.suffix != ".md" or p.parent.name != "reports":
+    if data.get("tool_name") == "Bash":
+        # Hesabat skriptlə (Bash) yazıla bilər: son 2 dəqiqədə dəyişmiş və keyfiyyət xülasəsindən yeni olan hesabatı tap
+        import time
+        cands = []
+        for r in Path(data.get("cwd") or ".").glob("reports/*.md"):
+            if r.name.endswith(".quality.md"):
+                continue
+            q = r.with_name(r.stem + ".quality.md")
+            m = r.stat().st_mtime
+            if time.time() - m < 120 and (not q.exists() or q.stat().st_mtime < m):
+                cands.append((m, r))
+        if not cands:
+            return 0
+        p = max(cands)[1]
+    elif p.suffix != ".md" or p.parent.name != "reports" or p.name.endswith(".quality.md"):
         return 0
     buf = io.StringIO()
     try:
-        rc = verify(p, out=buf)
+        rc = verify(p, delay=0.25, out=buf)   # hook-un vaxt həddinə sığmaq üçün qısa fasilə (domen başına keş var)
     except Exception as e:  # skript xətası yoxlamanı səssiz ötürməməlidir
         sys.stderr.write("verified-research yoxlaması işləmədi (%s: %s). Hesabat yoxlanılmamış sayılır; "
                          "bunu istifadəçiyə bildir.\n" % (type(e).__name__, e))

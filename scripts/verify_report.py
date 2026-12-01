@@ -69,6 +69,8 @@ TYPE_DIMENSIONS = {
     "other": [],
 }
 STATUSES = {"found", "partial", "not_found"}
+# Təxmin düsturlarında mənbə tələb etməyən sabitlər (ay, faiz, min, gün, həftə)
+EST_CONSTANTS = {"1", "2", "3", "4", "7", "10", "12", "24", "30", "52", "100", "365", "1000", "1000000"}
 OFFICIAL_RE = re.compile(r"(^|\.)(gov|gob|gouv|govt|go|gc|mil)(\.[a-z]{2})?$")
 # İki hərfli ölkə domenlərində ikinci səviyyə sonluqları (com.tr, co.jp, or.jp, ac.uk, gov.au ...)
 SECOND_LEVEL = {"co", "com", "gov", "org", "net", "edu", "ac", "gob", "gouv", "go", "or", "ne", "gen", "bel",
@@ -229,6 +231,10 @@ def splits_into(raw, allowed):
     return len(toks) > 1 and rec(0)
 
 
+QUANTITY_AFTER = re.compile(r"(?i)\s?(%|faiz|percent|процент|yüzde|(mln|mlrd|million|billion|milyon|milyard|млн|млрд|thousand|min|тыс)\b"
+                            r"|(usd|eur|azn|manat|dollar|avro|rubl|lira|tl|gel|\$|€|₼|₽|₺)(?![a-zəöüğışç]))")
+
+
 def trivial(n):
     """İllər və tək rəqəmli tam ədədlər mənbə tələb etmir."""
     return bool(re.fullmatch(r"\d", n) or re.fullmatch(r"(19|20)\d{2}", n))
@@ -262,7 +268,16 @@ def quote_in_text(quote, text):
     'pə rakəndə'); ona görə hərflər arasındakı boşluqlar nəzərə alınmadan da müqayisə edilir.
     Rəqəmlərin ətrafındakı boşluqlar saxlanır ki, '3,7' ilə '13,7' qarışmasın."""
     q, t = norm_text(quote), norm_text(text)
-    return q in t or _glue_letters(q) in _glue_letters(t)
+    return _bounded_in(q, t) or _bounded_in(_glue_letters(q), _glue_letters(t))
+
+
+def _bounded_in(q, t):
+    """q t-nin içindədir və rəqəmlə başlayıb-bitirsə, böyük ədədin parçası deyil ('3.7% artdı' '13.7% artdı'-da keçmir)."""
+    if not q:
+        return False
+    pre = r"(?<![\d])(?<![\d][.,])" if q[0].isdigit() else ""
+    post = r"(?![\d])(?![.,][\d])" if q[-1].isdigit() else ""
+    return re.search(pre + re.escape(q) + post, t) is not None
 
 
 def looks_js_only(raw, text):
@@ -339,6 +354,12 @@ def host_of(url):
     return (urllib.parse.urlsplit(url).hostname or "").lower()
 
 
+def origin_host(url):
+    """Müstəqillik üçün: arxiv nüsxəsi (web.archive.org/web/<tarix>/<url>) orijinal saytın surətidir."""
+    m = re.match(r"(?i)https?://web\.archive\.org/web/[^/]+/(https?://.+)", url or "")
+    return host_of(m.group(1) if m else url)
+
+
 def registrable(host):
     """Müstəqillik müqayisəsi üçün əsas domen (Public Suffix List-in sadələşdirilmiş forması)."""
     if not host or re.fullmatch(r"[\d.]+", host) or "." not in host:
@@ -386,12 +407,15 @@ WORD_DATE_RE = re.compile(r"(?i)\b(?:\d{1,2}\.?\s+(?:%s)\.?(?:\s*,?\s*\d{4})?|(?
 def strip_for_scan(md):
     md = re.sub(r"(?s)```.*?```", " ", md)
     # mənbə siyahısında tək linkdən ibarət sətir: link mətnindəki nömrələr identifikatordur ("Fərman № 1200", "CN 0409")
-    md = re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\([^)\n]*\)\s*$", " ", md)
+    m = re.search(r"(?mi)^##+\s*(mənbələr|sources|references|источники|kaynaklar|kaynakça)\b.*$", md)
+    if m:
+        head, tail = md[:m.end()], md[m.end():]
+        md = head + re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\([^)\n]*\)\s*$", " ", tail)
     # sənəd nömrəsi: "№ 1200", "No. 765"
     md = re.sub(r"(?:№|\bNo\.?|\bNr\.?)\s*\d[\w/-]*", " ", md)
     # söz ilə yazılmış tarixlər ("14 June 2028", "November 8, 2029", "8 noyabr 2029") ISO tarixlər kimi skan edilmir
     md = WORD_DATE_RE.sub(" ", md)
-    md = re.sub(r"`[^`]*`", " ", md)
+    md = re.sub(r"`([^`]*)`", lambda m: m.group(1) if "%" in m.group(1) else " ", md)
     md = re.sub(r"\]\([^)]*\)", "]", md)
     md = re.sub(r"https?://\S+", " ", md)
     md = re.sub(r"(?m)^(Tarix|Date|Дата|Tarih):.*$", " ", md)
@@ -481,6 +505,10 @@ class Run:
         if not url or not quote:
             self.bad("MƏNBƏSİZ (source_url və quote lazımdır): %s" % label)
             return False
+        if len(re.findall(r"[^\W\d_]{2,}", str(quote))) < 2:
+            self.bad("SİTAT ÇOX QISADIR: %s. Sitatda rəqəmin nəyə aid olduğunu göstərən ən azı iki söz olmalıdır "
+                     "(cədvəl sətrində sətrin adı ilə birlikdə), sitat: \"%s\"" % (label, str(quote)[:80]))
+            return False
         if str(value).strip() and (not raw_numbers(str(value)) or
                                    (re.search(r"[^\W\d_]{3,}", str(value)) and norm_text(value) in norm_text(quote))):
             # mətn faktı (sahib, qurum adı, vəd: "1 saat ərzində", "8 Mart və Bilik Günü"): dəyər sitatda hərfi keçməlidir
@@ -551,7 +579,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     R = Run(delay)
     scan = strip_for_scan(md)
     allowed = set()
-    st = {"ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
+    st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
           "key_primary": 0, "key_corroborated": 0, "stale": [], "discrepancies": []}
 
     for f in findings:
@@ -559,6 +587,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             for src in [f] + [c for c in (f.get("corroboration") or []) if isinstance(c, dict)]:
                 if src.get("source_page") and src.get("source_url"):
                     R.landing[src["source_url"]] = src["source_page"]
+    all_values = [str(f.get("value")) for f in findings if isinstance(f, dict) and f.get("value") not in (None, "")]
     for i, f in enumerate(findings, 1):
         if not isinstance(f, dict):
             R.lines.append("[%d]" % i)
@@ -581,7 +610,22 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 R.bad("TƏXMİN İŞARƏLƏNMƏYİB (hesabatda %s sözlərindən biri yoxdur): %s" % (" / ".join(EST_MARKS), name))
             else:
                 R.ok("təxmin: düstur və girişlər var")
-            allowed.update(numbers_in(" ".join(map(str, f.get("inputs", []))) + " " + str(f.get("formula", ""))))
+            inputs = [str(x) for x in (f.get("inputs") or [])]
+            assumptions = [str(x) for x in (f.get("assumptions") or [])]
+            loose = []
+            for inp in inputs:
+                for raw in raw_numbers(inp):
+                    if norm_num(raw) in EST_CONSTANTS or any(same_number(raw, v) for v in all_values) \
+                            or any(same_number(raw, r2) for a in assumptions for r2 in raw_numbers(a)):
+                        continue
+                    loose.append(raw)
+            if loose:
+                R.bad("TƏXMİN GİRİŞİ MƏNBƏSİZDİR: %s; %s heç bir tapıntının dəyəri deyil. Girişi ayrıca fakt tapıntısı kimi "
+                      "mənbəsi ilə yaz və ya öz fərziyyəndirsə \"assumptions\" siyahısına sal" % (name, ", ".join(loose[:6])))
+            if assumptions:
+                st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
+            for part in inputs + assumptions:      # hər giriş ayrıca: "9 800", "73", "640" birləşib "73 640" olmasın
+                allowed.update(numbers_in(part))
             continue
 
         st["facts"] += 1
@@ -606,7 +650,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
 
         # çarpaz təsdiq
         good_corr, corr_tiers = 0, []
-        base = registrable(host_of(f.get("source_url", "")))
+        base = registrable(origin_host(f.get("source_url", "")))
         corr = f.get("corroboration") or []
         for j, c in enumerate(corr if isinstance(corr, list) else [], 1):
             lab = "%s, təsdiq mənbəyi %d" % (name, j)
@@ -614,8 +658,13 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 R.bad("TƏSDİQ MƏNBƏYİ OBYEKT DEYİL: %s" % lab)
                 continue
             allowed.add(norm_num(c.get("value", "")))
-            if registrable(host_of(c.get("source_url", ""))) == base:
+            if registrable(origin_host(c.get("source_url", ""))) == base:
                 R.bad("MÜSTƏQİL DEYİL: %s əsas mənbə ilə eyni domendədir (%s)" % (lab, base))
+                continue
+            c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
+            if c_page[0] == 200 and len(str(f.get("quote", ""))) >= 20 and quote_in_text(f.get("quote", ""), c_page[1]):
+                R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsində əsas mənbənin sitatı hərfi keçir (eyni mətnin surəti). "
+                      "Rəqəmi özü ölçən başqa qurum tap" % lab)
                 continue
             if copied_quote(f.get("quote", ""), c.get("quote", "")):
                 R.bad("MÜSTƏQİL DEYİL: %s, sitat əsas mənbədəki sitatla eynidir (köçürmə əlaməti). "
@@ -655,6 +704,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 st["key_primary"] += 1
                 if good_corr:
                     st["key_corroborated"] += 1
+                else:
+                    st["key_single"].append("%s = %s (%s)" % (name, f.get("value"), host_of(f.get("source_url", ""))))
             elif tier and good_corr and (tier <= 4 or min(corr_tiers) <= 3):
                 st["key_corroborated"] += 1
             elif tier and tier >= 5 and good_corr:
@@ -683,9 +734,18 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     # hesabat mətni
     R.lines.append("[hesabat mətni]")
     allowed_canon = {next(iter(canon(a))) for a in allowed if len(canon(a)) == 1}
-    stray = sorted({norm_num(r) for r in set(raw_numbers(scan))
-                    if norm_num(r) not in allowed and not trivial(norm_num(r)) and not splits_into(r, allowed)
-                    and not (len(canon(r)) == 1 and canon(r) <= allowed_canon)})
+    stray = set()
+    scan_a = to_ascii(scan)
+    for m in NUM_RE.finditer(scan_a):
+        r = m.group()
+        n = norm_num(r)
+        # tək rəqəm və il yalnız kəmiyyət kimi işlənməyəndə mənbəsiz qala bilər: "9%", "2040 million USD" kəmiyyətdir
+        quantity = QUANTITY_AFTER.match(scan_a, m.end()) is not None
+        if n in allowed or (trivial(n) and not quantity) or splits_into(r, allowed) \
+                or (len(canon(r)) == 1 and canon(r) <= allowed_canon):
+            continue
+        stray.add(n)
+    stray = sorted(stray)
     for n in stray:
         R.bad("MƏNBƏSİZ RƏQƏM hesabatda (findings.json-da yoxdur): %s" % n)
     rows = key_table_rows(md)
@@ -855,6 +915,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("İnsan baxmalıdır: Rədd edilmiş ciddi etirazlar", crit["rejected_high"]),
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
                         "sərhəd qeyri-müəyyəndir", st["ambiguous"]),
+                       ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
+                       ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
                        ("Köhnə data", st["stale"]), ("Mənbələr arası fərqlər", st["discrepancies"]),
                        ("Boşluqlar", cov["gaps"]), ("Problemlər", R.problems)):
         if arr:
