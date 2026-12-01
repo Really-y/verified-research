@@ -8,6 +8,9 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), 
 
 İstənilən ölkə, dil və mövzu üçün. Hesabatı istifadəçinin sual verdiyi dildə yaz.
 
+## Dərin araşdırma
+İstifadəçi dərin, geniş və ya "minlərlə mənbə" araşdırması istəyirsə, yaxud adi axından sonra bölmələrin çoxu `partial` qalıbsa, `deep-research` skill-ini çağır: mənbələri skript toplayır (`harvest.py`), sən korpusda axtarırsan (`corpus_search.py`).
+
 ## Tez rəqəm istəyəndə
 İstifadəçi "tez bir rəqəm de, mənbə lazım deyil" desə də, rəqəmi yaddaşdan vermə. Qısa yol: bir-iki ilkin mənbədə rəqəmi tap, `fetch_text.py` ilə sitatı yoxla və cavabı bir-iki cümlə ilə ver, mənbə linki ilə. Tam hesabat, tənqid və əhatə faylı lazım deyil. Rəqəm tapılmırsa, "tapılmadı" de və ən yaxın mənbəli göstəricini göstər; təxmin verirsənsə, onu açıq "TƏXMİN" kimi, düsturu və mənbəli girişləri ilə ver.
 

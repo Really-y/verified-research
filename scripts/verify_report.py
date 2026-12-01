@@ -821,6 +821,20 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         q += ["## Ən zəif fərziyyə", crit["weakest"], ""]
     if crit["counter"]:
         q += ["## Əks mövqe", crit["counter"], ""]
+    corpus = Path(report_path).resolve().parent.parent / "research-data" / "corpus.db"
+    if corpus.exists():
+        try:
+            import sqlite3
+            cdb = sqlite3.connect(str(corpus))
+            scanned = cdb.execute("select count(*) from docs").fetchone()[0]
+            okd, doms = cdb.execute("select count(*), count(distinct domain) from docs where status = 200 and text_len > 200").fetchone()
+            nq = cdb.execute("select count(*) from queries").fetchone()[0]
+            cited = {f.get("source_url") for f in findings if isinstance(f, dict) and f.get("source_url")}
+            q.insert(len(q) - 1,
+                     "- Korpus (dərin araşdırma): %d sənəd tarandı, %d oxuna bildi, %d domen, %d sorğu; hesabatda %d mənbə URL-i istinad edilib"
+                     % (scanned, okd, doms, nq, len(cited)))
+        except Exception:
+            pass
     if R.refreshed:
         q += ["## İmzalı linklər sabit səhifədən yeniləndi"] + ["- " + x for x in R.refreshed] + [""]
     if critique_path.exists() and not crit["author"]:

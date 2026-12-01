@@ -1,0 +1,55 @@
+"""harvest.py və corpus_search.py sınaqları (şəbəkəsiz, lokal server)."""
+import http.server, sys, tempfile, threading, io
+from pathlib import Path
+sys.path.insert(0, str(Path(__file__).parent.parent / "scripts"))
+import harvest as H, corpus_search as C  # noqa: E402
+
+FILL = " ".join("söz%d" % i for i in range(60))
+PAGES = {
+    "/robots.txt": "User-agent: *\nDisallow: /private/\n",
+    "/stat": "<html><title>Statistika</title><body><p>Mineral su ixracı 2025-ci ildə 172 163,5 min dollar olub. %s</p></body></html>" % FILL,
+    "/news": "<html><title>Xəbər</title><body><p>Agentliyin məlumatına görə mineral su ixracı 172 163,5 min dollar təşkil edib. %s</p></body></html>" % FILL,
+    "/other": "<html><title>Başqa</title><body><p>Fındıq idxalı haqqında tamam başqa mövzu. %s</p></body></html>" % FILL,
+    "/private/x": "<html><body>gizli %s</body></html>" % FILL,
+}
+class Hd(http.server.BaseHTTPRequestHandler):
+    def log_message(self, *a): pass
+    def do_GET(self):
+        body = PAGES.get(self.path)
+        self.send_response(200 if body else 404)
+        self.send_header("Content-Type", "text/plain" if self.path == "/robots.txt" else "text/html; charset=utf-8")
+        self.end_headers(); self.wfile.write((body or "").encode())
+def serve():
+    s = http.server.HTTPServer(("127.0.0.1", 0), Hd)
+    threading.Thread(target=s.serve_forever, daemon=True).start()
+    return s
+a, b = serve(), serve()   # iki "domen": fərqli port
+A, B = "http://127.0.0.1:%d" % a.server_port, "http://localhost:%d" % b.server_port
+n = 0
+def ok(c, m):
+    global n
+    assert c, m
+    n += 1
+with tempfile.TemporaryDirectory() as d:
+    (Path(d) / "mine").mkdir()
+    (Path(d) / "mine" / "report.txt").write_text("Ödənişli hesabat: bazar həcmi 69,6 mln dollar. " + FILL, encoding="utf-8")
+    db = H.connect(d + "/research-data/corpus.db")
+    cands = [(A + "/stat", "trade", "urls", ""), (B + "/news", "trade", "urls", ""), (A + "/other", "pricing", "urls", ""),
+             (A + "/private/x", "trade", "urls", ""), (A + "/yox", "trade", "urls", ""), (A + "/pic.jpg", "trade", "urls", ""),
+             ("https://facebook.com/x", "trade", "urls", "")] + [(u, "market_size", "local", "") for u in H.local_docs(d + "/mine")]
+    todo, done = H.harvest(db, cands, time_limit=60, workers=4, log=io.StringIO())
+    st = H.stats(db)
+    ok(todo == 6 and done == 6, "şəkil və sosial şəbəkə linkləri atılır, qalanı endirilir")
+    ok(st["robots_blocked"] == 1 and st["ok"] == 4, "robots.txt-in qadağan etdiyi səhifə endirilmir (%s)" % st)
+    r = C.search(db, "mineral su ixracı 2025", k=5)
+    ok(r and {x["url"] for x in r[:2]} == {A + "/stat", B + "/news"}, "uyğun keçidlər birinci gəlir")
+    ok(all(x["url"] != A + "/private/x" for x in r), "bloklanan səhifə nəticədə yoxdur")
+    ok([x["url"] for x in C.search(db, "fındıq idxalı", section="pricing")] == [A + "/other"], "bölmə süzgəci işləyir")
+    c = C.corroborate(db, "172 163,5", exclude="127.0.0.1")
+    ok(len(c) == 1 and c[0]["domain"].startswith("localhost"), "eyni rəqəm başqa domendə tapılır, əsas domen çıxarılır")
+    ok(C.corroborate(db, "172 163,9") == [], "fərqli rəqəm təsdiq sayılmır")
+    ok(C.search(db, "bazar həcmi ödənişli hesabat")[0]["url"].startswith("file://"), "öz fayllarınız korpusa düşür")
+    t2, d2 = H.harvest(db, cands, time_limit=60, workers=4, log=io.StringIO())
+    ok(t2 == 0, "24 saatlıq keş: təkrar endirmə yoxdur")
+a.shutdown(); b.shutdown()
+print("KEÇDİ   toplayıcı və korpus axtarışı (%d yoxlama)" % n)

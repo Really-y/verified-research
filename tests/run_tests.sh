@@ -399,6 +399,8 @@ check stalecrit 1 "HESABAT TƏNQİDDƏN SONRA YENİLƏNMƏYİB"
 
 echo "--- zəif yerlər (GOAL şərt 9)"
 python3 "$ROOT/tests/test_weaknesses.py" || FAIL=1
+echo "--- toplayıcı və korpus (v0.7)"
+python3 "$ROOT/tests/test_harvest.py" || FAIL=1
 # köçürülmüş sitat: fərqli domen, amma eyni mətn
 cat > site/copy.html << 'EOF'
 <html><body><p>Xəbər: Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır.</p></body></html>
