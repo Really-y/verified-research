@@ -831,7 +831,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json")
 
 
 def report_hash(report_path):
@@ -846,6 +846,77 @@ def report_hash(report_path):
         except OSError:
             h.update(b"-")
     return h.hexdigest()[:16]
+
+
+# Bazar həcmi üsulları (peşəkar praktika: ən azı iki müstəqil üsul və uzlaşdırma)
+SIZING_METHODS = {"top_down", "bottom_up", "apparent_consumption", "per_capita_analogue", "leader_share", "supply_side",
+                  "official_statistic"}
+SIZING_TYPES = {"market", "business", "global_market"}
+# Qərar yönümlü növlər: araşdırma bir qərar üçündür, brief.json məcburidir
+DECISION_TYPES = {"market", "business", "target_markets", "marketing", "tech_recommendation", "global_market",
+                  "company", "due_diligence"}
+
+
+def check_sizing(R, types, items, findings):
+    """market_size "found" isə: ən azı iki fərqli üsul, hər birinin dəyəri tapıntılarda, və uzlaşdırma izahı."""
+    if not (set(types) & SIZING_TYPES):
+        return
+    ms = items.get("market_size") if isinstance(items, dict) else None
+    if not isinstance(ms, dict) or ms.get("status") != "found":
+        return
+    methods = [m for m in (ms.get("methods") or []) if isinstance(m, dict)]
+    names = {str(m.get("method")) for m in methods}
+    bad = names - SIZING_METHODS
+    if bad:
+        R.bad("BAZAR HƏCMİ ÜSULU TANINMIR: %s (bunlardan biri: %s)" % (", ".join(sorted(bad)), ", ".join(sorted(SIZING_METHODS))))
+    if len(names & SIZING_METHODS) < 2:
+        R.bad("BAZAR HƏCMİ BİR ÜSULLA: market_size \"found\" üçün coverage.json-da ən azı iki fərqli üsul lazımdır "
+              "(methods: [{\"method\": \"top_down\", \"value\": \"...\"}, {\"method\": \"bottom_up\", ...}]); "
+              "ikinci üsul mümkün deyilsə status \"partial\" yaz və səbəbini göstər")
+    values = {norm_num(str(f.get("value"))) for f in findings if isinstance(f, dict) and f.get("value") not in (None, "")}
+    for m in methods:
+        if norm_num(str(m.get("value", ""))) not in values:
+            R.bad("BAZAR HƏCMİ ÜSULUNUN DƏYƏRİ TAPINTILARDA YOXDUR: %s = %s (hər üsulun nəticəsi fakt və ya təxmin tapıntısı olmalıdır)"
+                  % (m.get("method"), m.get("value")))
+    if len(str(ms.get("reconciliation", "")).strip()) < 30:
+        R.bad("BAZAR HƏCMİ UZLAŞDIRILMAYIB: market_size-da \"reconciliation\" yaz: üsullar arasındakı fərq, səbəbi və hansına niyə daha çox etibar edirsən")
+
+
+def check_brief(R, stem, types, items, cov):
+    """Qərar yönümlü araşdırmada brief.json: hansı qərar, meyarlar, kritik məchullar; cavabsız kritik məchul üçün
+    ilkin araşdırma planı (müstəqil Opus tənqidi: hesabatlar qərar sualı olmadan yoxlama siyahısı doldururdu)."""
+    if not (set(types) & DECISION_TYPES):
+        return
+    bp = Path(str(stem) + ".brief.json")
+    if not bp.exists():
+        R.bad("QƏRAR ÇƏRÇİVƏSİ YOXDUR: %s. Araşdırmadan əvvəl yaz: {\"decision\": \"hansı qərar verilir\", "
+              "\"criteria\": [\"qərarı nə müəyyən edir\"], \"critical_unknowns\": [{\"question\": \"...\", \"section\": \"<coverage açarı>\"}]}" % bp.name)
+        return
+    try:
+        b = json.loads(bp.read_text(encoding="utf-8"))
+        assert isinstance(b, dict)
+    except Exception as e:
+        R.bad("brief.json oxunmadı: %s" % e)
+        return
+    if len(re.findall(r"[^\W\d_]{3,}", str(b.get("decision", "")))) < 4:
+        R.bad("QƏRAR YAZILMAYIB: brief.json-da \"decision\" bir cümlə olmalıdır (kim, nəyi seçir və ya edir)")
+    if not [c for c in (b.get("criteria") or []) if str(c).strip()]:
+        R.bad("QƏRAR MEYARLARI YOXDUR: brief.json-da \"criteria\" siyahısı")
+    unk = [u for u in (b.get("critical_unknowns") or []) if isinstance(u, dict) and str(u.get("question", "")).strip()]
+    if not unk:
+        R.bad("KRİTİK MƏCHULLAR YOXDUR: brief.json-da \"critical_unknowns\": qərarı dəyişə biləcək ən azı bir sual")
+    for u in unk:
+        sec = u.get("section")
+        st_ = (items.get(sec) or {}).get("status") if isinstance(items, dict) and isinstance(items.get(sec), dict) else None
+        resolved = st_ == "found" or str(u.get("answer", "")).strip()
+        if not resolved:
+            plan = u.get("primary_research") or {}
+            if not (isinstance(plan, dict) and str(plan.get("method", "")).strip() and str(plan.get("sample", "")).strip()):
+                R.bad("CAVABSIZ KRİTİK MƏCHUL ÜÇÜN İLKİN ARAŞDIRMA PLANI YOXDUR: \"%s\". primary_research: {\"method\": "
+                      "\"sorğu / müsahibə / sahə yoxlaması / sınaq satışı\", \"sample\": \"kimlərdən, neçə\", \"cost_time\": \"...\"}"
+                      % str(u.get("question"))[:80])
+            else:
+                cov.setdefault("plans", []).append("%s -> %s (%s)" % (u.get("question"), plan.get("method"), plan.get("sample")))
 
 
 def verify(report_path, delay=1.0, out=sys.stdout):
@@ -1117,6 +1188,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     cov["gaps"].append("%s (%s): axtarılıb: %s" % (k, s, "; ".join(map(str, searched))))
         if items and not any("ƏHATƏ" in p or "AXTARIŞ" in p for p in R.problems):
             R.ok("əhatə siyahısı tamdır: %d tapıldı, %d qismən, %d tapılmadı" % (cov["found"], cov["partial"], cov["not_found"]))
+        check_sizing(R, types, items, findings)
+        check_brief(R, stem, types, items, cov)
 
     # tənqid
     R.lines.append("[tənqid]")
@@ -1230,6 +1303,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("İnsan baxmalıdır: Rədd edilmiş ciddi etirazlar", crit["rejected_high"]),
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
                         "sərhəd qeyri-müəyyəndir", st["ambiguous"]),
+                       ("Cavabsız kritik məchullar və onları bağlamaq üçün ilkin araşdırma planı", cov.get("plans", [])),
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
                        ("Köhnə data", st["stale"]), ("Mənbələr arası fərqlər", st["discrepancies"]),

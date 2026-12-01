@@ -54,7 +54,7 @@ Subagentlər qayıdanda `coverage.json`-u yenilə. `partial` və `not_found` bö
 Dövrə yeni mənbə gətirmirsə, dayan: bölmə `not_found` qalır və harada axtardığın yazılır. Rəqəm uydurma.
 
 ## 5. Çarpaz təsdiq
-**Bu addım məcburidir, mənbə 1-ci səviyyə olsa belə.** Hər əsas rəqəm (`"key": true`) üçün:
+Skript 1–2 səviyyəli əsas rəqəm üçün ikinci mənbə tələb etmir, amma dərin araşdırmanın məqsədi budur: **hər əsas rəqəm üçün təsdiq axtar**, tapılmayanlar keyfiyyət xülasəsində "tək mənbəyə söykənən" kimi görünür. Hər əsas rəqəm (`"key": true`) üçün:
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/corpus_search.py" corroborate "<dəyər, mənbədəki yazılışla>" --exclude <əsas mənbənin domeni>
 ```

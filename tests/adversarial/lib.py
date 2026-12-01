@@ -27,7 +27,8 @@ def page(path, body, ctype="text/html; charset=utf-8"):
     PAGES[path] = (ctype, body if isinstance(body, bytes) else body.encode("utf-8")); return path
 def html(p): return "<html><head><meta charset='utf-8'></head><body>%s</body></html>" % p
 DIMS = ["market_size","growth","segments","customers","competitors","pricing","channels","regulation","trade","entry_barriers","trends","risks"]
-COV = {"type": "market", "items": {d: {"status": "found"} for d in DIMS}}
+# bu hallar başqa mexanizmləri sınayır: brief.json və bazar həcmi üsulları tələb olunmasın deyə "other"
+COV = {"type": "other", "items": {d: {"status": "found"} for d in DIMS[:3]}}
 CRIT = {"author": "critic", "assumptions": [{"text": "Tələb növbəti üç ildə indiki tempdə artacaq", "weakest": True}],
  "counter_case": "Bazar artıq doymuş ola bilər: artım yalnız qiymət artımından gəlir.",
  "objections": [{"text": "Güclü rəqib artıq bazardadır və qiyməti aşağı sala bilər", "severity": "high", "response": "rejected", "response_note": "Rəqibin payı kiçikdir və başqa seqmentdə işləyir"},

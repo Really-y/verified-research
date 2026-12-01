@@ -127,7 +127,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `critic`
 - `report-editor`
 
-Researcher agents get **read-only** tools: web search and fetch, Read, Grep, Glob, and Bash for fetching
+Researcher agents cannot write files (no Write/Edit): they get web search and fetch, Read, Grep, Glob, and Bash for fetching
 sources. Only `report-editor` can write files.
 
 </td><td>

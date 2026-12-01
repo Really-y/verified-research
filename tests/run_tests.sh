@@ -10,7 +10,13 @@ python3 - << 'EOF'
 import json
 dims = ["market_size", "growth", "segments", "customers", "competitors", "pricing",
         "channels", "regulation", "trade", "entry_barriers", "trends", "risks"]
-json.dump({"type": "market", "items": {d: {"status": "found"} for d in dims}}, open("default.coverage.json", "w"))
+items = {d: {"status": "found"} for d in dims}
+items["market_size"] = {"status": "partial", "searched": ["sınaq: rəsmi statistika", "sınaq: sahə assosiasiyası"]}
+json.dump({"type": "market", "items": items}, open("default.coverage.json", "w"), ensure_ascii=False)
+json.dump({"decision": "Sınaq şirkəti bu bazara girib-girməyəcəyinə qərar verir",
+           "criteria": ["bazar həcmi", "artım"],
+           "critical_unknowns": [{"question": "Bazar nə qədərdir?", "section": "market_size", "answer": "sınaq: rəsmi dövriyyə"}]},
+          open("default.brief.json", "w"), ensure_ascii=False)
 json.dump({
     "author": "critic",
     "assumptions": [{"text": "Tələb növbəti üç ildə indiki tempdə artacaq", "weakest": True},
@@ -79,6 +85,7 @@ FAIL=0
 check() { # ad, gözlənilən kod, gözlənilən mətn
   [ -f "reports/$1.coverage.json" ] || [ "$1" = nocoverage ] || cp default.coverage.json "reports/$1.coverage.json"
   [ -f "reports/$1.critique.json" ] || [ "$1" = nocritique ] || cp default.critique.json "reports/$1.critique.json"
+  [ -f "reports/$1.brief.json" ] || [ "$1" = nobrief ] || cp default.brief.json "reports/$1.brief.json"
   if [ -f "reports/$1.md" ] && [ "$1" != noheading ] && ! grep -q "^## Tənqid və əks mövqe" "reports/$1.md"; then
     printf '\n## Tənqid və əks mövqe\nƏn zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər (rədd edildi, rəqibin payı kiçikdir), bazar həcmi tək media mənbəyinə söykənir (qəbul edildi, rəsmi mənbə əlavə olundu), mövsümilik nəzərə alınmayıb (qismən).\n' >> "reports/$1.md"
   fi
@@ -110,7 +117,7 @@ exp "uydurma hesabat, cəhd 3"   "$(hook "$W/reports/fabricated.md")" 2
 grep -q "LİMİT" "$W/err" && echo "KEÇDİ   3-cü cəhddə dayanma təlimatı verilir" || { echo "UĞURSUZ limit mesajı yoxdur"; FAIL=1; }
 
 # real sınaqda tapıldı (biznes): tənqiddən əvvəlki qaralamalar cəhd limitini doldururdu
-cp reports/good.md reports/draft.md; cp reports/good.findings.json reports/draft.findings.json; cp default.coverage.json reports/draft.coverage.json
+cp reports/good.md reports/draft.md; cp reports/good.findings.json reports/draft.findings.json; cp default.coverage.json reports/draft.coverage.json; cp default.brief.json reports/draft.brief.json
 for i in 1 2 3 4; do r=$(hook "$W/reports/draft.md"); done
 exp "tənqidsiz qaralama, 4-cü yazılış" "$r" 2
 grep -q "cəhd sayılmadı" "$W/err" && ! grep -q "LİMİT" "$W/err" && [ ! -f reports/.draft.attempts ] \
@@ -339,10 +346,10 @@ from verify_report import TYPE_DIMENSIONS as T
 def w(name, typ, items):
     json.dump({"type": typ, "items": items}, open("reports/cov_%s.coverage.json" % name, "w", encoding="utf-8"), ensure_ascii=False)
 for t in ["company", "academic", "legal", "technical", "policy", "due_diligence", "business", "target_markets", "global_market", "marketing", "tech_recommendation"]:
-    full = {d: {"status": "found"} for d in T[t]}
+    full = {d: ({"status": "partial", "searched": ["a", "b"]} if d == "market_size" else {"status": "found"}) for d in T[t]}
     w(t, t, full)                                     # tam: keçir
     del full[T[t][-1]]; w(t + "_miss", t, full)       # sonuncu bölmə çatmır: rədd
-both = {d: {"status": "found"} for d in T["market"] + T["legal"]}
+both = {d: ({"status": "partial", "searched": ["a", "b"]} if d == "market_size" else {"status": "found"}) for d in T["market"] + T["legal"]}
 w("mixed", ["market", "legal"], both)
 both.pop("penalties"); w("mixed_miss", ["market", "legal"], both)
 w("badtype", "markt", {"a": {"status": "found"}, "b": {"status": "found"}, "c": {"status": "found"}})
@@ -441,6 +448,28 @@ EOF2
 check estloose 1 "TƏXMİN GİRİŞİ MƏNBƏSİZDİR"
 check estassume 0 "YOXLAMA KEÇDİ"
 grep -q "mənbəsiz fərziyyələr" reports/estassume.quality.md && echo "KEÇDİ   təxmin fərziyyələri keyfiyyət xülasəsində insana göstərilir" || { echo "UĞURSUZ fərziyyələr xülasədə yoxdur"; FAIL=1; }
+
+# Opus tənqidi: qərar çərçivəsi və bazar həcmi üçün iki üsul
+for t in sz_one sz_two nobrief brief_plan brief_noplan; do cp reports/good.md reports/$t.md; cp reports/good.findings.json reports/$t.findings.json; done
+python3 - << 'EOF2'
+import json
+d = json.load(open("default.coverage.json", encoding="utf-8"))
+one = json.loads(json.dumps(d)); one["items"]["market_size"] = {"status": "found", "methods": [{"method": "official_statistic", "value": "57,4"}], "reconciliation": "x" * 40}
+json.dump(one, open("reports/sz_one.coverage.json", "w"), ensure_ascii=False)
+two = json.loads(json.dumps(d)); two["items"]["market_size"] = {"status": "found", "methods": [{"method": "official_statistic", "value": "57,4"}, {"method": "bottom_up", "value": "5 638"}],
+    "reconciliation": "Rəsmi dövriyyə ilə adambaşına hesablama bir-birinə uyğundur, fərq yoxdur."}
+json.dump(two, open("reports/sz_two.coverage.json", "w"), ensure_ascii=False)
+b = json.load(open("default.brief.json", encoding="utf-8"))
+u = {"question": "Müştərilər nə qədər ödəməyə hazırdır?", "section": "pricing_x"}
+json.dump(dict(b, critical_unknowns=[u]), open("reports/brief_noplan.brief.json", "w"), ensure_ascii=False)
+json.dump(dict(b, critical_unknowns=[dict(u, primary_research={"method": "küçə sorğusu", "sample": "Bakıda 200 nəfər"})]), open("reports/brief_plan.brief.json", "w"), ensure_ascii=False)
+EOF2
+check sz_one 1 "BAZAR HƏCMİ BİR ÜSULLA"
+check sz_two 0 "YOXLAMA KEÇDİ"
+check nobrief 1 "QƏRAR ÇƏRÇİVƏSİ YOXDUR"
+check brief_noplan 1 "İLKİN ARAŞDIRMA PLANI YOXDUR"
+check brief_plan 0 "YOXLAMA KEÇDİ"
+grep -q "küçə sorğusu" reports/brief_plan.quality.md && echo "KEÇDİ   ilkin araşdırma planı keyfiyyət xülasəsində göstərilir" || { echo "UĞURSUZ plan xülasədə yoxdur"; FAIL=1; }
 
 echo "--- zəif yerlər (GOAL şərt 9)"
 python3 "$ROOT/tests/test_weaknesses.py" || FAIL=1
