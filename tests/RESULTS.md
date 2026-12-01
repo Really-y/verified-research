@@ -1,6 +1,8 @@
 # Sınaq nəticələri
 
-## 2026-12-01, v0.7.0: dərin araşdırma, yeni növlər və müstəqil tənqid
+## 2026-12-01, v0.6.1 (main) və v0.7.0 (eksperimental branch): müstəqil tənqid, yeni növlər, dərin araşdırma
+
+**Qeyd:** `main`-də v0.6.1 var: sərtləşdirilmiş yoxlama skripti, hook, üç yeni araşdırma növü və çox motorlu axtarış. Dərin araşdırma (`deep-research`, `harvest.py`, `corpus_search.py`) hədəflərinə çatmadığı üçün yalnız `claude/multi-category-research-analysis-dbu2ne` branch-ındadır.
 
 **Qısa nəticə:** müstəqil tənqid yoxlama skriptində yanlış təsdiq boşluqları tapdı; 8 sübut olunmuş haldan 7-si bağlandı. Buna görə aşağıdakı v0.6 bölməsindəki "348/348" nəticəsi artıq qüvvədə deyil. Dərin araşdırma (v0.7) hədəflərinə çatmayıb və eksperimentaldır.
 

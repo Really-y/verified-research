@@ -93,7 +93,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (15)</th><th>Agents (12)</th><th>Scripts</th></tr>
+<tr><th>Skills (14)</th><th>Agents (12)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research-method` (entry point)
@@ -107,7 +107,6 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `competitor-watch`
 - `critical-review`
 - `report-template`
-- `deep-research` (experimental: harvests thousands of sources into a local corpus)
 - `global-regional-research`
 - `marketing-research`
 - `tech-recommendation`

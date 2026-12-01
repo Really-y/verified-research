@@ -56,4 +56,4 @@ Bulud IP-ləri daha tez bloklanır; ev/ofis bağlantısında Brave, Mojeek və M
 - SearXNG motorların adi nəticə səhifələrini oxuyur. Motorların istifadə şərtləri avtomatik sorğunu çox vaxt qadağan edir: aşağı və orta həcmdə istifadə edin. Skript sorğular arasında gözləyir (`--delay`, defolt 1,5 s) və bloklanan motoru həmin işləmədə atlayır.
 - Söndürülmüş motor adı ilə istənəndə SearXNG onu səssizcə defolt motorlarla əvəz edir. Skript buna görə hər nəticənin `engines` sahəsini yoxlayır və başqa motordan gələni qəbul etmir.
 - Wikipedia motoru `contact_url` tələb edir; şəxsi məlumat yazmamaq üçün söndürülü saxlanılıb (Wikipedia birbaşa API ilə istifadə olunur).
-- `ahmia` (.onion axtarışı) Tor tələb edir; ayrıca, istəyə bağlı qat kimi planlaşdırılıb (`docs/deep-research-design.md`).
+- `ahmia` (.onion axtarışı) Tor tələb edir; bu plugində istifadə olunmur.
