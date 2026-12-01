@@ -60,6 +60,12 @@ TYPE_DIMENSIONS = {
                "evidence_of_effects", "limitations"],
     "due_diligence": ["registration", "ownership", "financials", "litigation", "sanctions",
                       "licenses", "media", "claims_vs_evidence"],
+    "global_market": ["scope_definition", "global_size", "regional_breakdown", "growth", "top_countries", "trade_flows",
+                      "key_players", "pricing", "regulation_trade_policy", "trends_drivers", "risks", "opportunity"],
+    "marketing": ["audience", "needs_behavior", "search_demand", "competitors_messaging", "competitors_channels",
+                  "channels", "cost_benchmarks", "positioning", "pricing_perception", "regulation", "measurement"],
+    "tech_recommendation": ["requirements", "candidates", "versions_support", "fit_comparison", "security", "performance",
+                            "ecosystem_maturity", "cost_tco", "licensing_lockin", "risks", "decision"],
     "other": [],
 }
 STATUSES = {"found", "partial", "not_found"}

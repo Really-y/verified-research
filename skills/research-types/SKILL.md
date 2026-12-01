@@ -21,6 +21,9 @@ Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarış
 | `technical` | texnologiya, məhsul, versiya, standart, müqayisə | | technical-researcher |
 | `policy` | sosial-iqtisadi göstərici, siyasət effekti, ölkə müqayisəsi | | policy-researcher |
 | `due_diligence` | təşkilat haqqında yoxlama: qeydiyyat, məhkəmə, sanksiya | | company-researcher |
+| `global_market` | dünya və ya region üzrə bazar, ölkələr arası sıralama | `global-regional-research` | market-, policy-researcher |
+| `marketing` | auditoriya, mövqeləndirmə, kanallar, reklam, kampaniya planı | `marketing-research` | customer-, competitor-, marketing-researcher |
+| `tech_recommendation` | hansı texnologiya, alət, satıcı və ya avadanlıq seçilsin | `tech-recommendation` | technical-researcher |
 | `other` | heç biri uyğun deyil | | uyğun olan |
 
 ## 2. Əhatə siyahısı (`coverage.json`, skript məcbur edir)
@@ -36,6 +39,7 @@ Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarış
 | `technical` | `versions` (versiya və buraxılış tarixi), `specifications`, `standards`, `alternatives`, `known_issues` (məlum xətalar, təhlükəsizlik bildirişləri), `performance` (ölçmə üsulu ilə), `cost_licensing` |
 | `policy` | `definitions` (göstəricinin rəsmi tərifi), `data_trend`, `comparison` (eyni tərifli ölkə və ya qrup), `methodology` (nümunə, sorğu, düzəlişlər), `stakeholders` (mövqelər mənbəsi ilə), `evidence_of_effects` (səbəb-nəticə sübutu, korrelyasiya deyil), `limitations` |
 | `due_diligence` | `registration`, `ownership`, `financials`, `litigation`, `sanctions` (OFAC, AB, BMT, Böyük Britaniya siyahıları), `licenses`, `media` (iddia ilə sübut ayrı), `claims_vs_evidence` (təşkilatın öz iddiaları və onları təsdiq edən sənəd) |
+| `global_market`, `marketing`, `tech_recommendation` | öz skill-lərindəki siyahılar (11–12 bölmə) |
 | `other` | sənin alt sualların, ən azı üç |
 
 Format (bütün növlər üçün eyni): `{"type": "company", "items": {"identity": {"status": "found"}, "management": {"status": "not_found", "searched": ["yer 1: nəticə", "yer 2: nəticə"]}}}`. `status` yalnız `found`, `partial` və ya `not_found` ola bilər (`covered`, `done` kimi başqa sözləri skript rədd edir).

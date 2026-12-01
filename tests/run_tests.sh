@@ -298,7 +298,7 @@ check covmissing  1 "ƏHATƏ NATAMAM"
 check covnosearch 1 "AXTARIŞ YERİ GÖSTƏRİLMƏYİB"
 # hər araşdırma növünün öz məcburi bölmələri var (şirkət, elmi, hüquq, texniki, siyasət, yoxlama, biznes, hədəf bazar)
 echo "--- araşdırma növləri üzrə əhatə"
-for t in company academic legal technical policy due_diligence business target_markets mixed badtype other2 otherok; do
+for t in company academic legal technical policy due_diligence business target_markets global_market marketing tech_recommendation mixed badtype other2 otherok; do
   cp reports/corrok.md reports/cov_$t.md; cp reports/corrok.findings.json reports/cov_$t.findings.json; done
 python3 - "$ROOT" << 'EOF2'
 import json, sys
@@ -306,7 +306,7 @@ sys.path.insert(0, sys.argv[1] + "/scripts")
 from verify_report import TYPE_DIMENSIONS as T
 def w(name, typ, items):
     json.dump({"type": typ, "items": items}, open("reports/cov_%s.coverage.json" % name, "w", encoding="utf-8"), ensure_ascii=False)
-for t in ["company", "academic", "legal", "technical", "policy", "due_diligence", "business", "target_markets"]:
+for t in ["company", "academic", "legal", "technical", "policy", "due_diligence", "business", "target_markets", "global_market", "marketing", "tech_recommendation"]:
     full = {d: {"status": "found"} for d in T[t]}
     w(t, t, full)                                     # tam: keçir
     del full[T[t][-1]]; w(t + "_miss", t, full)       # sonuncu bölmə çatmır: rədd
@@ -317,7 +317,7 @@ w("badtype", "markt", {"a": {"status": "found"}, "b": {"status": "found"}, "c": 
 w("other2", "other", {"a": {"status": "found"}, "b": {"status": "found"}})
 w("otherok", "other", {"a": {"status": "found"}, "b": {"status": "found"}, "c": {"status": "found"}})
 EOF2
-for t in company academic legal technical policy due_diligence business target_markets mixed; do
+for t in company academic legal technical policy due_diligence business target_markets global_market marketing tech_recommendation mixed; do
   check cov_$t 0 "YOXLAMA KEÇDİ"
   cp reports/corrok.md reports/cov_${t}_miss.md; cp reports/corrok.findings.json reports/cov_${t}_miss.findings.json
   check cov_${t}_miss 1 "ƏHATƏ NATAMAM"

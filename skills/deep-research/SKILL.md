@@ -22,6 +22,8 @@ Sən orkestratorsan: planı qurursan, skriptləri işə salırsan, bölmələri 
   "regulation": {"queries": ["..."]}}}
 ```
 
+Regional və ya qlobal sualda `"country"` əvəzinə `"countries": ["SA", "AE", "QA"]` yaz: rəsmi sayt axtarışı hər ölkənin mənbə xəritəsindən bərabər pay götürür.
+
 ## 2. Toplama (model işləmir, 5–15 dəqiqə)
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/harvest.py" --plan research-data/plan.json --max-docs 2500 --time 600 --wiki-langs en,ru

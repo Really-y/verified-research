@@ -68,13 +68,22 @@ def src_searx(queries, country):
     base = os.environ.get("SEARXNG_URL")
     if not base:
         return []
-    engines = SX.BASE_ENGINES + [e for e in SX.REGION_ENGINES.get((country or "").upper(), []) if e not in SX.BASE_ENGINES]
+    engines = list(SX.BASE_ENGINES)
+    for c in str(country or "").upper().split(","):
+        engines += [e for e in SX.REGION_ENGINES.get(c.strip(), []) if e not in engines]
     res, _ = SX.search(queries, engines, base, delay=1.2, log=open(os.devnull, "w"))
     return [(r["url"], r["queries"][0]) for r in res]
 
 
 def official_domains(country, limit=8):
-    """Ölkə mənbə xəritəsindəki (plugin və iş qovluğu) rəsmi qurumların domenləri."""
+    """Ölkə mənbə xəritəsindəki (plugin və iş qovluğu) rəsmi qurumların domenləri.
+    Regional araşdırmada country vergüllə siyahıdır ("SA,AE,QA"): hər ölkədən bərabər sayda domen götürülür."""
+    codes = [c.strip().upper() for c in str(country or "").split(",") if c.strip()]
+    if len(codes) > 1:
+        out = []
+        for c in codes:
+            out += [d for d in official_domains(c, max(2, 12 // len(codes))) if d not in out]
+        return out[:12]
     out = []
     for base in (Path(__file__).parent.parent / "skills/source-map/references/countries", Path("research-data/sources")):
         f = base / ("%s.md" % (country or "").upper())
@@ -352,7 +361,7 @@ def main():
     country = a.country
     if a.plan:
         plan = json.loads(Path(a.plan).read_text(encoding="utf-8"))
-        country = country or plan.get("country")
+        country = country or plan.get("country") or ",".join(plan.get("countries", []))
         sections = {k: list(v.get("queries", [])) for k, v in plan.get("sections", {}).items()}
     if a.query:
         sections.setdefault(a.section, []).extend(a.query)

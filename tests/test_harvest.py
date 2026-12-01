@@ -72,5 +72,7 @@ with tempfile.TemporaryDirectory() as d:
     ok(st2["from_archive"] == 1 and C.search(db2, "mineral su ixracı", section="trade")[0]["kind"] == "wayback", "404 səhifənin arxiv nüsxəsi korpusa düşür")
     # rəsmi domenlər ölkə xəritəsindən oxunur
     ok("stat.gov.az" in H.official_domains("AZ"), "rəsmi domenlər ölkə xəritəsindən götürülür")
+    multi = H.official_domains("AZ,US")
+    ok(any(x.endswith(".az") for x in multi) and any(x.endswith(".gov") for x in multi), "regional planda hər ölkədən domen götürülür")
 a.shutdown(); b.shutdown()
 print("KEÇDİ   toplayıcı və korpus axtarışı (%d yoxlama)" % n)
