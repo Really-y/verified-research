@@ -21,24 +21,76 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         return 0
-    fp = (data.get("tool_input") or {}).get("file_path") or ""
-    p = Path(fp)
-    if data.get("tool_name") == "Bash":
-        # Hesabat skriptlə (Bash) yazıla bilər: son 2 dəqiqədə dəyişmiş və keyfiyyət xülasəsindən yeni olan hesabatı tap
-        import time
-        cands = []
-        for r in Path(data.get("cwd") or ".").glob("reports/*.md"):
-            if r.name.endswith(".quality.md"):
-                continue
-            q = r.with_name(r.stem + ".quality.md")
-            m = r.stat().st_mtime
-            if time.time() - m < 120 and (not q.exists() or q.stat().st_mtime < m):
-                cands.append((m, r))
-        if not cands:
-            return 0
-        p = max(cands)[1]
-    elif p.suffix != ".md" or p.parent.name != "reports" or p.name.endswith(".quality.md"):
+    targets = find_targets(data)
+    if not targets:
         return 0
+    worst = 0
+    for p in targets[:10]:
+        worst = max(worst, check_one(p))
+    return worst
+
+
+REPORT_EXT = (".md", ".markdown")
+
+
+def in_reports(p):
+    return any(part.lower() == "reports" for part in p.parts[:-1])
+
+
+def report_for(p):
+    """Yazılan fayl hesabatdırsa və ya onun yanındakı JSON-dursa, hesabatın yolunu qaytarır."""
+    name = p.name
+    low = name.lower()
+    if not in_reports(p) or low.endswith(".quality.md"):
+        return None
+    for sc in verify_report.SIDECARS:
+        if low.endswith(sc):
+            base = name[:-len(sc)]
+            for ext in REPORT_EXT:
+                for cand in (p.with_name(base + ext), p.with_name(base + ext.upper())):
+                    if cand.exists():
+                        return cand
+            return None
+    if p.suffix.lower() in REPORT_EXT:
+        return p
+    return None
+
+
+def is_stale(r):
+    """Hesabatın keyfiyyət xülasəsi yoxdur və ya hash-ı uyğun gəlmir: yoxlanmalıdır."""
+    q = r.with_name(r.name[:-len(r.suffix)] + ".quality.md")
+    try:
+        first = q.read_text(encoding="utf-8").split("\n", 1)[0]
+    except OSError:
+        return True
+    return verify_report.report_hash(r) not in first
+
+
+def find_targets(data):
+    if data.get("tool_name") == "Bash":
+        # Hesabat skriptlə yazıla bilər: iş qovluğunda (və yuxarıdakı 3 qovluqda) bütün reports/ altında yoxlanmamışları tap
+        roots, base = [], Path(data.get("cwd") or ".").resolve()
+        for d in [base] + list(base.parents)[:3]:
+            roots += [x for x in d.iterdir() if x.is_dir() and x.name.lower() == "reports"] if d.exists() else []
+        out = []
+        for root in roots:
+            for r in root.rglob("*"):
+                if r.is_file() and r.suffix.lower() in REPORT_EXT and not r.name.lower().endswith(".quality.md") \
+                        and is_stale(r):
+                    out.append((r.stat().st_mtime, r))
+        return [r for _, r in sorted(out, reverse=True)]
+    ti = data.get("tool_input") or {}
+    paths = [ti.get("file_path") or ti.get("notebook_path") or ""] + [e.get("file_path", "") for e in ti.get("edits", []) if isinstance(e, dict)]
+    out = []
+    for fp in paths:
+        if fp:
+            r = report_for(Path(fp))
+            if r and r not in out:
+                out.append(r)
+    return out
+
+
+def check_one(p):
     buf = io.StringIO()
     try:
         rc = verify(p, delay=0.25, out=buf)   # hook-un vaxt həddinə sığmaq üçün qısa fasilə (domen başına keş var)

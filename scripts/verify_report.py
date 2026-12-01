@@ -831,6 +831,23 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json")
+
+
+def report_hash(report_path):
+    """Hesabat və yanındakı faylların məzmun hash-ı. Hook vaxt damğasına yox, buna baxır
+    (müstəqil tənqiddə: Bash ilə hesabat yazıb quality.md-ni "touch" etmək yoxlamadan yayınırdı)."""
+    import hashlib
+    rp = Path(report_path)
+    h = hashlib.sha256()
+    for f in [rp] + [rp.with_name(rp.name[:-len(rp.suffix)] + s) for s in SIDECARS]:
+        try:
+            h.update(f.read_bytes())
+        except OSError:
+            h.update(b"-")
+    return h.hexdigest()[:16]
+
+
 def verify(report_path, delay=1.0, out=sys.stdout):
     report_path = Path(report_path)
     stem = report_path.with_suffix("")
@@ -1224,6 +1241,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
     try:
+        q.insert(0, "<!-- verified-research: %s %s -->" % ("ok" if not R.problems else "fail", report_hash(report_path)))
         Path(str(stem) + ".quality.md").write_text("\n".join(q), encoding="utf-8")
     except OSError:
         pass

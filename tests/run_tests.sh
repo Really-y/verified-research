@@ -136,8 +136,23 @@ rm -f reports/*.quality.md; touch -d "10 minutes ago" reports/*.md; touch report
 r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$W\",\"tool_input\":{\"command\":\"python3 assemble.py\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?)
 exp "Bash ilə yazılan uydurma hesabat" "$r" 2
 grep -q "viabash.md" "$W/err" && echo "KEÇDİ   hook Bash-dan sonra təzə hesabatı tapıb yoxlayır" || { echo "UĞURSUZ hook Bash hesabatını tapmadı"; FAIL=1; }
-r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$W/site\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
-exp "hesabatla əlaqəsiz Bash əmri" "$r" 0
+OUT="$(mktemp -d)"
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
+exp "hesabatı olmayan qovluqda Bash əmri" "$r" 0
+# müstəqil tənqiddə tapılan hook boşluqları
+mkdir -p "$OUT/proj/reports/2026" "$OUT/proj/Reports" "$OUT/proj/src"
+for t in sub up; do cp reports/fabricated.findings.json "$OUT/proj/reports/2026/$t.findings.json"; cp reports/fabricated.md "$OUT/proj/reports/2026/$t.md"; done
+cp default.coverage.json "$OUT/proj/reports/2026/sub.coverage.json"; cp default.critique.json "$OUT/proj/reports/2026/sub.critique.json"
+cp reports/fabricated.md "$OUT/proj/Reports/BIG.MD"; cp reports/fabricated.findings.json "$OUT/proj/Reports/BIG.findings.json"
+exp "alt qovluqda hesabat (reports/2026/x.md)" "$(hook "$OUT/proj/reports/2026/sub.md")" 2
+exp "böyük hərfli qovluq və uzantı (Reports/X.MD)" "$(hook "$OUT/proj/Reports/BIG.MD")" 2
+exp "yalnız findings.json dəyişdirilib" "$(hook "$OUT/proj/reports/2026/sub.findings.json")" 2
+touch "$OUT/proj/reports/2026/up.quality.md"
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"python3 gen.py\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?)
+exp "Bash: quality.md touch edilib, alt qovluqdan icra" "$r" 2
+grep -q "up.md" "$W/err" && echo "KEÇDİ   hash uyğun gəlməyən hesabat yoxlanılır (vaxt damğasına baxılmır)" || { echo "UĞURSUZ touch edilmiş quality.md hesabatı gizlətdi"; FAIL=1; }
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
+exp "Bash: dəyişməyən hesabat təkrar yoxlanmır" "$r" 0
 
 echo "--- save_findings.py"
 python3 "$ROOT/scripts/save_findings.py" reports/good.findings.json --question "test" --sector "pərakəndə" >/dev/null
