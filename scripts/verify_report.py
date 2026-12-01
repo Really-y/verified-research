@@ -236,8 +236,12 @@ def trivial(n):
 
 def sig_digits(x):
     """Əhəmiyyətli rəqəmlər: '58 997,7' və 58997700000 eyni nəticəni verir."""
-    if isinstance(x, (int, float)):
-        x = ("%.10f" % x).rstrip("0").rstrip(".")
+    if isinstance(x, float):
+        # repr ən qısa dəqiq yazılışdır: "%.10f" 2195294.36-nı 2195294.3599999999 edirdi (real sınaqda yanlış rədd)
+        import decimal
+        x = format(decimal.Decimal(repr(x)), "f")
+        if "." in x:
+            x = x.rstrip("0").rstrip(".")
     return re.sub(r"\D", "", str(x)).strip("0")
 
 
@@ -477,8 +481,9 @@ class Run:
         if not url or not quote:
             self.bad("MƏNBƏSİZ (source_url və quote lazımdır): %s" % label)
             return False
-        if not raw_numbers(str(value)) and str(value).strip():
-            # mətn faktı (sahib, qurum adı, status): dəyər sitatda hərfi keçməlidir
+        if str(value).strip() and (not raw_numbers(str(value)) or
+                                   (re.search(r"[^\W\d_]{3,}", str(value)) and norm_text(value) in norm_text(quote))):
+            # mətn faktı (sahib, qurum adı, vəd: "1 saat ərzində", "8 Mart və Bilik Günü"): dəyər sitatda hərfi keçməlidir
             if norm_text(value) not in norm_text(quote):
                 self.bad("DƏYƏR SİTATDA YOXDUR: %s = %s, sitat: \"%s\"" % (label, value, quote[:120]))
                 return False

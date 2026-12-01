@@ -30,4 +30,8 @@ from verify_report import strip_for_scan, numbers_in
 t = ("- Komissiya 14 June 2028-ə qədər qəbul etməlidir; November 8, 2029; 8 noyabr 2029-cu il.\n"
      "- [tariffnumber.com, 0409](https://x)\n- AQTA (Fərman № 1200)\nBazar 57,4 mlrd manat, 14 ölkə, June artımı 12,5%.")
 assert numbers_in(strip_for_scan(t)) == ["57.4", "14", "12.5"], numbers_in(strip_for_scan(t))
-print("KEÇDİ   ədəd tanıma (32 yoxlama)")
+# deep-research real sınağında tapıldı: onluq kəsrli value_num yanlış rədd edilirdi
+from verify_report import sig_digits
+assert sig_digits(2195294.36) == sig_digits("2195294.36") and sig_digits(10247391.049) == sig_digits("10247391.049")
+assert sig_digits(58997700000) == sig_digits("58 997,7") and sig_digits(6.8) == sig_digits("6,8") and sig_digits(1e-7) == "1"
+print("KEÇDİ   ədəd tanıma (36 yoxlama)")
