@@ -1,5 +1,31 @@
 # Sınaq nəticələri
 
+## 2026-12-01/02 (gecə), müstəqil tənqidin 3-cü dövrəsi və istifadə yoxlaması (v0.6.3 – v0.6.5)
+
+Düzəlişləri yoxlamaq üçün üç ayrı müstəqil agent işlədildi (onlara mənim qənaətlərim verilmədi):
+- **Sındırıcı (Fable):** 2-ci dövrənin düzəlişlərini yoxladı: 39 yeni yanlış təsdiqin 39-u keçirdi, 27 düzgün realist hesabatın 20-si rədd edilirdi, 10 çökmə və 1 ilişmə (60 s+) var idi, hook-u keçməyin 8 yolu tapıldı.
+- **İstifadə yoxlayıcısı (Fable):** sərt skripti 9 real hesabatda işlətdi: format dəyişikliyi çıxılmaqla 134 problemin 60-ı (45%) yanlış rədd idi, 9 halın hamısında ən azı biri var idi. Ən ağrılı qayda: cədvəl sətri sitatı (iki rəqəmli xana) "tapılmadı" kimi rədd edilirdi.
+- **Metod tənqidçisi (Opus):** plugin rəqəm uydurmanın qarşısını yaxşı alır, amma yaxşı cavab üçün metod zəifdir: qərar çərçivəsi yoxdur, bazar həcmi bir üsulla, ilkin araşdırma planı yoxdur, təlimatlar arasında ziddiyyətlər var. **Təhlükəli xəta tapdı:** v0.6.2-də hook plugin quraşdırılmış istənilən layihədə `reports/` qovluğu varsa hər Bash əmrindən sonra işə düşür, `.attempts` yazır və "dayan" deyirdi.
+
+| | 2-ci dövrədən sonra | İndi (v0.6.5) |
+|---|---|---|
+| Rəqib halları (3 dövrə, 179 hal) | 105 düzgün, 71 uğursuz | **175 düzgün, 4 bilinən məhdudiyyət, 0 uğursuz** |
+| Çökmə / ilişmə | 10 / 1 | 0 / 0 |
+| Hook başqa layihədə işə düşür | bəli (v0.6.2) | xeyr (v0.6.3, təcili) |
+
+Bilinən 4 məhdudiyyət: rəqəmin ili mətndə dəyişdirilib; JSON-da başqa ölkənin sətri; sözlə yazılmış rəqəm; CAGR-da dövr sayı tapıntıların illərindən çıxmırsa rədd edilir.
+
+Yeni metod qaydaları (Opus tənqidindən):
+- **`brief.json`** qərar yönümlü növlərdə məcburidir: qərar, meyarlar, kritik məchullar; cavabsız kritik məchul üçün ilkin araşdırma planı (üsul, nümunə). Planlar keyfiyyət xülasəsində göstərilir.
+- **Bazar həcmi** `found` üçün ən azı iki fərqli üsul (top_down, bottom_up, apparent_consumption, per_capita_analogue, leader_share, supply_side, official_statistic), dəyərləri tapıntılarda, və uzlaşdırma izahı.
+- Hook limitində agent dayanmır: uğursuz rəqəmləri çıxarır, amma tənqid mərhələsini bitirir. 4 real sessiyada (biznes, hüquq, Gürcüstan şərab, Özbəkistan süd) tənqid məhz köhnə "dayan" mesajına görə olmamışdı.
+
+Real sessiyalar (köhnə təlimatlarla başlamış):
+- Gürcüstan şərab ixracı: 41/41 fakt, 43 təxminin hamısı yeni `calc` yoxlamasından keçdi; tənqid limitə görə olmadı. $10,4.
+- Özbəkistan süd məhsulları (`deep-research`): 150 faktdan 141-i təsdiqləndi; korpus 4 368 namizəd, 1 586 endirildi, mövzu süzgəci 672-ni çıxardı, 297 sənəd rəsmi saytlardan; tənqid limitə görə olmadı. **$33,5** (hədəf ≤ $25).
+
+Açıq qalanlar: `critique.json`-un `"author": "critic"` sahəsi agentin öz bəyanıdır (kriptoqrafik sübut yoxdur); hesabatı `{{f:id}}` tokenləri ilə tapıntılardan yaratmaq (rəqəmin başqa göstərici üçün işlənməsini kökündən bağlayardı) hələ edilməyib; dərin araşdırmanın xərci hədəfdən yuxarıdır.
+
 ## 2026-12-01 (gecə), müstəqil tənqidin 2-ci dövrəsi: rəqib halları dəsti
 
 İkinci müstəqil Fable agenti yoxlama skriptini sındırmağa çalışdı: 95 hal qurdu (yanlış hesabatlar, düzgün hesabatlar və skripti çökdürən girişlər). Bu hallar indi `tests/adversarial/`-dadır və `tests/run_tests.sh` ilə hər dəfə işləyir.
