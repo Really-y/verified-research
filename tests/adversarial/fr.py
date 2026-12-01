@@ -27,7 +27,7 @@ run("f07_zero_corr", md("İdxal rüsumu 0 faizdir.", [["Rüsum", "0%", link]]), 
 for i, w in enumerate(["Tələbin 2027-ci ilə qədər artacağı gözlənilir, bu ən zəif fərziyyədir.", "The main risk is pending litigation against the market leader.", "Todo el mercado depende de un proveedor."]):
     run("f08_%d_placeholder" % i, md(base, row, crit=CRITSEC + w + "\n"), [good], note="critique text: " + w[:45])
 run("f09_est_input_year", md(base + "Adambaşına TƏXMİN 5 638 manat.", row + [["Adambaşına (TƏXMİN)", "5 638", "hesablama"]]),
-    [good, {"indicator": "Adambaşına", "value": "5 638", "type": "estimate", "formula": "57,4 mlrd / 10,18 mln", "inputs": ["2025-ci il dövriyyəsi 57,4 mlrd manat"], "assumptions": ["əhali 10,18 mln (fərziyyə)"]}], note="estimate input text mentions year 2025")
+    [good, {"indicator": "Adambaşına", "value": "5 638", "type": "estimate", "formula": "57,4 mlrd / 10,18 mln", "calc": "57.4e9 / 10.18e6", "inputs": ["2025-ci il dövriyyəsi 57,4 mlrd manat"], "assumptions": ["əhali 10,18 mln (fərziyyə)"]}], note="estimate input text mentions year 2025")
 run("f10_reflink", md(base, [["Dövriyyə", "57,4", "[DSK][1]"]], crit=CRITSEC + "\n[1]: %s\n" % U), [good], note="reference-style link in key table")
 run("f11_heading_variant", md(base, row, key="## Əsas rəqəmlər (2025)"), [good], note="heading '## Əsas rəqəmlər (2025)'")
 run("f12_version", md(base + "Cari versiya 8.4 LTS-dir.", row), [good, fact("Versiya", "8.4 LTS", U, "Versiya 8.4 LTS", key=None)], note="text value '8.4 LTS'")

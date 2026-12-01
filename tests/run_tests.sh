@@ -39,7 +39,7 @@ cat > reports/good.findings.json << EOF
 [
  {"indicator":"Pərakəndə ticarət dövriyyəsi","value":"57,4","unit":"mlrd manat","period":"2023","source_url":"$B/stat.html","quote":"2023-cü ildə pərakəndə ticarət dövriyyəsi 57,4 milyard manat təşkil etmişdir.","accessed":"2026-11-25","confidence":"yüksək","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
  {"indicator":"Əhali","value":"10 180,8","unit":"min nəfər","period":"2023","source_url":"$B/stat.html","quote":"Ölkə əhalisinin sayı 10 180,8 min nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
- {"indicator":"Adambaşına dövriyyə","value":"5 638","unit":"manat","type":"estimate","formula":"57,4 mlrd / 10 180,8 min","inputs":["57,4","10 180,8"]}
+ {"indicator":"Adambaşına dövriyyə","value":"5 638","unit":"manat","type":"estimate","formula":"57,4 mlrd / 10 180,8 min","calc":"57.4e9 / 10180.8e3","inputs":["57,4","10 180,8"]}
 ]
 EOF
 cat > reports/good.md << EOF
@@ -70,7 +70,7 @@ sed 's/^## Əsas rəqəmlər/Bazar ildə 12,5% böyüyür və 340 min müştəri
 sed '0,/"value":"57,4"/s//"value":"59,9"/' reports/good.findings.json > reports/mismatch.findings.json
 sed 's/57,4 mlrd/59,9 mlrd/g' reports/good.md > reports/mismatch.md
 # təxmin düstursuz
-sed 's/,"formula":"[^"]*","inputs":\[[^]]*\]//' reports/good.findings.json > reports/badestimate.findings.json
+sed 's/,"formula":"[^"]*","calc":"[^"]*","inputs":\[[^]]*\]//' reports/good.findings.json > reports/badestimate.findings.json
 cp reports/good.md reports/badestimate.md
 # tapıntı faylı yoxdur
 cp reports/good.md reports/nofindings.md
@@ -194,7 +194,7 @@ mken() { # ad, gəlir dəyəri
  {"indicator":"Revenue growth","value":"12.5","unit":"%","period":"2024","source_url":"$B/acme.html","quote":"Revenue was \$1,234,567.89 in 2024, up 12.5% year over year.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
  {"indicator":"Umsatz","value":"1.234.567,89","unit":"EUR","period":"2024","source_url":"$B/acme.html","quote":"Der Umsatz betrug 1.234.567,89 Euro im Jahr 2024.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
  {"indicator":"Employees","value":"3,400","period":"2024","source_url":"$B/acme.html","quote":"The company employed 3,400 people at year end.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
- {"indicator":"Revenue per employee","value":"363","unit":"USD","type":"estimate","formula":"1,234,567.89 / 3,400","inputs":["1,234,567.89","3,400"]}
+ {"indicator":"Revenue per employee","value":"363","unit":"USD","type":"estimate","formula":"1,234,567.89 / 3,400","calc":"1234567.89 / 3400","inputs":["1,234,567.89","3,400"]}
 ]
 EOF
   cat > "reports/$1.md" << EOF

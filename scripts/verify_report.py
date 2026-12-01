@@ -617,6 +617,126 @@ class Run:
         return t, ("əsaslandırma" if t <= 3 else "siyahı")
 
 
+# Təxmin hesablamasında mənbə tələb etməyən sabitlər: vahid çevirmə (10^n), faiz və vaxt çevirmələri
+EST_CALC_CONSTANTS = {1.0, 2.0, 7.0, 12.0, 24.0, 30.0, 52.0, 100.0, 365.0}
+
+
+def _num(x):
+    c = canon(str(x))
+    if len(c) != 1:
+        return None
+    try:
+        return float(next(iter(c)))
+    except ValueError:
+        return None
+
+
+def _scaled_eq(a, b, rel=1e-6):
+    """a = b × 1000^k (vahid miqyası: min, mln, mlrd)."""
+    if a == 0 or b == 0:
+        return a == b
+    return any(abs(a - b * 1000.0 ** k) <= rel * abs(a) for k in range(-4, 5))
+
+
+def _is_constant(x):
+    if x in EST_CALC_CONSTANTS:
+        return True
+    if x > 0:
+        e = round(__import__("math").log10(x))
+        return abs(x - 10.0 ** e) <= 1e-9 * x   # 10, 1000, 1e6, 0.01 ...
+    return False
+
+
+def safe_calc(expr):
+    """Yalnız ədədlər, + - * / ** və mötərizə. (nəticə, [literallar]) və ya xəta mətni."""
+    import ast
+    try:
+        tree = ast.parse(str(expr).replace("^", "**").replace("×", "*").replace("÷", "/"), mode="eval")
+    except SyntaxError as e:
+        return None, None, "sintaksis xətası: %s" % e.msg
+    lits = []
+    ops = {ast.Add: lambda a, b: a + b, ast.Sub: lambda a, b: a - b, ast.Mult: lambda a, b: a * b,
+           ast.Div: lambda a, b: a / b, ast.Pow: lambda a, b: a ** b}
+
+    def ev(n):
+        if isinstance(n, ast.Expression):
+            return ev(n.body)
+        if isinstance(n, ast.Constant) and isinstance(n.value, (int, float)) and not isinstance(n.value, bool):
+            lits.append(float(n.value))
+            return float(n.value)
+        if isinstance(n, ast.BinOp) and type(n.op) in ops:
+            return ops[type(n.op)](ev(n.left), ev(n.right))
+        if isinstance(n, ast.UnaryOp) and isinstance(n.op, (ast.USub, ast.UAdd)):
+            v = ev(n.operand)
+            return -v if isinstance(n.op, ast.USub) else v
+        raise ValueError("icazəsiz ifadə: %s" % type(n).__name__)
+    try:
+        return ev(tree), lits, None
+    except (ValueError, ZeroDivisionError, OverflowError) as e:
+        return None, None, str(e)
+
+
+def check_estimate(R, name, f, md, findings, st):
+    """Təxmin: calc hesablanır və dəyərlə tutuşdurulur; hər ədəd mənbəli fakt, açıq fərziyyə və ya sabitdir;
+    ən azı biri mənbəli faktdır. (Müstəqil tənqiddə: düstursuz, səhv hesablanmış və ya mənbəsiz təxminlər keçirdi.)"""
+    if not any(k in md for k in EST_MARKS):
+        R.bad("TƏXMİN İŞARƏLƏNMƏYİB (hesabatda %s sözlərindən biri yoxdur): %s" % (" / ".join(EST_MARKS), name))
+    if not f.get("formula"):
+        R.bad("TƏXMİN ƏSASSIZDIR (formula lazımdır: hesablamanın sözlə izahı): %s" % name)
+    calc = f.get("calc")
+    if not calc:
+        R.bad("TƏXMİNİN HESABLAMASI YOXDUR: %s. \"calc\" sahəsinə hesablanan ifadə yaz, məs. \"57.4e9 / 10180.8e3\" "
+              "(yalnız ədədlər və + - * / ** ())" % name)
+        return
+    result, lits, err = safe_calc(calc)
+    if err:
+        R.bad("TƏXMİNİN HESABLAMASI OXUNMUR: %s (%s): %s" % (name, calc, err))
+        return
+    def all_nums(v):
+        out = []
+        for c in canon(str(v)):
+            try:
+                out.append(float(c))
+            except ValueError:
+                pass
+        return out
+    facts = [y for x in findings if isinstance(x, dict) and x.get("type") != "estimate" for y in all_nums(x.get("value"))]
+    others = [y for x in findings if isinstance(x, dict) and x.get("type") == "estimate" and x is not f
+              for y in all_nums(x.get("value"))]
+    assum = [_num(r) for a in (f.get("assumptions") or []) for r in raw_numbers(str(a))]
+    assum = [x for x in assum if x is not None]
+    from_fact, loose = 0, []
+    for v in lits:
+        if any(_scaled_eq(v, x) for x in facts):
+            from_fact += 1
+        elif any(_scaled_eq(v, x) for x in others + assum) or _is_constant(v):
+            continue
+        else:
+            loose.append(("%g" % v))
+    if loose:
+        R.bad("TƏXMİN GİRİŞİ MƏNBƏSİZDİR: %s; calc-dakı %s nə mənbəli faktın, nə \"assumptions\"-dakı fərziyyənin, "
+              "nə də sabitin dəyəridir" % (name, ", ".join(loose[:6])))
+    if not from_fact:
+        R.bad("TƏXMİN HEÇ BİR MƏNBƏLİ FAKTA SÖYKƏNMİR: %s. Hesablamada ən azı bir mənbəli fakt tapıntısının dəyəri olmalıdır" % name)
+    val = _num(f.get("value"))
+    vn = f.get("value_num")
+    ok_val = val is not None and any(abs(result - val * 1000.0 ** k) <= 0.01 * abs(result) + 1e-9 for k in range(-4, 5))
+    if isinstance(vn, (int, float)) and abs(result - vn) <= 0.01 * abs(result) + 1e-9:
+        ok_val = True
+    if not ok_val:
+        R.bad("TƏXMİN HESABLAMAYA UYĞUN DEYİL: %s = %s, amma calc (%s) = %s" % (name, f.get("value"), calc, "%g" % result))
+    for inp in [str(x) for x in (f.get("inputs") or [])]:
+        for raw in raw_numbers(inp):
+            xs = all_nums(raw)
+            if not xs or trivial(norm_num(raw)) or any(_is_constant(x) or any(_scaled_eq(x, y) for y in facts + others) for x in xs):
+                continue
+            R.bad("TƏXMİN GİRİŞİ MƏNBƏSİZDİR: %s; inputs-dakı %s heç bir fakt tapıntısının dəyəri deyil "
+                  "(öz fərziyyəndirsə \"assumptions\"-a yaz)" % (name, raw))
+    assumptions = [str(x) for x in (f.get("assumptions") or [])]
+    if assumptions:
+        st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
+
+
 def verify(report_path, delay=1.0, out=sys.stdout):
     report_path = Path(report_path)
     stem = report_path.with_suffix("")
@@ -664,28 +784,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
 
         if f.get("type") == "estimate":
             st["estimates"] += 1
-            if not f.get("formula") or not f.get("inputs"):
-                R.bad("TƏXMİN ƏSASSIZDIR (formula və inputs lazımdır): %s" % name)
-            elif not any(k in md for k in EST_MARKS):
-                R.bad("TƏXMİN İŞARƏLƏNMƏYİB (hesabatda %s sözlərindən biri yoxdur): %s" % (" / ".join(EST_MARKS), name))
-            else:
-                R.ok("təxmin: düstur və girişlər var")
-            inputs = [str(x) for x in (f.get("inputs") or [])]
-            assumptions = [str(x) for x in (f.get("assumptions") or [])]
-            loose = []
-            for inp in inputs:
-                for raw in raw_numbers(inp):
-                    if norm_num(raw) in EST_CONSTANTS or any(same_number(raw, v) for v in all_values) \
-                            or any(same_number(raw, r2) for a in assumptions for r2 in raw_numbers(a)):
-                        continue
-                    loose.append(raw)
-            if loose:
-                R.bad("TƏXMİN GİRİŞİ MƏNBƏSİZDİR: %s; %s heç bir tapıntının dəyəri deyil. Girişi ayrıca fakt tapıntısı kimi "
-                      "mənbəsi ilə yaz və ya öz fərziyyəndirsə \"assumptions\" siyahısına sal" % (name, ", ".join(loose[:6])))
-            if assumptions:
-                st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
-            for part in inputs + assumptions:      # hər giriş ayrıca: "9 800", "73", "640" birləşib "73 640" olmasın
-                allowed.update(numbers_in(part))
+            check_estimate(R, name, f, md, findings, st)
+            for part in [str(x) for x in (f.get("inputs") or [])] + [str(x) for x in (f.get("assumptions") or [])]:
+                allowed.update(numbers_in(part))   # hər giriş ayrıca: "9 800", "73", "640" birləşib "73 640" olmasın
             continue
 
         st["facts"] += 1
