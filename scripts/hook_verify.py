@@ -37,6 +37,22 @@ def in_reports(p):
     return any(part.lower() == "reports" for part in p.parts[:-1])
 
 
+def is_workspace(report):
+    """Hesabat verified-research iş qovluğundadırmı. Başqa layihələrin reports/ qovluğuna toxunulmur
+    (müstəqil Opus tənqidi: hook əlaqəsiz layihədə Bash-dan sonra işə düşüb .attempts faylı yazırdı və "dayan" deyirdi)."""
+    r = Path(report)
+    stem = r.name[:-len(r.suffix)] if r.suffix else r.name
+    if any(r.with_name(stem + sc).exists() for sc in verify_report.SIDECARS):
+        return True
+    for d in [r.parent] + list(r.parents)[:4]:
+        if d.name.lower() == "reports":
+            if any(d.glob("*.findings.json")) or any(d.glob("*.coverage.json")):
+                return True
+            if (d.parent / "research-data").is_dir():
+                return True
+    return False
+
+
 def report_for(p):
     """Yazılan fayl hesabatdırsa və ya onun yanındakı JSON-dursa, hesabatın yolunu qaytarır."""
     name = p.name
@@ -76,7 +92,7 @@ def find_targets(data):
         for root in roots:
             for r in root.rglob("*"):
                 if r.is_file() and r.suffix.lower() in REPORT_EXT and not r.name.lower().endswith(".quality.md") \
-                        and is_stale(r):
+                        and is_workspace(r) and is_stale(r):
                     out.append((r.stat().st_mtime, r))
         return [r for _, r in sorted(out, reverse=True)]
     ti = data.get("tool_input") or {}
@@ -85,7 +101,7 @@ def find_targets(data):
     for fp in paths:
         if fp:
             r = report_for(Path(fp))
-            if r and r not in out:
+            if r and r not in out and is_workspace(r):
                 out.append(r)
     return out
 
