@@ -248,9 +248,9 @@ EOF
 P='"indicator":"Bazar həcmi","value":"480","value_num":480000000,"unit":"mln manat","period":"2025","source_url":"'$B'/media.html","quote":"bazarın həcmi 480 milyon manatdır","type":"fact","key":true'
 C_OK='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":1,"tier_reason":"sınaq: rəsmi qurum"}'
 C_FAR='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 910 milyon manatdır","value":"910","value_num":910000000,"source_tier":1,"tier_reason":"sınaq: rəsmi qurum"}'
-C_SAME='{"source_url":"'$B'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":1,"tier_reason":"sınaq"}'
+C_SAME='{"source_url":"'$B'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":1,"tier_reason":"sınaq mənbəyi"}'
 C_WEAK='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":5}'
-C_BADNUM='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":480000000,"source_tier":1,"tier_reason":"sınaq"}'
+C_BADNUM='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":480000000,"source_tier":1,"tier_reason":"sınaq mənbəyi"}'
 
 q notier      "[{$P}]"
 q unjustified "[{$P,\"source_tier\":1}]"
@@ -388,7 +388,7 @@ import json, sys
 B = sys.argv[1]
 g = json.load(open("reports/good.findings.json", encoding="utf-8"))
 f = {"indicator": "Sahiblər", "value": "Aliyev and Pashayev families", "source_url": B + "/owner.html",
-     "quote": "PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.", "type": "fact", "source_tier": 3, "tier_reason": "sınaq"}
+     "quote": "PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.", "type": "fact", "source_tier": 3, "tier_reason": "sınaq mənbəyi"}
 json.dump(g + [f], open("reports/textok.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
 f2 = dict(f, value="Smith family")
 json.dump(g + [f2], open("reports/textbad.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
@@ -428,7 +428,7 @@ python3 "$ROOT/tests/test_harvest.py" || FAIL=1
 cat > site/copy.html << 'EOF'
 <html><body><p>Xəbər: Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır.</p></body></html>
 EOF
-C_COPY='{"source_url":"'$L'/copy.html","quote":"bazarın həcmi 480 milyon manatdır","value":"480","value_num":480000000,"source_tier":1,"tier_reason":"sınaq"}'
+C_COPY='{"source_url":"'$L'/copy.html","quote":"bazarın həcmi 480 milyon manatdır","value":"480","value_num":480000000,"source_tier":1,"tier_reason":"sınaq mənbəyi"}'
 q copied "[{$P,\"source_tier\":5,\"corroboration\":[$C_COPY]}]"
 check copied 1 "MÜSTƏQİL DEYİL"
 # JavaScript səhifəsi: məzmun skriptdə, görünən mətn yoxdur
@@ -438,8 +438,8 @@ EOF
 cat > site/next.html << 'EOF'
 <html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"t":"Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır."}}</script></body></html>
 EOF
-q spa  "[{$(sed 's#/media.html#/spa.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq\"}]"
-q next "[{$(sed 's#/media.html#/next.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq\"}]"
+q spa  "[{$(sed 's#/media.html#/spa.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq mənbəyi\"}]"
+q next "[{$(sed 's#/media.html#/next.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq mənbəyi\"}]"
 check spa  1 "SƏHİFƏ JAVASCRIPT İLƏ YÜKLƏNİR"
 check next 0 "skript datasında tapıldı"
 # minlik ayırıcısız dəyər (mənbədə 1,234,567.89) və dil-neytral başlıq işarəsi
@@ -452,7 +452,7 @@ cat > site/pop.html << 'EOF'
 <html><body><p>Əhalinin sayı 10 180 812 nəfər olmuşdur.</p></body></html>
 EOF
 cat > reports/seq.findings.json << EOF
-[{"indicator":"Əhali","value":"10 180","value_num":10180,"unit":"min","period":"2025","source_url":"$B/pop.html","quote":"Əhalinin sayı 10 180 812 nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq","key":true}]
+[{"indicator":"Əhali","value":"10 180","value_num":10180,"unit":"min","period":"2025","source_url":"$B/pop.html","quote":"Əhalinin sayı 10 180 812 nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","key":true}]
 EOF
 printf '# Əhali\n\n## Xülasə\nƏhali 10 180 min.\n\n## Əsas rəqəmlər\n| G | D | M |\n|---|---|---|\n| Əhali | 10 180 | [m](%s/pop.html) |\n' "$B" > reports/seq.md
 check seq 0 "YOXLAMA KEÇDİ"

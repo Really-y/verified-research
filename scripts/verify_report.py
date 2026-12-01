@@ -71,7 +71,24 @@ TYPE_DIMENSIONS = {
 STATUSES = {"found", "partial", "not_found"}
 # Təxmin düsturlarında mənbə tələb etməyən sabitlər (ay, faiz, min, gün, həftə)
 EST_CONSTANTS = {"1", "2", "3", "4", "7", "10", "12", "24", "30", "52", "100", "365", "1000", "1000000"}
-OFFICIAL_RE = re.compile(r"(^|\.)(gov|gob|gouv|govt|go|gc|mil)(\.[a-z]{2})?$")
+# Rəsmi dövlət domeni: ABŞ .gov/.mil, və ya ölkə domenində gov/gob/gouv/govt/mil (go yalnız bunu dövlətə ayıran ölkələrdə).
+# Hamının qeydiyyatdan keçirə bildiyi ölkə domenləri (cc, io, co, tk, ...) istisnadır (müstəqil tənqiddə "myblog.gov.cc" tier 1 alırdı).
+OPEN_CCTLD = {"cc", "io", "co", "me", "tv", "ws", "tk", "ml", "ga", "cf", "gq", "ai", "la", "ly", "to", "nu", "fm", "am",
+              "im", "gg", "sh", "ac", "vc", "sc", "mu", "cx", "bz", "pw", "st", "is", "gs", "ms", "nf", "tc", "vg"}
+GO_CCTLD = {"jp", "kr", "id", "th", "ke", "tz", "ug", "cr", "ci", "cm", "bj", "pw"}
+OFFICIAL_RE = re.compile(r"(^|\.)(?:(gov|mil)|(gob|gouv|govt|gov|mil|gc)\.([a-z]{2})|go\.([a-z]{2}))$")
+
+
+def is_official(host):
+    m = OFFICIAL_RE.search(host or "")
+    if not m:
+        return False
+    if m.group(2):
+        return True
+    cc = m.group(4) or m.group(5)
+    if m.group(5):
+        return cc in GO_CCTLD
+    return cc not in OPEN_CCTLD
 # İki hərfli ölkə domenlərində ikinci səviyyə sonluqları (com.tr, co.jp, or.jp, ac.uk, gov.au ...)
 SECOND_LEVEL = {"co", "com", "gov", "org", "net", "edu", "ac", "gob", "gouv", "go", "or", "ne", "gen", "bel",
                 "ltd", "plc", "sch", "mil", "nic", "int", "res", "biz", "info", "gv", "govt", "nom", "web",
@@ -85,9 +102,15 @@ DIR_MARKS = dict.fromkeys(map(ord, "\u200e\u200f\u061c\u202a\u202b\u202c\u202d\u
 
 
 # ---------- mətn və ədəd ----------
+SUPERSCRIPT = str.maketrans({"⁰": "^0", "¹": "^1", "²": "^2", "³": "^3", "⁴": "^4", "⁵": "^5", "⁶": "^6",
+                             "⁷": "^7", "⁸": "^8", "⁹": "^9", "⁻": "^-"})
+INVISIBLE = dict.fromkeys(map(ord, "\u200b\u200c\u200d\u2060\u00ad\ufeff"))
+
+
 def to_ascii(s):
-    """NFKC, istiqamət işarələrini at, ərəb/fars/hind rəqəmlərini və ərəb ayırıcılarını ASCII-yə çevir."""
-    s = unicodedata.normalize("NFKC", str(s)).translate(DIR_MARKS)
+    """NFKC, istiqamət və görünməz işarələri at (sıfır enli boşluq rəqəmi parçalayırdı), üst indeksləri ^n et
+    (NFKC "10⁹"-u "109" edirdi), ərəb/fars/hind rəqəmlərini və ərəb ayırıcılarını ASCII-yə çevir."""
+    s = unicodedata.normalize("NFKC", str(s).translate(SUPERSCRIPT)).translate(DIR_MARKS).translate(INVISIBLE)
     if s.isascii():
         return s
     out = []
@@ -163,10 +186,10 @@ def canon(raw):
 def same_number(a, b):
     """Eyni yazılış və ya hər ikisi birmənalıdır və eyni ədəddir. '1234567.89' = '1,234,567.89',
     amma '1234' != '1,234' (sonuncu 1,234 də ola bilər)."""
-    if norm_num(a) == norm_num(b):
+    if to_ascii(a).replace(" ", "") == to_ascii(b).replace(" ", ""):
         return True
     ca, cb = canon(a), canon(b)
-    return len(ca) == 1 and ca == cb
+    return len(ca) == 1 and ca == cb   # "1,234" (1234 və ya 1,234) ilə "1.234" birmənalı deyil: eyni sayılmır
 
 
 def _sub_runs(raw):
@@ -252,9 +275,13 @@ def sig_digits(x):
 
 
 # ---------- şəbəkə ----------
+CELL = "\u2063"   # görünməz ayırıcı: cədvəl xanaları arasında (12 | 345 "12 345" kimi oxunmasın)
+
+
 def html_to_text(raw):
-    raw = re.sub(r"(?is)<(script|style|noscript)\b.*?</\1>", " ", raw)
-    raw = re.sub(r"(?s)<[^>]+>", " ", raw)
+    raw = re.sub(r"(?is)<(script|style|noscript|template)\b.*?</\1>", " ", raw)
+    raw = re.sub(r"(?is)</?(td|th)\b[^>]*>", " %s " % CELL, raw)
+    raw = re.sub(r"(?s)<[A-Za-z/!?][^>]*>", " ", raw)   # "< 5 və > 3" kimi mətn teq sayılmır
     return html.unescape(raw)
 
 
@@ -263,20 +290,39 @@ def _glue_letters(s):
     return re.sub(r"(?<=[^\W\d_])\s+(?=[^\W\d_])", "", s)
 
 
+def _cell_split_number(q, t):
+    """Sitatdakı ədəd səhifədə iki cədvəl xanasından yığılıbsa (12 | 345 -> "12 345") True."""
+    if CELL not in t:
+        return False
+    pat = "".join(re.escape(ch) + ("(?:\\s*%s\\s*)?" % CELL if ch == " " else "") for ch in q)
+    for m in re.finditer(pat, t):
+        seg = m.group()
+        if re.search(r"\d\s*%s\s*\d" % CELL, seg):
+            return True
+    return False
+
+
 def quote_in_text(quote, text):
     """Sitat mətndə keçirmi. PDF mətnində sözlərin içinə boşluq düşə bilər ('real ifad ədə',
     'pə rakəndə'); ona görə hərflər arasındakı boşluqlar nəzərə alınmadan da müqayisə edilir.
     Rəqəmlərin ətrafındakı boşluqlar saxlanır ki, '3,7' ilə '13,7' qarışmasın."""
-    q, t = norm_text(quote), norm_text(text)
-    return _bounded_in(q, t) or _bounded_in(_glue_letters(q), _glue_letters(t))
+    q, t_cells = norm_text(quote), norm_text(text)
+    t = re.sub(r"\s*%s\s*" % CELL, " ", t_cells)
+    t = re.sub(r" {2,}", " ", t)
+    if _bounded_in(q, t):
+        return not _cell_split_number(q, t_cells)
+    return _bounded_in(_glue_letters(q), _glue_letters(t))
 
 
 def _bounded_in(q, t):
     """q t-nin içindədir və rəqəmlə başlayıb-bitirsə, böyük ədədin parçası deyil ('3.7% artdı' '13.7% artdı'-da keçmir)."""
     if not q:
         return False
-    pre = r"(?<![\d])(?<![\d][.,])" if q[0].isdigit() else ""
-    post = r"(?![\d])(?![.,][\d])" if q[-1].isdigit() else ""
+    # ədədin sərhədi: əvvəlində/sonunda rəqəm, ayırıcı+rəqəm və ya minlik qrupu ("10 180,8" -> "180,8" və "10" keçmir)
+    starts_num = q[0].isdigit() or re.match(r"[.,]\d", q)
+    ends_num = q[-1].isdigit() or re.search(r"\d[.,]$", q)
+    pre = r"(?<![\d])(?<![\d][.,])(?<!\d[ \u00a0])" if starts_num else ""
+    post = r"(?![\d])(?![.,][\d])(?![ \u00a0]\d{3}(?!\d))" if ends_num else ""
     return re.search(pre + re.escape(q) + post, t) is not None
 
 
@@ -296,7 +342,7 @@ def quote_in_scripts(quote, raw):
     s = " ".join(blobs)
     s = re.sub(r"\\u([0-9a-fA-F]{4})", lambda m: chr(int(m.group(1), 16)), s)
     s = html.unescape(s.replace('\\"', '"').replace("\\n", " ").replace("\\/", "/"))
-    return norm_text(quote) in norm_text(s)
+    return _bounded_in(norm_text(quote), norm_text(s))
 
 
 RETRY_STATUS = {429, 500, 502, 503, 504}
@@ -327,6 +373,9 @@ def _fetch_once(url, timeout=25):
             status = r.status
             ctype = (r.headers.get("Content-Type") or "").lower()
             body = r.read(15_000_000)
+            final = r.geturl()
+        if final and host_of(final) and registrable(host_of(final)) != registrable(host_of(url)):
+            FINAL_URL[url] = final
     except urllib.error.HTTPError as e:
         return e.code, "", "HTTP %s" % e.code, ""
     except Exception as e:
@@ -341,12 +390,17 @@ def _fetch_once(url, timeout=25):
             return status, " ".join((p.extract_text() or "") for p in pages), "", ""
         except Exception as e:
             return status, "", "PDF oxunmadı: %s" % e, ""
-    m = re.search(r"charset=([\w-]+)", ctype)
+    m = re.search(r"charset=([\w-]+)", ctype) or re.search(rb"(?i)<meta[^>]+charset=[\"']?([\w-]+)", body[:4096])
+    if m and isinstance(m.group(1), bytes):
+        m = type("M", (), {"group": lambda self, i, v=m.group(1).decode("ascii", "ignore"): v})()
     try:
         text = body.decode(m.group(1) if m else "utf-8", errors="replace")
     except LookupError:
         text = body.decode("utf-8", errors="replace")
     return status, (text if "json" in ctype else html_to_text(text)), "", text
+
+
+FINAL_URL = {}   # yönləndirmə: ilkin URL -> son URL (başqa domenə gedəndə)
 
 
 # ---------- mənbə keyfiyyəti ----------
@@ -390,7 +444,7 @@ def known_tier(host, trusted):
     for dom, tier in trusted.items():
         if host == dom or host.endswith("." + dom):
             best = tier if best is None else min(best, tier)
-    if best is None and OFFICIAL_RE.search(host):
+    if best is None and is_official(host):
         best = 1
     return best
 
@@ -543,16 +597,22 @@ class Run:
         if not isinstance(t, int) or not 1 <= t <= 6:
             self.bad("MƏNBƏ SƏVİYYƏSİ YOXDUR (source_tier 1–6 lazımdır): %s" % label)
             return None, None
-        host = host_of(item.get("source_url", ""))
+        url = item.get("source_url", "")
+        host = host_of(url)
+        final = FINAL_URL.get(url)
+        if final:
+            self.bad("MƏNBƏ BAŞQA SAYTA YÖNLƏNDİRİR: %s, %s -> %s. Son ünvanı mənbə kimi yaz və səviyyəsini ona görə ver"
+                     % (label, host, host_of(final)))
+            return None, None
         k = known_tier(host, self.trusted)
         if k is not None:
             if t < k:
                 self.bad("SƏVİYYƏ ŞİŞİRDİLİB: %s, %s siyahıda %d səviyyədir, %d yazılıb" % (label, host, k, t))
                 return None, None
             return t, "siyahı"
-        if t <= 3 and not str(item.get("tier_reason", "")).strip():
-            self.bad("SƏVİYYƏ ƏSASLANDIRILMAYIB: %s, %s tanınmış siyahıda yoxdur; tier_reason yaz "
-                     "(niyə rəsmi və ya ilkin mənbədir) və ya səviyyəni 4–6 et" % (label, host))
+        if t <= 3 and len(re.findall(r"[^\W\d_]{3,}", str(item.get("tier_reason", "")))) < 2:
+            self.bad("SƏVİYYƏ ƏSASLANDIRILMAYIB: %s, %s tanınmış siyahıda yoxdur; tier_reason yaz (ən azı bir cümlə: "
+                     "kimdir, niyə rəsmi və ya ilkin mənbədir) və ya səviyyəni 4–6 et" % (label, host))
             return None, None
         return t, ("əsaslandırma" if t <= 3 else "siyahı")
 

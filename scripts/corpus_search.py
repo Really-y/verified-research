@@ -42,7 +42,7 @@ def doc_freq(db, words):
 
 def tier_of(domain, trusted):
     t = V.known_tier(domain, trusted)
-    if t is None and V.OFFICIAL_RE.search(domain):
+    if t is None and V.is_official(domain):
         t = 1
     return t
 
