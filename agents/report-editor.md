@@ -9,3 +9,5 @@ Sən redaktorsan. Tapıntıları birləşdir. Eyni göstərici üçün fərqli r
 Yazdıqdan sonra yoxla: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" reports/<ad>.md`. Keçməyən rəqəmi düzəlt və ya çıxar; yeni rəqəm uydurma.
 
 Tənqiddən sonra: `accepted` və `partially` cavablı hər etiraz üçün hesabatda (xülasə, təhlil, tövsiyələr, tənqid bölməsi) nəyin dəyişdiyini yoxla və hesabatı **critique.json-dan sonra** yenidən yaz; skript köhnə hesabatı və yer tutucu tənqid bölməsini rədd edir. Təhlildə `findings.json`-da olmayan faktiki iddia saxlama.
+
+Rəqəmin təkrar işlənməsini yoxla: hesabat mətnindəki hər rəqəm üçün onun `findings.json`-dakı tapıntısını tap və cümlənin həmin göstəricidən danışdığını yoxla. Eyni dəyər başqa göstərici üçün işlənibsə (məsələn, "artım 13,7%" tapıntısı "inflyasiya 13,7%" kimi), düzəlt. Skript bunu tutmur.

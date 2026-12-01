@@ -63,6 +63,16 @@ with tempfile.TemporaryDirectory() as d:
     ok(len(c2) == 2 and [x["same_wording_as"] for x in c2].count(None) == 1, "eyni ifadəli ikinci sayt surət kimi işarələnir")
     r2 = C.search(db, "agentliyin məlumatına görə mineral su ixracı", k=10)
     ok(sum(1 for x in r2 if "Agentliyin" in x["text"]) == 1, "eyni mətn axtarışda bir dəfə göstərilir")
+    # yuvarlaqlaşdırılmış variantlar: yalnız kontekstlə və rəqəmin yanında
+    ok("1399" in C.variants("1399043.46") and "100" not in C.variants("99800.0") and "1" not in C.variants("1399043.46"),
+       "variantlar: miqyas dəyişir, ilk rəqəmlər saxlanılır, qısa variant yoxdur")
+    PAGES["/round"] = "<html><body><p>Mineral su ixracı təxminən 172,2 min dollar olub, rəqəm yuvarlaqlaşdırılıb. %s</p></body></html>" % FILL
+    PAGES["/noise"] = "<html><body><p>Bu səhifədə 172,2 başqa bir şeydir. %s mineral su ixracı burada uzaqda yazılıb.</p></body></html>" % (FILL + " " + FILL)
+    db3 = H.connect(d + "/research-data/c3.db")
+    H.harvest(db3, [(B + "/round", "trade", "urls", ""), (A + "/noise", "trade", "urls", "")], time_limit=30, workers=2, log=io.StringIO())
+    ok(not any(o["rounded"] for o in C.corroborate(db3, "172 163,5", exclude="x")), "kontekstsiz yuvarlaqlaşdırılmış variant axtarılmır")
+    rr = [o for o in C.corroborate(db3, "172 163,5", exclude="x", context="mineral ixracı") if o["rounded"]]
+    ok([o["url"].split("/")[-1] for o in rr] == ["round"], "yuvarlaqlaşdırılmış variant yalnız rəqəmin yanında kontekst sözləri olanda tapılır")
     # əlçatanlıq: əlçatmaz səhifə üçün arxiv nüsxəsi (şəbəkəsiz, saxta arxiv)
     H.USE_WAYBACK = True
     H.wayback = lambda u: A + "/stat" if u.endswith("/gone") else None

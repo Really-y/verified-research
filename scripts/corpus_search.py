@@ -21,9 +21,23 @@ import verify_report as V  # noqa: E402
 TIER_W = {1: 1.0, 2: 0.9, 3: 0.7, 4: 0.6, 5: 0.5, 6: 0.3, None: 0.55}
 
 
+def terms(q):
+    return list(dict.fromkeys(w for w in re.findall(r"\w+", q.lower()) if len(w) > 1))[:24]
+
+
 def fts_query(q):
-    words = [w for w in re.findall(r"\w+", q.lower()) if len(w) > 1]
-    return " OR ".join('"%s"' % w for w in words[:24])
+    return " OR ".join('"%s"' % w for w in terms(q))
+
+
+def doc_freq(db, words):
+    """Hər sözün neçə keçiddə olduğu: nadir sözlər sorğunun mövzusunu müəyyən edir."""
+    out = {}
+    for w in words:
+        try:
+            out[w] = db.execute("select count(*) from passages where passages match ?", ('"%s"' % w,)).fetchone()[0]
+        except sqlite3.OperationalError:
+            out[w] = 0
+    return out
 
 
 def tier_of(domain, trusted):
@@ -35,9 +49,20 @@ def tier_of(domain, trusted):
 
 def search(db, query, section=None, k=30, per_doc=2, per_domain=6):
     trusted = V.load_trusted()
-    fq = fts_query(query)
-    if not fq:
+    words = terms(query)
+    if not words:
         return []
+    total = db.execute("select count(*) from passages").fetchone()[0] or 1
+    df = doc_freq(db, words)
+    # çox yayılmış sözlər (keçidlərin 30%-dən çoxu) mövzunu müəyyən etmir; tapılmayanlar da çıxır
+    content = sorted([w for w in words if 0 < df[w] <= 0.3 * total], key=lambda w: df[w])
+    # ən nadir 2 söz MƏCBURİ (AND): "GCC tariff nuts" sorğusunda "nuts" olmayan tarif səhifələri öndə çıxmasın
+    must = content[:2]
+    fq = " AND ".join('"%s"' % w for w in must) if len(must) == 2 else fts_query(query)
+    if must and len(must) == 2:
+        n_must = db.execute("select count(*) from passages where passages match ?", (fq,)).fetchone()[0]
+        if n_must < min(k, 5):   # çox azdırsa, ən nadir bir söz məcburi, qalanları seçimli
+            fq = '"%s"' % must[0]
     sql = ("select bm25(passages) as s, p.text, d.url, d.domain, d.title, d.kind, p.n from passages p "
            "join docs d on d.id = p.doc_id where passages match ? %s order by s limit ?")
     args = [fq]
@@ -45,12 +70,16 @@ def search(db, query, section=None, k=30, per_doc=2, per_domain=6):
     if section:
         extra = "and d.url in (select url from cand where section = ?)"
         args.append(section)
+    args[0] = fq
     rows = db.execute(sql % extra, args + [k * 12]).fetchall()
-    has_num = bool(V.raw_numbers(query))
     scored = []
+    want = set(content or words)
     for s, text, url, domain, title, kind, n in rows:
         tier = tier_of(domain, trusted)
-        score = -s * TIER_W.get(tier, 0.55) * (1.25 if V.raw_numbers(text) else 1.0 if not has_num else 0.8)
+        low = V.norm_text(text)
+        hit = sum(1 for w in want if w in low) / max(len(want), 1)
+        # mövzu (sorğu sözlərinin payı) əsasdır; mənbə səviyyəsi yalnız kiçik düzəlişdir
+        score = -s * (0.4 + hit) * (0.85 + 0.15 * TIER_W.get(tier, 0.55)) * (1.1 if V.raw_numbers(text) else 1.0)
         scored.append((score, tier, url, domain, title, kind, n, text))
     scored.sort(key=lambda x: -x[0])
     out, per_d, per_u, sigs = [], {}, {}, set()
@@ -70,29 +99,73 @@ def search(db, query, section=None, k=30, per_doc=2, per_domain=6):
     return out
 
 
-def corroborate(db, value, exclude=None, limit=20):
-    """Eyni rəqəmin keçdiyi başqa domenlər. Köçürmə ola bilər: müstəqilliyi fact-checker yoxlayır."""
-    digits = re.findall(r"\d+", V.to_ascii(value))
-    if len("".join(digits)) < 4:
+def variants(value):
+    """Mənbədə başqa yazılış: yuvarlaqlaşdırılmış və vahidi dəyişdirilmiş (1399043.46 -> 1 399 043, 1 399, 1,4 mln)."""
+    out = [str(value)]
+    c = V.canon(str(value))
+    if len(c) != 1:
+        return out
+    x = float(next(iter(c)))
+    for scale in (1, 1e3, 1e6, 1e9):
+        y = x / scale
+        if y < 1:
+            continue
+        for nd in (0, 1, 2):
+            r = round(y, nd)
+            if nd and r == int(r):
+                continue
+            txt = ("%." + str(nd) + "f") % r
+            sig = re.sub(r"\D", "", txt).lstrip("0")
+            orig = re.sub(r"\D", "", next(iter(c))).lstrip("0")
+            # ən azı 3 əhəmiyyətli rəqəm və ilk 2 rəqəm eyni ("99800" -> "100" variantı atılır)
+            if len(sig) >= 3 and sig[:2] == orig[:2]:
+                out.append(txt)
+    return list(dict.fromkeys(out))
+
+
+def corroborate(db, value, exclude=None, limit=20, context=None):
+    """Eyni rəqəmin (və ya yuvarlaqlaşdırılmış/miqyası dəyişdirilmiş variantının) keçdiyi başqa domenlər.
+    context: göstəricini təsvir edən sözlər; keçiddə ən azı biri olmalıdır (təsadüfi uyğunluğu süzür).
+    Köçürmə ola bilər: müstəqilliyi fact-checker yoxlayır."""
+    if len("".join(re.findall(r"\d+", V.to_ascii(value)))) < 4:
         raise SystemExit("dəyər çox qısadır (%s): ən azı 4 rəqəmli, fərqləndirici dəyər ver; qısa ədədlər təsadüfən uyğun gəlir" % value)
-    fq = " AND ".join('"%s"' % d for d in digits)
-    rows = db.execute("select p.text, d.url, d.domain from passages p join docs d on d.id = p.doc_id "
-                      "where passages match ? limit 400", (fq,)).fetchall()
+    ctx = [w for w in re.findall(r"\w+", (context or "").lower()) if len(w) > 2]
     ex = V.registrable(exclude.split(":")[0]) if exclude else None
     out, seen, ctxs = [], set(), []
-    for text, url, domain in rows:
-        reg = V.registrable(domain.split(":")[0])
-        if reg == ex or reg in seen or not V.value_in(value, text):
+    trusted = V.load_trusted()
+    for var in variants(value):
+        digits = re.findall(r"\d+", V.to_ascii(var))
+        if not digits or len("".join(digits)) < 3 or (var != str(value) and not ctx):
+            continue   # yuvarlaqlaşdırılmış variant yalnız kontekst sözləri ilə axtarılır
+        fq = " AND ".join('"%s"' % d for d in digits)
+        if ctx:
+            fq += " AND (" + " OR ".join('"%s"' % w for w in ctx) + ")"
+        try:
+            rows = db.execute("select p.text, d.url, d.domain from passages p join docs d on d.id = p.doc_id "
+                              "where passages match ? limit 400", (fq,)).fetchall()
+        except sqlite3.OperationalError:
             continue
-        seen.add(reg)
-        i = V.norm_text(text).find(digits[0])
-        ctx = text[max(0, i - 200):i + 250]
-        copy_of = next((o["domain"] for o, c in zip(out, ctxs) if V.copied_quote(c[120:330], ctx[120:330])), None)
-        ctxs.append(ctx)
-        out.append({"domain": domain, "url": url, "tier": tier_of(domain, V.load_trusted()), "context": ctx,
-                    "same_wording_as": copy_of})   # eyni ifadə: çox güman eyni press-relizin surəti, müstəqil deyil
-        if len(out) >= limit:
-            break
+        for text, url, domain in rows:
+            reg = V.registrable(domain.split(":")[0])
+            if reg == ex or reg in seen or not V.value_in(var, text):
+                continue
+            if var != str(value):
+                # yuvarlaqlaşdırılmış variant: rəqəmin yanında (±120 simvol) kontekstin ən azı 2 fərqli sözü olmalıdır
+                low = V.norm_text(text)
+                pat = r"[ .,\u00a0]?".join(re.escape(ch) for ch in re.sub(r"\D", "", var))   # 172.2 = 172,2 = 172 2
+                pos = [m.start() for m in re.finditer(r"(?<!\d)" + pat + r"(?!\d)", V.to_ascii(low))]
+                need = min(2, len(set(ctx)))
+                if not any(len({w for w in ctx if w in low[max(0, q - 120):q + 120]}) >= need for q in pos):
+                    continue
+            seen.add(reg)
+            i = V.norm_text(text).find(digits[0])
+            cx = text[max(0, i - 200):i + 250]
+            copy_of = next((o["domain"] for o, c in zip(out, ctxs) if V.copied_quote(c[120:330], cx[120:330])), None)
+            ctxs.append(cx)
+            out.append({"domain": domain, "url": url, "tier": tier_of(domain, trusted), "matched": var,
+                        "rounded": var != str(value), "context": cx, "same_wording_as": copy_of})
+            if len(out) >= limit:
+                return out
     return out
 
 
@@ -103,6 +176,7 @@ def main():
     ap.add_argument("--section")
     ap.add_argument("-k", type=int, default=30)
     ap.add_argument("--exclude", help="corroborate: əsas mənbənin domeni")
+    ap.add_argument("--context", help="corroborate: göstəricinin sözləri, bir neçə dildə (məs. \"hazelnut fındıq фундук UAE\")")
     ap.add_argument("--db", default="research-data/corpus.db")
     ap.add_argument("--json", action="store_true")
     a = ap.parse_args()
@@ -115,7 +189,7 @@ def main():
         return
     if not a.text:
         sys.exit("mətn lazımdır")
-    res = search(db, a.text, a.section, a.k) if a.cmd == "search" else corroborate(db, a.text, a.exclude)
+    res = search(db, a.text, a.section, a.k) if a.cmd == "search" else corroborate(db, a.text, a.exclude, context=a.context)
     if a.json:
         print(json.dumps(res, ensure_ascii=False, indent=1))
         return
@@ -125,7 +199,8 @@ def main():
             print("\n[%s] səviyyə %s | %s%s\n%s\n%s" % (r["score"], r["tier"] or "?", r["url"],
                   "  (API abstraktı: sitatı nəşr səhifəsində yoxla)" if r["kind"] == "api-abstract" else "", r["title"], r["text"]))
         else:
-            print("\nsəviyyə %s | %s%s\n…%s…" % (r["tier"] or "?", r["url"],
+            print("\nsəviyyə %s | %s%s%s\n…%s…" % (r["tier"] or "?", r["url"],
+                  "  (yuvarlaqlaşdırılmış: %s)" % r["matched"] if r["rounded"] else "",
                   "  (ifadə %s ilə eynidir: surət ola bilər)" % r["same_wording_as"] if r["same_wording_as"] else "", r["context"]))
 
 

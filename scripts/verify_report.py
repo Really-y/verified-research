@@ -748,6 +748,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     stray = sorted(stray)
     for n in stray:
         R.bad("MƏNBƏSİZ RƏQƏM hesabatda (findings.json-da yoxdur): %s" % n)
+
     rows = key_table_rows(md)
     if rows is None:
         R.bad("Əsas rəqəmlər bölməsi yoxdur (başlıq bunlardan biri olmalıdır: %s; başqa dildə başlığın sonuna "
@@ -886,7 +887,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
          "- Mənbə səviyyələri (1 ən yaxşı): " + (", ".join("%d-ci: %d" % (t, n) for t, n in sorted(st["tiers"].items())) or "yoxdur"),
          "- Əsas rəqəmlər: %d; ilkin və ya beynəlxalq rəsmi mənbədən: %d; müstəqil mənbə ilə təsdiqlənib: %d" % (st["key"], st["key_primary"], st["key_corroborated"]),
          "- Araşdırma növü: %s" % " + ".join(cov.get("types") or ["?"]),
-         "- Əhatə: %d tapıldı, %d qismən, %d tapılmadı" % (cov["found"], cov["partial"], cov["not_found"]),
+         "- Əhatə: %d tapıldı, %d qismən, %d tapılmadı%s" % (cov["found"], cov["partial"], cov["not_found"],
+             "  **ZƏİF ƏHATƏ: bölmələrin yarıdan çoxu cavabsız və ya qismən qalıb; nəticələri ehtiyatla oxu**"
+             if (cov["partial"] + cov["not_found"]) > cov["found"] else ""),
          "- Tənqid: %d etiraz; %d qəbul, %d qismən, %d rədd" % (crit["n"], crit["accepted"], crit["partially"], crit["rejected"]), ""]
     if crit["weakest"]:
         q += ["## Ən zəif fərziyyə", crit["weakest"], ""]
