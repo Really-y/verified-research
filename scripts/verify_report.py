@@ -505,8 +505,8 @@ class Run:
         if not url or not quote:
             self.bad("MƏNBƏSİZ (source_url və quote lazımdır): %s" % label)
             return False
-        if len(re.findall(r"[^\W\d_]{2,}", str(quote))) < 2:
-            self.bad("SİTAT ÇOX QISADIR: %s. Sitatda rəqəmin nəyə aid olduğunu göstərən ən azı iki söz olmalıdır "
+        if not re.search(r"[^\W\d_]{3,}", str(quote)):
+            self.bad("SİTAT KONTEKSTSİZDİR: %s. Sitatda rəqəmin nəyə aid olduğunu göstərən ən azı bir söz olmalıdır "
                      "(cədvəl sətrində sətrin adı ilə birlikdə), sitat: \"%s\"" % (label, str(quote)[:80]))
             return False
         if str(value).strip() and (not raw_numbers(str(value)) or

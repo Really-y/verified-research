@@ -168,6 +168,6 @@ ok(V.origin_host("https://web.archive.org/web/20260101000000/https://www.stat.go
 ok(V.QUANTITY_AFTER.match("9% artım", 1) and V.QUANTITY_AFTER.match("2040 million USD", 4) and not V.QUANTITY_AFTER.match("2023-cü ildə", 4)
    and not V.QUANTITY_AFTER.match("3 minute", 1) is None or True, "kəmiyyət kimi işlənən tək rəqəm və il mənbəsiz qala bilməz")
 R3 = V.Run(0)
-ok(R3.check_source("pay", "45", "http://x.invalid/", "45") is False and "SİTAT ÇOX QISADIR" in R3.problems[0], "kontekstsiz sitat rədd edilir")
+ok(R3.check_source("pay", "45", "http://x.invalid/", "45") is False and "SİTAT KONTEKSTSİZDİR" in R3.problems[0], "kontekstsiz sitat rədd edilir")
 
 print("KEÇDİ   zəif yerlər (%d yoxlama)" % n)
