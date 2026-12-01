@@ -12,6 +12,15 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), 
 İstifadəçi "tez bir rəqəm de, mənbə lazım deyil" desə də, rəqəmi yaddaşdan vermə. Qısa yol: bir-iki ilkin mənbədə rəqəmi tap, `fetch_text.py` ilə sitatı yoxla və cavabı bir-iki cümlə ilə ver, mənbə linki ilə. Tam hesabat, tənqid və əhatə faylı lazım deyil. Rəqəm tapılmırsa, "tapılmadı" de və ən yaxın mənbəli göstəricini göstər; təxmin verirsənsə, onu açıq "TƏXMİN" kimi, düsturu və mənbəli girişləri ilə ver.
 
 ## Addımlar
+0. **Qərar çərçivəsi (`reports/<ad>.brief.json`), qərar yönümlü növlərdə məcburidir** (`market`, `global_market`, `business`, `marketing`, `target_markets`, `company`, `due_diligence`, `tech_recommendation`). Araşdırmadan əvvəl yaz:
+   ```json
+   {"decision": "Bakıda kiçik qəhvəxana açmaq olarmı, hansı yerdə və qiymət seqmentində",
+    "criteria": ["18 ay ərzində zərərsizlik", "başlanğıc büdcə 40 000 manatdan az"],
+    "critical_unknowns": [
+      {"question": "Seçilmiş küçədə gündə neçə nəfər keçir?", "section": "customers",
+       "primary_research": {"method": "sahə sayımı, 3 gün, səhər/günorta/axşam", "sample": "2 yer × 3 gün", "cost_time": "1 həftə, öz işçi"}}]}
+   ```
+   Hər kritik məchul ya `section` vasitəsilə əhatədə `found` olmalıdır, ya `"answer"` sahəsi ilə cavablanmalıdır, ya da `primary_research` planı olmalıdır (üsul və nümunə). Hesabatın xülasəsi qərara cavab verir; araşdırma bu suallara yönəlir, yoxlama siyahısını doldurmağa yox.
 1. Araşdırma növünü müəyyən et (`research-types` skill-ini çağır) və sualı alt suallara böl. Coğrafiyanı və dövrü dəqiqləşdir. **Əhatə siyahısını yaz** (`reports/<ad>.coverage.json`): `"type"` növün adıdır (`market`, `global_market`, `business`, `marketing`, `target_markets`, `company`, `academic`, `legal`, `technical`, `tech_recommendation`, `policy`, `due_diligence`, `other`) və ya qarışıq sualda siyahısı (`["market", "legal"]`); `items`-də həmin növün `research-types`-dakı bütün məcburi bölmələri olmalıdır (bazar üçün `market-research`-dəki on iki). `other` üçün ən azı üç alt sual.
 2. **Ölkə mənbə xəritəsi (məcburi).** Sual bir və ya bir neçə ölkəyə aiddirsə, hər ölkə üçün ISO2 kodunu müəyyən et və xəritəni oxu: əvvəlcə `${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/countries/<ISO2>.md`, sonra iş qovluğunda `research-data/sources/<ISO2>.md`. **İkisi də yoxdursa, araşdırmadan əvvəl `research-data/sources/<ISO2>.md` faylını yarat**: `source-map` skill-indəki 8 bəndlik siyahı üzrə (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası, vergi və tənzimləyicilər, birja, elan saytları), hər biri üçün rəsmi URL, data formatı (HTML/PDF/API) və status. Hər fakt tapıntısına `"country": "<ISO2>"` yaz; yoxlama skripti xəritəsi olmayan ölkəni rədd edir. Sonra hər alt sual üçün əvvəlcə xəritədəki və `${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/global.md`-dəki ilkin mənbələrə bax, sonra ümumi veb axtarış. Alət seçimi üçün `research-tools`.
 3. Yerli mənbələri yerli dildə axtar (məsələn, Türkiyə üçün türkcə, Almaniya üçün almanca). İngiliscə xülasələr çox vaxt natamam və gecikmiş olur.

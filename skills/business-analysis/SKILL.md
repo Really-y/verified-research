@@ -18,3 +18,5 @@ description: Use for business analysis in any market - market sizing (TAM/SAM/SO
 6. Hüquq, vergi və investisiya qərarları üçün yekun söz mütəxəssisindir; hesabatda qeyd et.
 
 Faktları toplamaq üçün `research-method`, ölkə seçimi üçün `target-markets`.
+
+Qərar çərçivəsi (`brief.json`) və bazar həcmi üçün iki üsul məcburidir: `research-method` (addım 0) və `market-research`.
