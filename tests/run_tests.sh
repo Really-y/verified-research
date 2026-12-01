@@ -153,6 +153,14 @@ exp "Bash: quality.md touch edilib, alt qovluqdan icra" "$r" 2
 grep -q "up.md" "$W/err" && echo "KEÇDİ   hash uyğun gəlməyən hesabat yoxlanılır (vaxt damğasına baxılmır)" || { echo "UĞURSUZ touch edilmiş quality.md hesabatı gizlətdi"; FAIL=1; }
 r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
 exp "Bash: dəyişməyən hesabat təkrar yoxlanmır" "$r" 0
+# müstəqil Opus tənqidində tapıldı: hook başqa layihənin reports/ qovluğunda işə düşürdü
+mkdir -p "$OUT/other/reports"; echo "# Q3 satış hesabatı: 45 ədəd" > "$OUT/other/reports/q3.md"
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/other\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
+exp "başqa layihənin reports/ qovluğu (Bash)" "$r" 0
+exp "başqa layihənin reports/ qovluğu (Write)" "$(hook "$OUT/other/reports/q3.md")" 0
+[ ! -e "$OUT/other/reports/.q3.attempts" ] && echo "KEÇDİ   başqa layihəyə fayl yazılmır" || { echo "UĞURSUZ başqa layihəyə .attempts yazıldı"; FAIL=1; }
+mkdir -p "$OUT/ws/reports" "$OUT/ws/research-data"; cp reports/fabricated.md "$OUT/ws/reports/nofind.md"
+exp "iş qovluğunda findings.json-suz hesabat yenə yoxlanılır" "$(hook "$OUT/ws/reports/nofind.md")" 2
 
 echo "--- save_findings.py"
 python3 "$ROOT/scripts/save_findings.py" reports/good.findings.json --question "test" --sector "pərakəndə" >/dev/null
