@@ -53,10 +53,14 @@ def search(db, query, section=None, k=30, per_doc=2, per_domain=6):
         score = -s * TIER_W.get(tier, 0.55) * (1.25 if V.raw_numbers(text) else 1.0 if not has_num else 0.8)
         scored.append((score, tier, url, domain, title, kind, n, text))
     scored.sort(key=lambda x: -x[0])
-    out, per_d, per_u = [], {}, {}
+    out, per_d, per_u, sigs = [], {}, {}, set()
     for score, tier, url, domain, title, kind, n, text in scored:
         if per_u.get(url, 0) >= per_doc or per_d.get(domain, 0) >= per_domain:
             continue
+        sig = re.sub(r"[\W_]+", "", V.norm_text(text))[100:260]   # eyni mətni təkrarlayan saytlar bir dəfə göstərilir
+        if len(sig) > 80 and sig in sigs:
+            continue
+        sigs.add(sig)
         per_u[url] = per_u.get(url, 0) + 1
         per_d[domain] = per_d.get(domain, 0) + 1
         out.append({"score": round(score, 2), "tier": tier, "url": url, "domain": domain, "title": title,
@@ -69,21 +73,24 @@ def search(db, query, section=None, k=30, per_doc=2, per_domain=6):
 def corroborate(db, value, exclude=None, limit=20):
     """Eyni rəqəmin keçdiyi başqa domenlər. Köçürmə ola bilər: müstəqilliyi fact-checker yoxlayır."""
     digits = re.findall(r"\d+", V.to_ascii(value))
-    if not digits:
-        return []
+    if len("".join(digits)) < 4:
+        raise SystemExit("dəyər çox qısadır (%s): ən azı 4 rəqəmli, fərqləndirici dəyər ver; qısa ədədlər təsadüfən uyğun gəlir" % value)
     fq = " AND ".join('"%s"' % d for d in digits)
     rows = db.execute("select p.text, d.url, d.domain from passages p join docs d on d.id = p.doc_id "
                       "where passages match ? limit 400", (fq,)).fetchall()
     ex = V.registrable(exclude.split(":")[0]) if exclude else None
-    out, seen = [], set()
+    out, seen, ctxs = [], set(), []
     for text, url, domain in rows:
         reg = V.registrable(domain.split(":")[0])
         if reg == ex or reg in seen or not V.value_in(value, text):
             continue
         seen.add(reg)
         i = V.norm_text(text).find(digits[0])
-        out.append({"domain": domain, "url": url, "tier": tier_of(domain, V.load_trusted()),
-                    "context": text[max(0, i - 200):i + 250]})
+        ctx = text[max(0, i - 200):i + 250]
+        copy_of = next((o["domain"] for o, c in zip(out, ctxs) if V.copied_quote(c[120:330], ctx[120:330])), None)
+        ctxs.append(ctx)
+        out.append({"domain": domain, "url": url, "tier": tier_of(domain, V.load_trusted()), "context": ctx,
+                    "same_wording_as": copy_of})   # eyni ifadə: çox güman eyni press-relizin surəti, müstəqil deyil
         if len(out) >= limit:
             break
     return out
@@ -118,7 +125,8 @@ def main():
             print("\n[%s] səviyyə %s | %s%s\n%s\n%s" % (r["score"], r["tier"] or "?", r["url"],
                   "  (API abstraktı: sitatı nəşr səhifəsində yoxla)" if r["kind"] == "api-abstract" else "", r["title"], r["text"]))
         else:
-            print("\nsəviyyə %s | %s\n…%s…" % (r["tier"] or "?", r["url"], r["context"]))
+            print("\nsəviyyə %s | %s%s\n…%s…" % (r["tier"] or "?", r["url"],
+                  "  (ifadə %s ilə eynidir: surət ola bilər)" % r["same_wording_as"] if r["same_wording_as"] else "", r["context"]))
 
 
 if __name__ == "__main__":

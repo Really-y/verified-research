@@ -26,7 +26,8 @@ Sən orkestratorsan: planı qurursan, skriptləri işə salırsan, bölmələri 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/harvest.py" --plan research-data/plan.json --max-docs 2500 --time 600 --wiki-langs en,ru
 ```
-- Mənbələr: çox motorlu axtarış (`.env`-də `SEARXNG_URL` varsa: Yandex, Bing, DuckDuckGo, Naver), OpenAlex, PubMed, Vikipediya istinadları.
+- Mənbələr: çox motorlu axtarış (`.env`-də `SEARXNG_URL` varsa: Yandex, Bing, DuckDuckGo, Naver), **rəsmi qurum saytlarında hədəfli axtarış** (ölkə mənbə xəritəsindəki domenlər üzrə `site:` sorğuları; xəritə nə qədər dolu olsa, ilkin mənbə o qədər çox olur), OpenAlex, PubMed, Vikipediya istinadları.
+- Silinmiş və ya əlçatmaz səhifə (404, 403, 5xx) üçün Internet Archive nüsxəsi avtomatik axtarılır və `web.archive.org` URL-i ilə saxlanılır; hesabatda arxiv nüsxəsi olduğunu və tarixini yaz.
 - `WebSearch` ilə tapdığın URL-ləri fayla yazıb əlavə et: `--urls research-data/urls.txt --section <bölmə>`.
 - İstifadəçinin öz faylları (ödənişli hesabat, PDF): `--local-dir <qovluq> --section <bölmə>`.
 - Skript `robots.txt`-ə əməl edir və bloklanan səhifəni keçmir. Sən də keçməyə çalışma.
@@ -51,7 +52,7 @@ Hər əsas rəqəm (`"key": true`) üçün:
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/corpus_search.py" corroborate "<dəyər, mənbədəki yazılışla>" --exclude <əsas mənbənin domeni>
 ```
-Başqa domendə tapılırsa, onu canlı yoxla və `corroboration`-a əlavə et. Diqqət: eyni press-relizi təkrarlayan saytlar müstəqil təsdiq deyil; rəqəmi **özü ölçən** və ya fərqli üsulla alan mənbə axtar. Fərqli rəqəm tapılırsa, `discrepancy_note` yaz və hər ikisini göstər.
+Dəyər ən azı 4 rəqəmli olmalıdır. Nəticədə `ifadə ... ilə eynidir` qeydi olan sayt surətdir, təsdiq deyil. Başqa domendə tapılırsa, onu canlı yoxla və `corroboration`-a əlavə et. Diqqət: eyni press-relizi təkrarlayan saytlar müstəqil təsdiq deyil; rəqəmi **özü ölçən** və ya fərqli üsulla alan mənbə axtar. Fərqli rəqəm tapılırsa, `discrepancy_note` yaz və hər ikisini göstər.
 
 ## 6. Yekun
 `research-method`-un 10–13-cü addımları: `fact-checker`, hesabat, `critic`, cavablar, hesabatın tənqiddən sonra yenilənməsi, `verify_report.py`. Skript `quality.md`-yə korpus sətrini özü yazır (taranan sənəd, domen, sorğu sayı); hesabatın "Metod" bölməsində də bu rəqəmləri göstər: **tarandı / oxundu / istinad edildi**.

@@ -45,6 +45,7 @@ create table if not exists cand(url text, section text, source text, query text,
 create table if not exists queries(section text, query text, source text, n_results integer, round integer, at real);
 create virtual table if not exists passages using fts5(text, doc_id unindexed, n unindexed, tokenize='unicode61 remove_diacritics 0');
 """
+USE_WAYBACK = True
 SKIP_EXT = re.compile(r"(?i)\.(jpg|jpeg|png|gif|svg|webp|mp4|mp3|zip|rar|exe|css|js|ico|woff2?)(\?|$)")
 SKIP_HOST = re.compile(r"(?i)(^|\.)(facebook|instagram|twitter|x|tiktok|youtube|pinterest|linkedin)\.com$")
 
@@ -72,7 +73,41 @@ def src_searx(queries, country):
     return [(r["url"], r["queries"][0]) for r in res]
 
 
-def src_openalex(queries, per_query=200):
+def official_domains(country, limit=8):
+    """Ölkə mənbə xəritəsindəki (plugin və iş qovluğu) rəsmi qurumların domenləri."""
+    out = []
+    for base in (Path(__file__).parent.parent / "skills/source-map/references/countries", Path("research-data/sources")):
+        f = base / ("%s.md" % (country or "").upper())
+        if f.exists():
+            for u in re.findall(r"https?://[^\s)|>\]]+", f.read_text(encoding="utf-8")):
+                d = urllib.parse.urlsplit(u).netloc.removeprefix("www.")
+                if d and d not in out:
+                    out.append(d)
+    return out[:limit]
+
+
+def src_official(queries, country, per_section=2):
+    """Rəsmi qurum saytlarında hədəfli axtarış (site:domen sorğu): ilkin mənbələrin payını artırır."""
+    doms = official_domains(country)
+    if not doms or not os.environ.get("SEARXNG_URL"):
+        return []
+    qs = ["site:%s %s" % (d, q) for q in queries[:per_section] for d in doms]
+    res, _ = SX.search(qs, ["bing", "duckduckgo", "yandex"], os.environ["SEARXNG_URL"], delay=1.0, log=open(os.devnull, "w"))
+    keep = tuple(doms)
+    return [(r["url"], r["queries"][0].split(" ", 1)[1]) for r in res if r["domain"].endswith(keep)]
+
+
+def wayback(url):
+    """Silinmiş və ya əlçatmaz səhifənin Internet Archive nüsxəsi (açıq arxiv)."""
+    try:
+        j = api_json("https://archive.org/wayback/available?url=" + urllib.parse.quote(url, safe=""), 15)
+        snap = (j.get("archived_snapshots") or {}).get("closest") or {}
+        return snap.get("url", "").replace("http://", "https://", 1) if snap.get("available") else None
+    except Exception:
+        return None
+
+
+def src_openalex(queries, per_query=50):
     """Elmi əsərlər. Abstrakt API-dən gəlir (ayrıca sənəd kimi), nəşr səhifəsi də namizəd olur."""
     out = []
     for q in queries:
@@ -196,6 +231,14 @@ def fetch_one(url, polite):
         return -1, "", "robots.txt icazə vermir", ""
     polite.wait(url)
     status, text, note, raw = V._fetch_once(url, 20)
+    if status in (0, 403, 404, 410, 500, 502, 503) and USE_WAYBACK and "archive.org" not in url:
+        snap = wayback(url)
+        if snap:
+            polite.wait(snap)
+            s2, t2, n2, r2 = V._fetch_once(snap, 25)
+            if s2 == 200 and len(t2.split()) >= 30:
+                m = re.search(r"(?is)<title[^>]*>(.*?)</title>", r2 or "")
+                return 200, t2, "arxiv nüsxəsi: " + snap, (html.unescape(m.group(1)).strip()[:200] if m else ""), snap
     m = re.search(r"(?is)<title[^>]*>(.*?)</title>", raw or "")
     return status, text, note, html.unescape(m.group(1)).strip()[:200] if m else ""
 
@@ -250,8 +293,15 @@ def harvest(db, cands, max_docs=2000, time_limit=900, workers=16, log=sys.stderr
     futs = {ex.submit(fetch_one, u, polite): u for u in todo}
     try:
         for f in cf.as_completed(futs, timeout=time_limit):
-            status, text, note, title = f.result()
-            store(db, futs[f], status, text, note, title)
+            res = f.result()
+            status, text, note, title = res[:4]
+            if len(res) == 5:   # canlı səhifə əlçatmazdır, arxiv nüsxəsi ayrıca (yoxlanıla bilən) URL kimi saxlanılır
+                store(db, futs[f], 0, "", note, title)
+                store(db, res[4], 200, text, "arxiv nüsxəsi: " + futs[f], title, kind="wayback")
+                for sec, src, qq in db.execute("select section, source, query from cand where url = ?", (futs[f],)).fetchall():
+                    db.execute("insert or ignore into cand values(?,?,?,?,?)", (res[4], sec, src, qq, rnd))
+            else:
+                store(db, futs[f], status, text, note, title)
             done += 1
             if done % 100 == 0:
                 db.commit()
@@ -267,6 +317,8 @@ def stats(db):
     d = {"candidates": db.execute("select count(distinct url) from cand").fetchone()[0],
          "fetched": db.execute("select count(*) from docs").fetchone()[0],
          "ok": db.execute("select count(*) from docs where status = 200 and text_len > 200").fetchone()[0],
+         "from_archive": db.execute("select count(*) from docs where kind = 'wayback'").fetchone()[0],
+         "official_domains_ok": db.execute("select count(*) from docs d where status = 200 and exists (select 1 from cand c where c.url = d.url and c.source = 'official')").fetchone()[0],
          "robots_blocked": db.execute("select count(*) from docs where status = -1").fetchone()[0],
          "domains": db.execute("select count(distinct domain) from docs where status = 200").fetchone()[0],
          "passages": db.execute("select count(*) from passages").fetchone()[0],
@@ -284,7 +336,8 @@ def main():
     ap.add_argument("--country")
     ap.add_argument("--urls", help="hər sətirdə bir URL")
     ap.add_argument("--local-dir", help="öz fayllarınız olan qovluq")
-    ap.add_argument("--sources", default="searx,openalex,pubmed,wikipedia")
+    ap.add_argument("--sources", default="searx,official,openalex,pubmed,wikipedia")
+    ap.add_argument("--no-wayback", action="store_true", help="əlçatmaz səhifələr üçün arxiv nüsxəsini axtarma")
     ap.add_argument("--wiki-langs", default="en")
     ap.add_argument("--db", default="research-data/corpus.db")
     ap.add_argument("--max-docs", type=int, default=2000)
@@ -292,6 +345,8 @@ def main():
     ap.add_argument("--workers", type=int, default=16)
     a = ap.parse_args()
     SX.load_env()
+    global USE_WAYBACK
+    USE_WAYBACK = not a.no_wayback
     db = connect(a.db)
     sections = {}
     country = a.country
@@ -305,7 +360,8 @@ def main():
     rnd = (db.execute("select coalesce(max(round), 0) from queries").fetchone()[0] or 0) + 1
     cands = []
     for section, queries in sections.items():
-        for name, fn in (("searx", lambda q: src_searx(q, country)), ("openalex", src_openalex), ("pubmed", src_pubmed),
+        for name, fn in (("searx", lambda q: src_searx(q, country)), ("official", lambda q: src_official(q, country)),
+                         ("openalex", src_openalex), ("pubmed", src_pubmed),
                          ("wikipedia", lambda q: src_wikipedia(q, tuple(a.wiki_langs.split(","))))):
             if name not in srcs or not queries:
                 continue

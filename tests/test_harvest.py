@@ -20,7 +20,7 @@ class Hd(http.server.BaseHTTPRequestHandler):
         self.send_header("Content-Type", "text/plain" if self.path == "/robots.txt" else "text/html; charset=utf-8")
         self.end_headers(); self.wfile.write((body or "").encode())
 def serve():
-    s = http.server.HTTPServer(("127.0.0.1", 0), Hd)
+    s = http.server.HTTPServer(("0.0.0.0", 0), Hd)
     threading.Thread(target=s.serve_forever, daemon=True).start()
     return s
 a, b = serve(), serve()   # iki "domen": fərqli port
@@ -30,6 +30,7 @@ def ok(c, m):
     global n
     assert c, m
     n += 1
+H.USE_WAYBACK = False
 with tempfile.TemporaryDirectory() as d:
     (Path(d) / "mine").mkdir()
     (Path(d) / "mine" / "report.txt").write_text("Ödənişli hesabat: bazar həcmi 69,6 mln dollar. " + FILL, encoding="utf-8")
@@ -51,5 +52,25 @@ with tempfile.TemporaryDirectory() as d:
     ok(C.search(db, "bazar həcmi ödənişli hesabat")[0]["url"].startswith("file://"), "öz fayllarınız korpusa düşür")
     t2, d2 = H.harvest(db, cands, time_limit=60, workers=4, log=io.StringIO())
     ok(t2 == 0, "24 saatlıq keş: təkrar endirmə yoxdur")
+    # keyfiyyət: eyni mətni təkrarlayan saytlar, qısa dəyər, surət işarəsi
+    try:
+        C.corroborate(db, "25"); ok(False, "qısa dəyər rədd edilməlidir")
+    except SystemExit:
+        ok(True, "qısa dəyərlə çarpaz təsdiq rədd edilir")
+    PAGES["/copy"] = PAGES["/news"]
+    H.harvest(db, [(B.replace("localhost", "127.0.0.2") + "/copy", "trade", "urls", "")], time_limit=30, workers=2, log=io.StringIO())
+    c2 = C.corroborate(db, "172 163,5", exclude="127.0.0.1")
+    ok(len(c2) == 2 and [x["same_wording_as"] for x in c2].count(None) == 1, "eyni ifadəli ikinci sayt surət kimi işarələnir")
+    r2 = C.search(db, "agentliyin məlumatına görə mineral su ixracı", k=10)
+    ok(sum(1 for x in r2 if "Agentliyin" in x["text"]) == 1, "eyni mətn axtarışda bir dəfə göstərilir")
+    # əlçatanlıq: əlçatmaz səhifə üçün arxiv nüsxəsi (şəbəkəsiz, saxta arxiv)
+    H.USE_WAYBACK = True
+    H.wayback = lambda u: A + "/stat" if u.endswith("/gone") else None
+    db2 = H.connect(d + "/research-data/c2.db")
+    H.harvest(db2, [(A + "/gone", "trade", "urls", "")], time_limit=30, workers=2, log=io.StringIO())
+    st2 = H.stats(db2)
+    ok(st2["from_archive"] == 1 and C.search(db2, "mineral su ixracı", section="trade")[0]["kind"] == "wayback", "404 səhifənin arxiv nüsxəsi korpusa düşür")
+    # rəsmi domenlər ölkə xəritəsindən oxunur
+    ok("stat.gov.az" in H.official_domains("AZ"), "rəsmi domenlər ölkə xəritəsindən götürülür")
 a.shutdown(); b.shutdown()
 print("KEÇDİ   toplayıcı və korpus axtarışı (%d yoxlama)" % n)
