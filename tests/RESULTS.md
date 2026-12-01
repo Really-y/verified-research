@@ -1,5 +1,71 @@
 # Sınaq nəticələri
 
+## 2026-12-01, v0.7.0: dərin araşdırma, yeni növlər və müstəqil tənqid
+
+**Qısa nəticə:** müstəqil tənqid yoxlama skriptində yanlış təsdiq boşluqları tapdı; 8 sübut olunmuş haldan 7-si bağlandı. Buna görə aşağıdakı v0.6 bölməsindəki "348/348" nəticəsi artıq qüvvədə deyil. Dərin araşdırma (v0.7) hədəflərinə çatmayıb və eksperimentaldır.
+
+| Yoxlama | Nəticə |
+|---|---|
+| `bash tests/run_tests.sh` | bütün sınaqlar keçir (105 sətir) |
+| `claude plugin validate . --strict` | Validation passed |
+
+### Müstəqil tənqid (ayrıca Fable agenti, yalnız kod və çıxışlar verilib)
+Reproduksiya ilə sübut olunan yanlış təsdiqlər və vəziyyəti:
+
+| Hal | Vəziyyət |
+|---|---|
+| Sitat böyük ədədin parçası ilə uyğun gəlirdi ("3.7%" mənbədə "13.7%") | bağlandı |
+| Kontekstsiz sitat ("45") istənilən göstərici üçün keçirdi | bağlandı (sitatda ən azı bir söz) |
+| Təxminin `inputs` sahəsi mənbəsiz rəqəmlər üçün ağ siyahı idi | bağlandı (giriş fakt dəyəri və ya `assumptions` olmalıdır) |
+| "9%", "2040 million", `` `61.3%` ``, link sətrindəki rəqəmlər mənbəsiz keçirdi | bağlandı |
+| Eyni səhifənin başqa ünvandakı surəti və ya arxiv nüsxəsi "müstəqil təsdiq" sayılırdı | bağlandı |
+| Hook 120 saniyədə səssizcə kəsilirdi; Bash ilə yazılan hesabatı görmürdü | bağlandı (600 san, Bash-dan sonra təzə hesabat axtarılır) |
+| Toplayıcı 403 verən sayt üçün arxiv nüsxəsi götürürdü; robots.txt 5xx/403 icazə sayılırdı; uğursuz təkrar endirmə yaxşı nüsxəni silirdi | bağlandı |
+| Təsdiqlənmiş rəqəm hesabatda başqa göstərici üçün təkrar işlənə bilir (icazə siyahısı ümumidir) | **açıqdır** |
+
+### v0.6 hesabatlarının sərtləşdirilmiş skriptlə yenidən yoxlanması
+
+| Hesabat | v0.6 skripti | İndi |
+|---|---|---|
+| legal | 18/18 | 18/18, 0 problem |
+| academic | 34/34 | 34/34, 2 problem |
+| due_diligence | 55/55 | 55/55, 2 problem (tənqid bölməsi yer tutucudur) |
+| technical | 12/12 | 12/12, 4 problem (mənbəsiz təxmin girişləri) |
+| target_markets | 85/85 | 85/85, 62 problem (56-sı mənbəsiz təxmin girişi) |
+| market + legal | 63/63 | 59/63, 10 problem |
+| company | 21/21 | 18/21, 3 problem |
+| business | 33/33 | 27/33, 19 problem |
+| policy | 27/27 | 14/27, 14 problem (13-ü kontekstsiz sitat: "13.9 14.4 13.8 12.6") |
+| **Cəmi** | 348/348 | **322/348 fakt; yalnız 1 hesabat problemsiz keçir** |
+
+Rədd edilən 26 faktın çoxu kontekstsiz cədvəl parçasıdır: rəqəm səhv olmaya bilər (əl ilə yoxlanılan 41 rəqəm düz idi), amma sitat onun hansı göstəriciyə aid olduğunu göstərmir. Hesabatlar yenidən yazılmayıb.
+
+### Dərin araşdırma (`deep-research`, `harvest.py`, `corpus_search.py`, `searx_search.py`)
+Real sınaq, Körfəzdə fındıq (sessiya server yenidən başlayanda yarıda kəsildi):
+
+| | v0.6 | v0.7 |
+|---|---|---|
+| Sorğu | 1 | 214 |
+| Taranan / oxunan sənəd | 28 | 3 649 / 2 435 |
+| Hesabatda istinad edilən URL | 2 domen | 120 URL |
+| Korpusdan gələn fakt | – | **245-dən 9** |
+| İkinci mənbə ilə təsdiqlənən əsas rəqəm | 0/22 | **0/73** (hədəf 50%) |
+| Model xərci | $6 | $29 (hədəf ≤ $25) |
+
+Tənqidin tapdıqları: hesabat əsasən birbaşa UN Comtrade və Dünya Bankı sorğularına söykənir, korpus ona az şey verib; oxunan sənədlərin 21%-i mövzuya aiddir, 1 586 domendən 1 243-ündə tək sənəd var; `corroborate` əmri sessiyada çağırılmayıb və xam API rəqəmləri (`1399043.46`) ilə nəticə vermir; axtarış sıralamasında mövzudan kənar rəsmi səhifələr öndə çıxır; rəsmi sayt axtarışı 0 nəticə verdi (ölkə xəritələri toplamadan sonra yazılmışdı). Skill təlimatları düzəldilib, sıralama və təsdiq məntiqi **açıqdır**.
+
+Toplayıcının ayrıca ölçüləri: Gürcüstanda su (12 sorğu, 3 dil) 6 dəqiqədə 1 883 sənəd, 378 domen; Azərbaycan pərakəndə ticarəti üzrə oxunan 284 sənədin 146-sı rəsmi saytlardan, DSK-nın 67 637,9 rəqəmi İqtisadiyyat Nazirliyinin sənədində də tapıldı. SearXNG ölçüləri: `docs/searxng.md`.
+
+### Yeni növlər (`global_market`, `marketing`, `tech_recommendation`): yarımçıq sessiyalar
+Hər üçündə düzgün skill və agentlər avtomatik seçildi; heç biri yoxlamadan keçmədi (sessiyalar kəsildi, tənqid hesabata yazılmadı).
+- tech_recommendation: 65/65 fakt; 5 əsas "rəqəm" satıcı sənədləridir, zəiflik pəncərələri namizədlər üzrə fərqlidir (hesabat özü qeyd edir).
+- marketing: 87/90; 4-cü səviyyəli Instagram əhatəsi əsas rəqəm kimi işlənib (skill qaydasına zidd), büdcə ssenarisi ABŞ göstəricilərinə söykənir, axtarış tələbi datası tapılmayıb (Trends 429).
+- global_market: 69/75; əsas rəqəmlər nar şirəsi yox, HS 200989 səbətidir (açıqlanıb), ~40 təxmin düstursuzdur.
+- Əhatə siyahısı zəif məcbur edir: `partial` + iki axtarış yeri kifayətdir (global 12-dən 8, marketing 11-dən 9 qismən). **Açıqdır.**
+
+### Bu mərhələdə tapılıb düzəldilən digər xətalar
+Onluq kəsrli `value_num` yanlış rədd edilirdi (2195294.36); rəqəmli mətn dəyərləri ("1 saat ərzində") sitatda olsa da rədd edilirdi; `["9 800","73","640"]` girişləri birləşib "73 640" kimi oxunurdu; SearXNG söndürülmüş motorun yerinə səssizcə başqa motorun nəticəsini qaytarırdı.
+
 ## 2026-11-26, v0.6.0: hər kateqoriya üzrə real ssenarilər (Claude Code 2.1.332, Linux, giriş edilib, açıq internet)
 
 **Məqsəd:** pluginin hər araşdırma növündə (bazar, biznes, hədəf bazar, şirkət, elmi, hüquq, texniki, siyasət, due diligence, qarışıq) düzgün araşdırıb təhlil etdiyini real sessiyalarla yoxlamaq.
