@@ -1,7 +1,7 @@
 {
   "name": "verified-research",
   "description": "Sourced, machine-verified research for any country and topic: market, business, academic, regulatory, technical and financial research with every figure checked against its source",
-  "version": "0.6.1",
+  "version": "0.6.2",
   "author": {
     "name": "Yusif Ezizov / Azedev",
     "url": "https://github.com/Really-y"
@@ -9,5 +9,11 @@
   "homepage": "https://github.com/Really-y/verified-research",
   "repository": "https://github.com/Really-y/verified-research",
   "license": "Apache-2.0",
-  "keywords": ["research", "fact-checking", "market-research", "sources", "verification"]
+  "keywords": [
+    "research",
+    "fact-checking",
+    "market-research",
+    "sources",
+    "verification"
+  ]
 }

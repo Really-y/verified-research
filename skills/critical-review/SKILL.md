@@ -18,7 +18,7 @@ Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagen
 5. Hesabata `## Tənqid və əks mövqe` bölməsi əlavə et: ən zəif fərziyyə, əks mövqe, əsas etirazlar və cavabların. Rədd etdiyin etirazları da göstər ki, oxucu özü qərar versin.
 6. Tənqiddən sonra əminlik səviyyəni yenidən yaz: yüksək / orta / aşağı və niyə.
 
-Tənqidi **özün yazma**. `Agent` aləti bu sessiyada yoxdursa və ya critic işləmirsə, critique.json-a `"author": "self"` yaz: skript bunu müstəqil olmayan tənqid kimi rədd edir və istifadəçi bunu görür. Bunu gizlətmə.
+`critique.json`-da `"author": "critic"` **məcburidir** (critic subagenti yazır); müəllifsiz və ya başqa müəllifli tənqid rədd edilir. Tənqidi **özün yazma**. `Agent` aləti bu sessiyada yoxdursa və ya critic işləmirsə, critique.json-a `"author": "self"` yaz: skript bunu müstəqil olmayan tənqid kimi rədd edir və istifadəçi bunu görür. Bunu gizlətmə.
 
 ## critique.json formatı
 ```json

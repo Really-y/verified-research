@@ -34,7 +34,6 @@ Regional sualda (bir region, bir neçə ölkə) eyni siyahı işlədilir: `globa
 4. **Regional cəm.** Region rəqəmi üzvlərin cəmidirsə, çatışmayan ölkələri (data vermir) adbaad yaz. Regiondaxili ticarəti iki dəfə sayma.
 5. **Valyuta.** Cari ABŞ dolları müqayisə üçün; real artım üçün sabit qiymət və ya miqdar. Adambaşına müqayisədə PPP ilə nominalı qarışdırma.
 6. **Araşdırma şirkətlərinin "qlobal bazar X mlrd" rəqəmi** 4-cü səviyyədir və çox vaxt bir-birindən iki dəfə fərqlənir. Əsas rəqəm kimi işlətmə; işlədirsənsə, ən azı ikisini yanaşı göstər və tərif fərqini yaz.
-7. **Dil.** Hər region üçün yerli dildə axtar: Körfəz üçün ərəb, MDB üçün rus, Latın Amerikası üçün ispan və portuqal.
 
 ## Mənbələr
 `${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/regions.md`: regionların üzv siyahısı, regional statistika qurumları və statusları. Hər ölkə üçün ölkə mənbə xəritəsi qaydası qüvvədədir (`research-method`, addım 2): müqayisə cədvəlindəki hər ölkənin `country` kodu tapıntıda yazılır.

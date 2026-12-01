@@ -22,7 +22,10 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), 
 5. Nəticənin söykəndiyi rəqəmlərə `"key": true` yaz. Əsas rəqəm 1–2 səviyyəli mənbədən deyilsə, başqa domendə müstəqil ikinci mənbə tap (`corroboration`). Fərq 10%-dən çoxdursa, səbəbini tap (fərqli tərif, dövr, valyuta, metod), `discrepancy_note` yaz və hər iki rəqəmi göstər.
 6. Etibarlılıq: yüksək (ilkin rəsmi mənbə və ya resenziyalı nəşr), orta (beynəlxalq təşkilat, iki uyğun ikinci dərəcəli mənbə), aşağı (tək ikinci dərəcəli mənbə, media, təxmini alətlər).
 7. Data yoxdursa "tapılmadı" yaz və harada axtardığını göstər. **Rəqəm uydurma.**
-8. Hesablama və ya təxmin varsa, tapıntıda `"type": "estimate"` yaz, düsturu və giriş rəqəmlərini göstər. Hesablamanı kodla apar. `inputs`-dakı hər rəqəm bir fakt tapıntısının dəyəri olmalıdır (skript yoxlayır); öz fərziyyəni `"assumptions": ["30% xammal payı (fərziyyə)"]` kimi ayrıca yaz.
+8. Hesablama və ya təxmin varsa, tapıntıda `"type": "estimate"` yaz və üç şey ver:
+   - `formula`: hesablamanın sözlə izahı;
+   - `calc`: **hesablanan ifadə**, yalnız ədədlər və `+ - * / ** ()`, məs. `"484.2 * 12"` və ya `"57.4e9 / 10180.8e3"`. Skript onu hesablayır və nəticə `value` ilə 1% daxilində uyğun olmalıdır (miqyas fərqinə icazə var: mln, mlrd);
+   - `calc`-dakı hər ədəd ya **mənbəli fakt tapıntısının dəyəri** (miqyası dəyişə bilər: `57.4e9` = 57,4 mlrd), ya `"assumptions"` siyahısındakı açıq fərziyyən (`"30% xammal payı (fərziyyə)"`), ya da vahid/vaxt sabitidir (10ⁿ, 100, 12, 52, 365, 24, 7, 30). Ən azı biri mənbəli fakt olmalıdır. Fərziyyələr keyfiyyət xülasəsində insana göstərilir.
 9. Ölkələr arası müqayisədə valyutanı, ili və tərifi eyniləşdir; çevirmə məzənnəsinin mənbəyini və tarixini tapıntı kimi qeyd et.
 10. Hesabatı yazmazdan əvvəl `verified-research:fact-checker` subagentinə bütün əsas tapıntıları yoxlat; `düzəliş lazımdır` və `rədd` hökmlərini həll et.
 11. Qaralama hazır olanda `critical-review` skill-ini izlə: `verified-research:critic` nəticəni sındırmağa çalışır, sən hər etiraza yazılı cavab verirsən (`reports/<ad>.critique.json`).
@@ -69,13 +72,13 @@ Eyni fakt üçün həmişə ən yuxarı səviyyəni seç:
       "value_num": 6.8, "source_tier": 1}
    ]},
   {"indicator": "Adambaşına illik xərc", "value": "5 810", "unit": "manat",
-   "type": "estimate", "formula": "484,2 × 12", "inputs": ["484,2", "12"]}
+   "type": "estimate", "formula": "aylıq xərc × 12", "calc": "484.2 * 12", "inputs": ["484,2"]}
 ]
 ```
 
 Mənbə linki imzalıdırsa və müddəti bitir (`?expires=…&signature=…`, `X-Amz-Signature` və s.), tapıntıya `"source_page"` əlavə et: sənədin linkinin göründüyü sabit səhifə (məsələn, şirkətin "Hesabatlar" səhifəsi). Yoxlama skripti link köhnələndə həmin səhifədən eyni faylın təzə linkini götürür. Mətn faktında (sahib, qurum adı) `value` sitatda hərfi keçməlidir.
 
-Sahələr: `source_tier` hər fakt üçün məcburidir; `key` nəticənin söykəndiyi rəqəmlər üçün; `value_num` əsas rəqəmlər və təsdiq mənbələri üçün (eyni vahidə çevrilmiş ədəd); `tier_reason`, `stale_note`, `discrepancy_note` skript tələb edəndə. Ətraflı: `source-quality`.
+Sahələr: `period` və `source_tier` hər fakt üçün məcburidir; `tier_reason` ən azı bir cümlədir (kimdir, niyə ilkin mənbədir); `key` nəticənin söykəndiyi rəqəmlər üçün; `value_num` əsas rəqəmlər və təsdiq mənbələri üçün (eyni vahidə çevrilmiş ədəd); `tier_reason`, `stale_note`, `discrepancy_note` skript tələb edəndə. Ətraflı: `source-quality`.
 
 **Əvvəlcə findings.json, sonra hesabatı yaz.**
 
@@ -84,6 +87,7 @@ Sitat qaydaları:
 - Sitatı `WebFetch`-in xülasəsindən götürmə. Mətni yoxlama skriptinin gördüyü kimi al:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar söz>"` (HTML, PDF və JSON üçün).
 - `value` sahəsini **mənbədə yazıldığı kimi** yaz: `1,234,567.89` (ingilis), `1.234.567,89` (alman, türk), `58 997,7` (Azərbaycan, rus). Hesabat mətnində də eyni yazılışı işlət.
+- Dəyəri sitatdakı kimi yaz: işarə (`-12,5`), aralıq (`5–7`), miqyas (sitatda "milyard"-dırsa hesabatda da "milyard"). Aralığın bir ucunu, tarixin hissəsini və ya səhifə nömrəsini dəyər kimi götürmə: skript rədd edir.
 - Rəqəm sitatın içində olmalıdır. Cədvəl sətri də sitat ola bilər, amma sətrin adı ilə birlikdə: sitatda rəqəmin nəyə aid olduğunu göstərən ən azı bir söz olmalıdır (yalnız `13.9 14.4 12.6` rədd edilir). Sitat ədədin ortasından başlaya və ya bitə bilməz.
 - PDF-dən sitat götürəndə çıxarılmış mətndən götür: sətir sonu defisləri itə bilər.
 - JavaScript ilə yüklənən səhifədə sitat tapılmaya bilər; statik səhifə, PDF və ya API variantını axtar.

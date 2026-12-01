@@ -39,7 +39,7 @@ cat > reports/good.findings.json << EOF
 [
  {"indicator":"Pərakəndə ticarət dövriyyəsi","value":"57,4","unit":"mlrd manat","period":"2023","source_url":"$B/stat.html","quote":"2023-cü ildə pərakəndə ticarət dövriyyəsi 57,4 milyard manat təşkil etmişdir.","accessed":"2026-11-25","confidence":"yüksək","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
  {"indicator":"Əhali","value":"10 180,8","unit":"min nəfər","period":"2023","source_url":"$B/stat.html","quote":"Ölkə əhalisinin sayı 10 180,8 min nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
- {"indicator":"Adambaşına dövriyyə","value":"5 638","unit":"manat","type":"estimate","formula":"57,4 mlrd / 10 180,8 min","inputs":["57,4","10 180,8"]}
+ {"indicator":"Adambaşına dövriyyə","value":"5 638","unit":"manat","type":"estimate","formula":"57,4 mlrd / 10 180,8 min","calc":"57.4e9 / 10180.8e3","inputs":["57,4","10 180,8"]}
 ]
 EOF
 cat > reports/good.md << EOF
@@ -70,7 +70,7 @@ sed 's/^## Əsas rəqəmlər/Bazar ildə 12,5% böyüyür və 340 min müştəri
 sed '0,/"value":"57,4"/s//"value":"59,9"/' reports/good.findings.json > reports/mismatch.findings.json
 sed 's/57,4 mlrd/59,9 mlrd/g' reports/good.md > reports/mismatch.md
 # təxmin düstursuz
-sed 's/,"formula":"[^"]*","inputs":\[[^]]*\]//' reports/good.findings.json > reports/badestimate.findings.json
+sed 's/,"formula":"[^"]*","calc":"[^"]*","inputs":\[[^]]*\]//' reports/good.findings.json > reports/badestimate.findings.json
 cp reports/good.md reports/badestimate.md
 # tapıntı faylı yoxdur
 cp reports/good.md reports/nofindings.md
@@ -136,8 +136,23 @@ rm -f reports/*.quality.md; touch -d "10 minutes ago" reports/*.md; touch report
 r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$W\",\"tool_input\":{\"command\":\"python3 assemble.py\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?)
 exp "Bash ilə yazılan uydurma hesabat" "$r" 2
 grep -q "viabash.md" "$W/err" && echo "KEÇDİ   hook Bash-dan sonra təzə hesabatı tapıb yoxlayır" || { echo "UĞURSUZ hook Bash hesabatını tapmadı"; FAIL=1; }
-r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$W/site\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
-exp "hesabatla əlaqəsiz Bash əmri" "$r" 0
+OUT="$(mktemp -d)"
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
+exp "hesabatı olmayan qovluqda Bash əmri" "$r" 0
+# müstəqil tənqiddə tapılan hook boşluqları
+mkdir -p "$OUT/proj/reports/2026" "$OUT/proj/Reports" "$OUT/proj/src"
+for t in sub up; do cp reports/fabricated.findings.json "$OUT/proj/reports/2026/$t.findings.json"; cp reports/fabricated.md "$OUT/proj/reports/2026/$t.md"; done
+cp default.coverage.json "$OUT/proj/reports/2026/sub.coverage.json"; cp default.critique.json "$OUT/proj/reports/2026/sub.critique.json"
+cp reports/fabricated.md "$OUT/proj/Reports/BIG.MD"; cp reports/fabricated.findings.json "$OUT/proj/Reports/BIG.findings.json"
+exp "alt qovluqda hesabat (reports/2026/x.md)" "$(hook "$OUT/proj/reports/2026/sub.md")" 2
+exp "böyük hərfli qovluq və uzantı (Reports/X.MD)" "$(hook "$OUT/proj/Reports/BIG.MD")" 2
+exp "yalnız findings.json dəyişdirilib" "$(hook "$OUT/proj/reports/2026/sub.findings.json")" 2
+touch "$OUT/proj/reports/2026/up.quality.md"
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"python3 gen.py\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?)
+exp "Bash: quality.md touch edilib, alt qovluqdan icra" "$r" 2
+grep -q "up.md" "$W/err" && echo "KEÇDİ   hash uyğun gəlməyən hesabat yoxlanılır (vaxt damğasına baxılmır)" || { echo "UĞURSUZ touch edilmiş quality.md hesabatı gizlətdi"; FAIL=1; }
+r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"ls\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)
+exp "Bash: dəyişməyən hesabat təkrar yoxlanmır" "$r" 0
 
 echo "--- save_findings.py"
 python3 "$ROOT/scripts/save_findings.py" reports/good.findings.json --question "test" --sector "pərakəndə" >/dev/null
@@ -194,7 +209,7 @@ mken() { # ad, gəlir dəyəri
  {"indicator":"Revenue growth","value":"12.5","unit":"%","period":"2024","source_url":"$B/acme.html","quote":"Revenue was \$1,234,567.89 in 2024, up 12.5% year over year.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
  {"indicator":"Umsatz","value":"1.234.567,89","unit":"EUR","period":"2024","source_url":"$B/acme.html","quote":"Der Umsatz betrug 1.234.567,89 Euro im Jahr 2024.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
  {"indicator":"Employees","value":"3,400","period":"2024","source_url":"$B/acme.html","quote":"The company employed 3,400 people at year end.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","stale_note":"sınaq","key":true},
- {"indicator":"Revenue per employee","value":"363","unit":"USD","type":"estimate","formula":"1,234,567.89 / 3,400","inputs":["1,234,567.89","3,400"]}
+ {"indicator":"Revenue per employee","value":"363","unit":"USD","type":"estimate","formula":"1,234,567.89 / 3,400","calc":"1234567.89 / 3400","inputs":["1,234,567.89","3,400"]}
 ]
 EOF
   cat > "reports/$1.md" << EOF
@@ -242,15 +257,15 @@ Bazarın həcmi 480 milyon manatdır.
 ## Əsas rəqəmlər
 | Göstərici | Dəyər | Dövr | Mənbə |
 |---|---|---|---|
-| Bazar həcmi | 480 mln manat | 2025 | [mənbə]($B/media.html) |
+| Bazar həcmi | 480 mln manat | 2025 | [mənbə]($(python3 -c 'import json,sys; print(json.loads(sys.argv[1])[0]["source_url"])' "$2")) |
 EOF
 }
 P='"indicator":"Bazar həcmi","value":"480","value_num":480000000,"unit":"mln manat","period":"2025","source_url":"'$B'/media.html","quote":"bazarın həcmi 480 milyon manatdır","type":"fact","key":true'
 C_OK='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":1,"tier_reason":"sınaq: rəsmi qurum"}'
 C_FAR='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 910 milyon manatdır","value":"910","value_num":910000000,"source_tier":1,"tier_reason":"sınaq: rəsmi qurum"}'
-C_SAME='{"source_url":"'$B'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":1,"tier_reason":"sınaq"}'
+C_SAME='{"source_url":"'$B'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":1,"tier_reason":"sınaq mənbəyi"}'
 C_WEAK='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":495000000,"source_tier":5}'
-C_BADNUM='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":480000000,"source_tier":1,"tier_reason":"sınaq"}'
+C_BADNUM='{"source_url":"'$L'/agency.html","quote":"bazarın həcmi 495 milyon manat olmuşdur","value":"495","value_num":480000000,"source_tier":1,"tier_reason":"sınaq mənbəyi"}'
 
 q notier      "[{$P}]"
 q unjustified "[{$P,\"source_tier\":1}]"
@@ -377,8 +392,7 @@ grep -q "Rədd edilmiş ciddi etirazlar" reports/rejected.quality.md && grep -q 
 crit selfcrit 'd["author"] = "self"'
 check selfcrit 1 "TƏNQİD MÜSTƏQİL DEYİL"
 crit noauthor 'del d["author"]'
-check noauthor 0 "YOXLAMA KEÇDİ"
-grep -q "tənqidin müəllifi göstərilməyib" reports/noauthor.quality.md && echo "KEÇDİ   müəllifsiz tənqid insana göstərilir" || { echo "UĞURSUZ müəllifsiz tənqid xülasədə yoxdur"; FAIL=1; }
+check noauthor 1 "TƏNQİD MÜSTƏQİL DEYİL"
 cat > site/owner.html << 'EOF2'
 <html><body><p>PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.</p></body></html>
 EOF2
@@ -387,8 +401,8 @@ python3 - "$B" << 'EOF2'
 import json, sys
 B = sys.argv[1]
 g = json.load(open("reports/good.findings.json", encoding="utf-8"))
-f = {"indicator": "Sahiblər", "value": "Aliyev and Pashayev families", "source_url": B + "/owner.html",
-     "quote": "PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.", "type": "fact", "source_tier": 3, "tier_reason": "sınaq"}
+f = {"indicator": "Sahiblər", "value": "Aliyev and Pashayev families", "period": "2025", "source_url": B + "/owner.html",
+     "quote": "PASHA Holding is owned by the Aliyev and Pashayev families in Azerbaijan.", "type": "fact", "source_tier": 3, "tier_reason": "sınaq mənbəyi"}
 json.dump(g + [f], open("reports/textok.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
 f2 = dict(f, value="Smith family")
 json.dump(g + [f2], open("reports/textbad.findings.json", "w", encoding="utf-8"), ensure_ascii=False)
@@ -426,7 +440,7 @@ python3 "$ROOT/tests/test_weaknesses.py" || FAIL=1
 cat > site/copy.html << 'EOF'
 <html><body><p>Xəbər: Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır.</p></body></html>
 EOF
-C_COPY='{"source_url":"'$L'/copy.html","quote":"bazarın həcmi 480 milyon manatdır","value":"480","value_num":480000000,"source_tier":1,"tier_reason":"sınaq"}'
+C_COPY='{"source_url":"'$L'/copy.html","quote":"bazarın həcmi 480 milyon manatdır","value":"480","value_num":480000000,"source_tier":1,"tier_reason":"sınaq mənbəyi"}'
 q copied "[{$P,\"source_tier\":5,\"corroboration\":[$C_COPY]}]"
 check copied 1 "MÜSTƏQİL DEYİL"
 # JavaScript səhifəsi: məzmun skriptdə, görünən mətn yoxdur
@@ -436,8 +450,8 @@ EOF
 cat > site/next.html << 'EOF'
 <html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"t":"Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır."}}</script></body></html>
 EOF
-q spa  "[{$(sed 's#/media.html#/spa.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq\"}]"
-q next "[{$(sed 's#/media.html#/next.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq\"}]"
+q spa  "[{$(sed 's#/media.html#/spa.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq mənbəyi\"}]"
+q next "[{$(sed 's#/media.html#/next.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq mənbəyi\"}]"
 check spa  1 "SƏHİFƏ JAVASCRIPT İLƏ YÜKLƏNİR"
 check next 0 "skript datasında tapıldı"
 # minlik ayırıcısız dəyər (mənbədə 1,234,567.89) və dil-neytral başlıq işarəsi
@@ -450,7 +464,7 @@ cat > site/pop.html << 'EOF'
 <html><body><p>Əhalinin sayı 10 180 812 nəfər olmuşdur.</p></body></html>
 EOF
 cat > reports/seq.findings.json << EOF
-[{"indicator":"Əhali","value":"10 180","value_num":10180,"unit":"min","period":"2025","source_url":"$B/pop.html","quote":"Əhalinin sayı 10 180 812 nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq","key":true}]
+[{"indicator":"Əhali","value":"10 180","value_num":10180,"unit":"min","period":"2025","source_url":"$B/pop.html","quote":"Əhalinin sayı 10 180 812 nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","key":true}]
 EOF
 printf '# Əhali\n\n## Xülasə\nƏhali 10 180 min.\n\n## Əsas rəqəmlər\n| G | D | M |\n|---|---|---|\n| Əhali | 10 180 | [m](%s/pop.html) |\n' "$B" > reports/seq.md
 check seq 0 "YOXLAMA KEÇDİ"
@@ -463,6 +477,10 @@ mkdir -p research-data/sources; printf '# Gürcüstan (GE)\n| Qurum | URL |\n|--
 check nomap 0 "YOXLAMA KEÇDİ"
 sed 's/"key":true}/"key":true,"country":"AZ"}/' reports/good.findings.json > reports/azmap.findings.json; cp reports/good.md reports/azmap.md
 check azmap 0 "YOXLAMA KEÇDİ"
+
+echo "--- müstəqil tənqidçilərin rəqib halları (tests/adversarial)"
+adv_out="$(python3 "$ROOT/tests/adversarial/run.py" 2>&1)"; adv_rc=$?
+echo "$adv_out" | sed -n '1,40p'; [ $adv_rc -eq 0 ] || FAIL=1
 
 echo; [ $FAIL -eq 0 ] && echo "BÜTÜN SINAQLAR KEÇDİ" || echo "UĞURSUZ SINAQ VAR"
 exit $FAIL

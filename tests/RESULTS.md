@@ -1,8 +1,37 @@
 # Sınaq nəticələri
 
-## 2026-12-01, v0.6.1 (main) və v0.7.0 (eksperimental branch): müstəqil tənqid, yeni növlər, dərin araşdırma
+## 2026-12-01 (gecə), müstəqil tənqidin 2-ci dövrəsi: rəqib halları dəsti
 
-**Qeyd:** `main`-də v0.6.1 var: sərtləşdirilmiş yoxlama skripti, hook, üç yeni araşdırma növü və çox motorlu axtarış. Dərin araşdırma (`deep-research`, `harvest.py`, `corpus_search.py`) hədəflərinə çatmadığı üçün yalnız `claude/multi-category-research-analysis-dbu2ne` branch-ındadır.
+İkinci müstəqil Fable agenti yoxlama skriptini sındırmağa çalışdı: 95 hal qurdu (yanlış hesabatlar, düzgün hesabatlar və skripti çökdürən girişlər). Bu hallar indi `tests/adversarial/`-dadır və `tests/run_tests.sh` ilə hər dəfə işləyir.
+
+| | Əvvəl | İndi |
+|---|---|---|
+| Yanlış hesabat **keçir** (yanlış təsdiq) | 48 | 0 |
+| Düzgün hesabat **rədd edilir** (yanlış rədd) | 15 | 0 |
+| Skript çökür | 3 | 0 |
+| Bilinən məhdudiyyət (semantik, skript prinsipcə tutmur) | – | 3 |
+| **Gözlənilən nəticə** | **29/95** | **92/95** |
+
+Bilinən 3 məhdudiyyət, `fact-checker`, `report-editor` və oxucu yoxlamalıdır:
+- rəqəmin ili mətndə dəyişdirilib (2025 rəqəmi "2026" kimi yazılıb);
+- JSON cavabında başqa ölkənin sətri sitat kimi götürülüb;
+- rəqəm sözlə yazılıb ("altmış iki milyard").
+
+Bağlanan əsas boşluqlar:
+- **Təxminlər:** `calc` məcburidir və hesablanır; hər ədəd mənbəli fakt, açıq fərziyyə və ya sabitdir; ən azı biri mənbəli faktdır. Əvvəl təxmin kanalı mənbəsiz rəqəmlərin ağ siyahısı idi: Körfəz hesabatında 245 fakt yanında 227 təxmin var idi.
+- **Sitat:** ədədin ortasından başlaya bilməz ("10 180,8" -> "180,8"); dəyər sitatda yalnız aralığın ucu, mənfi ədəd, tarix və ya səhifə nömrəsi kimi keçirsə rədd edilir; miqyas uyğunsuzluğu ("milyard" -> "trilyon") tutulur.
+- **Mənbə səhifəsi:** cədvəl xanaları birləşdirilmir, gizli HTML oxunmur, görünən mətni olan səhifədə yalnız skript datasındakı sitat rədd edilir; `<meta>` kodlaşdırması; görünməz simvollar; başqa sayta yönləndirmə.
+- **Müstəqillik:** arxiv, Google keşi və tərcümə proksisi orijinalın surətidir; təsdiq səhifəsində əsas sitat keçirsə surətdir.
+- **Hesabat mətni:** kod blokları skan edilir; kəmiyyət kimi işlənən tək rəqəm və il ("8 dəfə", "%7", "2040 şirkət") tapıntı tələb edir; identifikatorlar (COVID-19, ISO 9001, G20, 2021/405) və nömrəli başlıqlar sərbəstdir.
+- **Səviyyə:** `gov.cc`, `go.io` kimi açıq domenlər artıq avtomatik 1-ci səviyyə deyil; `tier_reason` ən azı iki söz.
+- **Tənqid:** `"author": "critic"` məcburidir; tənqid bölməsi `critique.json` ilə məzmunca uyğun olmalıdır.
+- **Hook:** hesabat və yanındakı faylların hash-ı `quality.md`-də saxlanılır; alt qovluq, böyük hərfli uzantı, yalnız `findings.json` dəyişikliyi və `quality.md`-ni "touch" etmək yoxlamadan yayına bilmir.
+
+Toplayıcı və korpus (eksperimental branch): mövzu süzgəci, söz sərhədi, `İ` hərfi, pozuq URL, arxiv surətinin təsdiq sayılması və s. düzəldildi (`tests/test_harvest.py`, 27 yoxlama). Mövzu süzgəci Körfəz korpusunda 2 387 sənədi 524-ə endirir, hamısı mövzuya aiddir.
+
+Çarpaz təsdiq üçün yuvarlaqlaşdırılmış rəqəm axtarışı sınandı: 8 real nümunədə heç biri həqiqi təsdiq vermədi. Ticarət rəqəmləri üçün müstəqil təsdiq güzgü datadır (tərəfdaş ölkənin bildirdiyi rəqəm); skill-də belə yazılıb.
+
+## 2026-12-01, v0.7.0: dərin araşdırma, yeni növlər və müstəqil tənqid
 
 **Qısa nəticə:** müstəqil tənqid yoxlama skriptində yanlış təsdiq boşluqları tapdı; 8 sübut olunmuş haldan 7-si bağlandı. Buna görə aşağıdakı v0.6 bölməsindəki "348/348" nəticəsi artıq qüvvədə deyil. Dərin araşdırma (v0.7) hədəflərinə çatmayıb və eksperimentaldır.
 
