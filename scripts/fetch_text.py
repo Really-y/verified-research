@@ -17,6 +17,36 @@ import verify_report as V  # noqa: E402
 from verify_report import looks_js_only  # noqa: E402
 
 
+def fold(t):
+    """Uzunluğu saxlayan sadələşdirmə: kiçik hərf, diakritikasız (ə->e saxlanır, ü->u, ş->s), mövqelər orijinala uyğun qalır."""
+    import unicodedata
+    out = []
+    for ch in t:
+        c = unicodedata.normalize("NFKD", ch)[:1].lower() or ch
+        out.append(c if len(c) == 1 else ch)
+    return "".join(out)
+
+
+def loose_pattern(g):
+    """Rəqəm formatı çevik (2325.9 ~ 2 325,9 ~ 2,325.9; minlik qrupları və onluq ayırıcının yeri saxlanır),
+    hərflər diakritikasız, boşluqlar çevik."""
+    sep = r"[\s  .,'’]?"
+    words = lambda seg: r"\s+".join(re.escape(w) for w in re.split(r"\s+", seg))
+    groups = lambda d: sep.join([d[:len(d) % 3]] * bool(len(d) % 3) + [d[k:k + 3] for k in range(len(d) % 3, len(d), 3)])
+    out, pos, g = [], 0, fold(g.strip())
+    for m in re.finditer(r"\d+(?:[.,]\d+)?", g):
+        out.append(words(g[pos:m.start()]))
+        mm = re.fullmatch(r"(\d+)(?:[.,](\d+))?", m.group())
+        ip, fr = mm.group(1), mm.group(2) or ""
+        if len(fr) == 3 and len(ip) <= 3:   # "1,234": həm 1,234, həm 1234 ola bilər
+            out.append(r"(?<![\d.,])" + ip + r"[\s  .,'’]?" + fr + r"(?![\d]|[.,]\d)")
+        else:
+            out.append(r"(?<![\d.,])" + groups(ip) + (r"[.,]" + fr if fr else "") + r"(?![\d]|[.,]\d)")
+        pos = m.end()
+    out.append(words(g[pos:]))
+    return "".join(out)
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
@@ -38,8 +68,15 @@ def main():
     if looks_js_only(raw, text):
         print("XƏBƏRDARLIQ: səhifə JavaScript ilə yüklənir; sitat yoxlanılmaya bilər. Statik səhifə, PDF və ya API axtar.")
     if a.grep:   # bir yükləmədə bir neçə söz (xərc: hər söz üçün ayrıca çağırış kontekstə səhifəni təkrar gətirirdi)
+        folded = None
         for g in a.grep:
-            hits = [m.start() for m in re.finditer(re.escape(g), text, re.I)]
+            alts = [x for x in g.split("|") if x.strip()] or [g]   # "branch|stores": agentlər bunu "və ya" kimi yazır
+            hits = sorted(m.start() for m in re.finditer("|".join(map(re.escape, alts)), text, re.I))
+            if not hits:   # real sessiyalarda yükləmələrin 15%-i "0 uyğunluq" idi: rəqəm formatı və diakritika fərqi
+                folded = folded if folded is not None else fold(text)
+                hits = sorted(m.start() for m in re.finditer("|".join(loose_pattern(x) for x in alts), folded))
+                if hits:
+                    print("(hərfi uyğunluq yoxdur; rəqəm formatı/diakritika fərqli yaxın uyğunluq. Sitatı aşağıdakı mətndən HƏRFİ köçür)")
             print("%d uyğunluq: %s%s" % (len(hits), g, "" if len(hits) <= a.hits else " (ilk %d göstərilir)" % a.hits))
             for h in hits[:a.hits]:
                 print("…" + text[max(0, h - a.context):h + a.context].replace("\n", " ") + "…\n")
