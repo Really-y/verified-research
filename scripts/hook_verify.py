@@ -22,6 +22,9 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         return 0
+    rc = guard_factcheck(data)
+    if rc:
+        return rc
     targets = find_targets(data)
     if not targets:
         return 0
@@ -86,6 +89,27 @@ def is_stale(r):
 # Hesabat yaza bilməyən əmrlər: plugin-in axtarış/yükləmə skriptləri və sadə oxuma əmrləri (yönləndirmə olmadan)
 READ_ONLY_BASH = re.compile(r"^\s*(?:(?:python3?\s+\S*(?:fetch_text|searx_search|query_engine|is_official|save_findings)\.py)|"
                             r"(?:ls|cat|grep|head|tail|wc|find|echo|pwd|mkdir|cd)\b)(?!.*(?:>|render_report|verify_report|\btee\b))")
+
+
+def guard_factcheck(data):
+    """factcheck.json-u yalnız fact-checker subagenti yazır: onun Write/Edit-inə qəbz verilir, başqasınınkı qəbzi silir."""
+    if data.get("tool_name") not in ("Write", "Edit", "MultiEdit"):
+        return 0
+    fp = str((data.get("tool_input") or {}).get("file_path") or "")
+    low = fp.lower()
+    if low.endswith(".factcheck.json.receipt"):
+        Path(fp).unlink(missing_ok=True)
+        sys.stderr.write("verified-research: qəbz faylını yalnız hook yazır; silindi.\n")
+        return 2
+    if not low.endswith(".factcheck.json") or not Path(fp).exists():
+        return 0
+    if str(data.get("agent_type") or "").split(":")[-1] == "fact-checker":
+        verify_report.factcheck_receipt(Path(fp))
+        return 0
+    verify_report.receipt_path(fp).unlink(missing_ok=True)
+    sys.stderr.write("verified-research: %s fact-checker subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
+                     "Faylı özün yazma; verified-research:fact-checker-i çağır.\n" % Path(fp).name)
+    return 2
 
 
 def find_targets(data):

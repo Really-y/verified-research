@@ -17,7 +17,7 @@ Hər əsas tapıntı (`"key": true`) üçün:
 
 Hər tapıntı üçün hökm ver: `confirmed` / `needs_fix` (nə və niyə) / `rejected` (niyə). Özün yeni rəqəm əlavə etmə; yalnız yoxla və tapdığın daha yaxşı mənbənin linkini ver. Əmin deyilsənsə, `needs_fix` yaz.
 
-Tapıntıları dəyişmirsən. Hökmləri `reports/<ad>.factcheck.json` faylına yaz (yoxlama skripti hər əsas tapıntı üçün bunu tələb edir):
+Tapıntıları dəyişmirsən. Hökmləri **Write aləti ilə** (Bash ilə yox: hook yalnız sənin Write/Edit-inə qəbz verir) `reports/<ad>.factcheck.json` faylına yaz (yoxlama skripti hər əsas tapıntı üçün bunu tələb edir):
 
 ```json
 {"author": "fact-checker",

@@ -11,12 +11,14 @@ P = page("/sem.html", html("<h2>Pərakəndə ticarət, 2023</h2><table><tr><td>D
 U = A + P; L = "[DSK](%s)" % U
 def F(ind, v, q, fid, **kw):
     return fact(ind, v, U, q, id=fid, **kw)
-def S(name, findings, body, fc="auto", note=""):
+def S(name, findings, body, fc="auto", note="", receipt=True):
     src = md(body, [["Göstərici", "{{f:%s}}" % findings[0]["id"], "[DSK](%s)" % findings[0]["source_url"]]])
     out, _ = V.render_src(src, findings)
     extra = {".src.md": src}
     if fc != "auto":
         extra[".factcheck.json"] = fc
+    if not receipt:
+        extra["no_receipt"] = True
     run(name, out, findings, extra=extra, note=note)
 def FC(findings, **over):
     base = lambda f: dict({k: f.get(k) for k in V.FC_BIND}, id=f["id"], verdict="confirmed",
@@ -51,4 +53,5 @@ P5 = page("/sem5.html", html("<p>Dövriyyə 57,4 milyard manat.</p><footer>© 20
 S("s21_footer_year", [fact("Dövriyyə", "57,4", A + P5, "Dövriyyə 57,4 milyard manat", id="d", period="2024", stale_note="sınaq")], "{{f:d}} mlrd manat.", note="Fable #6: © year is not a period")
 P6 = page("/sem6.html", html("<h2>Menyu 2026</h2><table><tr><td>კაპუჩინო</td><td>10,00 ₾</td></tr><tr><td>რისტრეტო</td><td>9,00 ₾</td></tr></table>"))
 S("t14_quote_with_cell_marks", [fact("Kapuçino qiyməti", "10,00", A + P6, "კაპუჩინო \u2063  \u2063  \u2063 10,00\u00a0₾", id="c", period="2026")], "{{f:c}} lari.", note="real session: quote copied from fetch_text output with cell separators")
+S("s22_factcheck_no_receipt", [d23], "{{f:d}} mlrd manat.", fc=FC([d23]), receipt=False, note="real session: main agent copied verdicts itself (no fact-checker receipt)")
 json.dump(RESULTS, open(HERE / "r7sem_results.json", "w"), ensure_ascii=False, indent=1)

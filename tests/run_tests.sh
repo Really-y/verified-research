@@ -523,6 +523,14 @@ check nomap 0 "YOXLAMA KEÇDİ"
 sed 's/"key":true}/"key":true,"country":"AZ"}/' reports/good.findings.json > reports/azmap.findings.json; cp reports/good.md reports/azmap.md
 check azmap 0 "YOXLAMA KEÇDİ"
 
+echo "--- factcheck.json qəbzi (yalnız fact-checker subagenti yaza bilər)"
+FC="$W/reports/azmap.factcheck.json"
+fcw() { echo "{\"tool_name\":\"Write\",$1\"tool_input\":{\"file_path\":\"$FC\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?; }
+exp "əsas agent factcheck.json yazır: qəbz silinir" "$(fcw "")" 2
+[ ! -f "$W/reports/.azmap.factcheck.json.receipt" ] && echo "KEÇDİ   qəbz silindi" || { echo "UĞURSUZ qəbz qaldı"; FAIL=1; }
+check azmap 1 "FACT-CHECKER-DƏN DEYİL"
+exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
 echo "--- token rejimi məcburidir"
 grep -q "verified-research: test " reports/azmap.quality.md && echo "KEÇDİ   sınaq rejimi nəticəsi 'ok' deyil" || { echo "UĞURSUZ sınaq rejimi markeri"; FAIL=1; }
 for f in reports/azmap.*; do cp "$f" "reports/nosrc${f#reports/azmap}"; done; rm -f reports/nosrc.src.md

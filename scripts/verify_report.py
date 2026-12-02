@@ -1424,6 +1424,40 @@ FC_CHECKS = ("indicator", "period", "unit", "country")
 FC_BIND = ("quote", "value", "unit", "period", "indicator", "country", "source_url")
 
 
+# Qəbz: hook factcheck.json-u yalnız fact-checker subagenti (hook girişində agent_type) yazanda məzmunun HMAC-ını saxlayır.
+# Əsas agentin hökmləri özü köçürməsi (real ge_market sessiyası) belə rədd edilir.
+# shortcut: açar eyni istifadəçinin evindədir; agent onu Bash ilə qəsdən oxuyub qəbz saxtalaşdıra bilər, bunu yalnız ayrı istifadəçi/sandbox bağlayar.
+def _receipt_key():
+    p = Path.home() / ".claude" / "verified-research" / "receipt.key"
+    if not p.exists():
+        p.parent.mkdir(parents=True, exist_ok=True)
+        p.write_bytes(os.urandom(32))
+        os.chmod(p, 0o600)
+    return p.read_bytes()
+
+
+def receipt_path(fc):
+    fc = Path(fc)
+    return fc.with_name("." + fc.name + ".receipt")
+
+
+def _mac(fc):
+    import hmac
+    return hmac.new(_receipt_key(), Path(fc).read_bytes(), "sha256").hexdigest()
+
+
+def factcheck_receipt(fc):
+    receipt_path(fc).write_text(_mac(fc), encoding="utf-8")
+
+
+def receipt_ok(fc):
+    import hmac
+    try:
+        return hmac.compare_digest(receipt_path(fc).read_text(encoding="utf-8").strip(), _mac(fc))
+    except OSError:
+        return False
+
+
 def check_factcheck(R, stem, findings):
     """Müstəqil Fable tənqidi (memarlıq #1): mənanı (göstərici, dövr, vahid, ölkə) yalnız fact-checker yoxlayır, amma
     o heç bir iz qoymurdu və skript onun işlədiyini bilmirdi. İndi hər əsas fakt üçün <ad>.factcheck.json-da hökm tələb olunur.
@@ -1441,6 +1475,10 @@ def check_factcheck(R, stem, findings):
         return 0, len(keyf)
     except ValueError as e:
         R.bad("factcheck.json oxunmadı: %s" % e)
+        return 0, len(keyf)
+    if not receipt_ok(path):
+        R.bad("FAKT YOXLAMASI FACT-CHECKER-DƏN DEYİL: %s fact-checker subagentinin Write aləti ilə yazılmayıb və ya sonra dəyişib. "
+              "Faylı özün yazma və dəyişmə; verified-research:fact-checker-i yenidən çağır" % path.name)
         return 0, len(keyf)
     items = data.get("checked") if isinstance(data, dict) else data
     by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
@@ -1555,7 +1593,7 @@ YEAR_SUFFIX = re.compile(r"(?i)\s*(?:-?(?:c[iıuü]|ci|cı|cu|cü)\b|-?(?:ildə|
 # {{y:}}-dən əvvəl/sonra say mənası verən sözlər (Fable #8: "has {{y:2025}} outlets", "AZN {{y:1999}}", "{{y:2030}} tona")
 Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TRY|manat|lari|has|have|had|reached|reach|totall?(?:ed|s)?|count|number(?: of)?|"
                           r"sayı|çatıb|çatdı|çatır|qiyməti?|price[sd]?|stood at|amounted to|equals?|составил[аио]?|достиг\w*)|[:=])\s*$")
-Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro)")   # "In 2025 customers..." il ola bilər
+Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro|bal\b|xal\b|points?\b|баллов|балла?\b|puan)")   # "In 2025 customers..." il ola bilər
 
 
 def check_src(R, src, findings, md):
