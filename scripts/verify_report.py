@@ -502,7 +502,7 @@ def quote_in_scripts(quote, raw):
     return _bounded_in(norm_text(quote), norm_text(s))
 
 
-RETRY_STATUS = {429, 500, 502, 503, 504}
+RETRY_STATUS = {202, 429, 500, 502, 503, 504}
 RETRIES = int(os.environ.get("VERIFY_RETRIES", "3"))
 
 
@@ -523,13 +523,89 @@ def fetch(url, timeout=25):
     return r
 
 
+def safe_url(url):
+    """Qeyri-ASCII URL (kiril/gürcü yol, IDN domen) urllib-də UnicodeEncodeError verirdi: yol və sorğu kodlanır, domen IDNA olur."""
+    p = urllib.parse.urlsplit(url)
+    try:
+        host = p.hostname.encode("idna").decode("ascii") if p.hostname else ""
+    except UnicodeError:
+        return url
+    netloc = (p.netloc.rsplit("@", 1)[0] + "@" if "@" in p.netloc else "") + host + (":%d" % p.port if p.port else "")
+    q = lambda x, safe: urllib.parse.quote(x, safe=safe + "%")
+    return urllib.parse.urlunsplit((p.scheme, netloc, q(p.path, "/:@!$&'()*+,;=~"), q(p.query, "=&:/?@!$'()*+,;~"), p.fragment))
+
+
+def xlsx_text(body):
+    """XLSX -> mətn (stdlib): hər vərəq "## ad", hər sətir bir xətt, xanalar CELL ilə (HTML cədvəli kimi).
+    Ədədlər Excel-in saxladığı kimi (2325.9), görünüş formatı (2 325,9) tətbiq olunmur."""
+    import zipfile
+    import xml.etree.ElementTree as ET
+    ns = {"m": "http://schemas.openxmlformats.org/spreadsheetml/2006/main"}
+    rel_ns = "{http://schemas.openxmlformats.org/officeDocument/2006/relationships}id"
+    z = zipfile.ZipFile(io.BytesIO(body))
+    names = set(z.namelist())
+    shared = []
+    if "xl/sharedStrings.xml" in names:
+        for si in ET.fromstring(z.read("xl/sharedStrings.xml")).findall("m:si", ns):
+            shared.append("".join(t.text or "" for t in si.iter("{%s}t" % ns["m"])))
+    # görünüş formatı: Excel 309.805008 saxlayır, "0.0" formatı ilə 309.8 göstərir; sitat ekrandakı kimi olsun
+    fmt_code = {1: "0", 2: "0.00", 3: "#,##0", 4: "#,##0.00", 9: "0%", 10: "0.00%"}
+    xf_fmt = []
+    if "xl/styles.xml" in names:
+        st = ET.fromstring(z.read("xl/styles.xml"))
+        nf = st.find("m:numFmts", ns)
+        for f in (nf if nf is not None else []):
+            fmt_code[int(f.get("numFmtId"))] = f.get("formatCode") or ""
+        xfs = st.find("m:cellXfs", ns)
+        xf_fmt = [fmt_code.get(int(x.get("numFmtId") or 0), "") for x in (xfs if xfs is not None else [])]
+
+    def show(v, style):
+        code = re.sub(r'"[^"]*"|\\.|\[[^\]]*\]', "", (xf_fmt[int(style)] if style and int(style) < len(xf_fmt) else "").split(";")[0])
+        if not re.search(r"[0#]", code):
+            return "%.15g" % float(v)
+        x = float(v) * (100 if "%" in code else 1)
+        dec = len(re.search(r"\.([0#]*)", code).group(1)) if "." in code else 0
+        return ("%.*f" % (dec, x)) + ("%" if "%" in code else "")
+    rels = {}
+    if "xl/_rels/workbook.xml.rels" in names:
+        for r in ET.fromstring(z.read("xl/_rels/workbook.xml.rels")):
+            rels[r.get("Id")] = "xl/" + r.get("Target").lstrip("/").replace("xl/", "", 1)
+    out = []
+    for sh in ET.fromstring(z.read("xl/workbook.xml")).find("m:sheets", ns):
+        target = rels.get(sh.get(rel_ns))
+        if target not in names:
+            continue
+        out.append("## " + (sh.get("name") or ""))
+        for row in ET.fromstring(z.read(target)).iter("{%s}row" % ns["m"]):
+            cells = []
+            for c in row.findall("m:c", ns):
+                t, v = c.get("t"), c.find("m:v", ns)
+                if t == "s" and v is not None:
+                    val = shared[int(v.text)]
+                elif t == "inlineStr":
+                    val = "".join(x.text or "" for x in c.iter("{%s}t" % ns["m"]))
+                elif v is not None and v.text is not None:
+                    val = v.text
+                    if t in (None, "n") and re.fullmatch(r"-?\d+(?:\.\d+)?(?:E-?\d+)?", val):
+                        try:
+                            val = show(val, c.get("s"))
+                        except (ValueError, AttributeError):
+                            val = "%.15g" % float(val)
+                else:
+                    continue
+                cells.append(val.strip())
+            if any(cells):
+                out.append(CELL.join(cells))
+    return "\n".join(out)
+
+
 def _fetch_once(url, timeout=25):
     try:
-        req = urllib.request.Request(url, headers={"User-Agent": UA, "Accept-Language": "*"})
+        req = urllib.request.Request(safe_url(url), headers={"User-Agent": UA, "Accept-Language": "*"})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             status = r.status
             ctype = (r.headers.get("Content-Type") or "").lower()
-            body = r.read(15_000_000)
+            body = r.read(80_000_000)   # 15 MB həddi böyük PDF-ləri kəsirdi ("Stream has ended unexpectedly")
             final = r.geturl()
         if final and host_of(final) and registrable(host_of(final)) != registrable(host_of(url)):
             FINAL_URL[url] = final
@@ -537,6 +613,15 @@ def _fetch_once(url, timeout=25):
         return e.code, "", "HTTP %s" % e.code, ""
     except Exception as e:
         return 0, "", "%s: %s" % (type(e).__name__, e), ""
+    path = urllib.parse.urlsplit(url).path.lower()
+    if body[:2] == b"PK" and ("spreadsheetml" in ctype or path.endswith((".xlsx", ".xlsm")) or b"xl/workbook" in body[:4000]):
+        try:
+            return status, xlsx_text(body), "", ""
+        except Exception as e:
+            return status, "", "XLSX oxunmadı: %s" % e, ""
+    if body[:8] == b"\xd0\xcf\x11\xe0\xa1\xb1\x1a\xe1" or path.endswith(".xls"):
+        # real sessiyalarda 83 xls faylı zibil mətn kimi oxunub boş axtarışla bitirdi; köhnə BIFF formatı stdlib ilə oxunmur
+        return status, "", "XLS (köhnə Excel formatı) oxunmur: eyni cədvəlin XLSX, CSV, PDF və ya API versiyasını axtar", ""
     if "pdf" in ctype or url.lower().split("?")[0].endswith(".pdf"):
         try:
             from pypdf import PdfReader

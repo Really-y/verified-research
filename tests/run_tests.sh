@@ -182,6 +182,8 @@ python3 "$ROOT/tests/test_numbers.py" || FAIL=1
 echo "--- səhifə arxivi"
 python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
 python3 "$ROOT/tests/test_merge.py" || FAIL=1
+python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
+python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
