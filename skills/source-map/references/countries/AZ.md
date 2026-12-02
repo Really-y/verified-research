@@ -12,6 +12,9 @@ Yoxlanılıb: 2026-11-26, `verified-research/0.4` User-Agent-i ilə; `robots.txt
 | AZPROMO | https://azpromo.az/az/ | ixrac, investisiya | 1 | işləyir (HTML) |
 | Qanunvericilik bazası | https://e-qanun.az | qanunlar, qərarlar | 1 | qismən: sayt JavaScript tətbiqidir, sənəd səhifəsində (`/framework/<id>`) qanunun mətni statik HTML-də yoxdur, yəni `verify_report.py` sitatı tapa bilmir. Qanun mətnini sitat kimi istifadə etmək üçün rəsmi nəşrin PDF-ini və ya Milli Məclisin saytındakı mətni axtar |
 | Vergi orqanı | https://www.taxes.gov.az/az | vergi, kommersiya reyestri | 1 | işləyir (HTML) |
-| tap.az | https://tap.az | qiymət, təklif həcmi | 6 | işləyir (HTML; `robots.txt` elan səhifələrinə icazə verir) |
+| tap.az | https://tap.az | qiymət, təklif həcmi | 6 | əlçatmaz (2026-12-02: real sessiyalarda 6 cəhdin hamısı 403) |
 | boss.az | https://boss.az | iş elanları, maaşlar | 6 | işləyir (HTML) |
-| lalafo.az | https://lalafo.az | qiymət, təklif həcmi | 6 | işləyir (HTML, server tərəfində render olunur; `robots.txt` `/ajax/` və `/api/` yollarını qadağan edir) |
+| lalafo.az | https://lalafo.az | qiymət, təklif həcmi | 6 | əlçatmaz (2026-12-02: real sessiyalarda 6 cəhdin hamısı 403) |
+| Xəbər agentlikləri | https://www.trend.az , https://en.apa.az | iqtisadi xəbərlər, rəsmi açıqlamaların təkrarı | 4 | işləyir (2026-12-02: 100%, 28; 95%, 21). `report.az`, `azertag.az`, `caliber.az` 403 qaytarır (34 cəhdin hamısı): açmağa cəhd etmə |
+| Mərkəzi Bank nəşrləri | https://uploads.cbar.az | statistik bülleten, maliyyə sabitliyi hesabatı (PDF) | 1 | işləyir (88%, 42) |
+| XİN | https://mfa.gov.az | xarici siyasət | 1 | SSL sertifikatı yoxlanmır (3 cəhd): sitat üçün başqa mənbə |

@@ -6,10 +6,10 @@ description: Use to decide where to get data for a given country or topic - offi
 # Mənbə xəritəsi
 
 1. Beynəlxalq və mövzu mənbələri: [references/global.md](references/global.md)
-2. Ölkə mənbələri: `references/countries/<ISO2>.md` ([AZ](references/countries/AZ.md), [US](references/countries/US.md))
+2. Ölkə mənbələri: `references/countries/<ISO2>.md` ([AZ](references/countries/AZ.md), [GE](references/countries/GE.md), [KZ](references/countries/KZ.md), [TR](references/countries/TR.md), [US](references/countries/US.md), [UZ](references/countries/UZ.md))
 3. İş qovluğunda toplanmış ölkə faylları: `research-data/sources/<ISO2>.md`
 
-"yoxlanılmayıb" statuslu mənbəni istifadə etməzdən əvvəl aç, işlədiyini təsdiqlə və statusu yenilə.
+"əlçatmaz" yazılan sayta yükləmə cəhdi etmə: real sessiyalarda bloklanan saytlara eyni araşdırmada onlarla cəhd olunurdu. "yoxlanılmayıb" statuslu mənbəni istifadə etməzdən əvvəl aç, işlədiyini təsdiqlə və statusu yenilə.
 
 ## Xəritəsi olmayan ölkə üçün
 Fayl yoxdursa, əvvəlcə onu yarat (`research-data/sources/<ISO2>.md`). Hər sətir üçün qurumu tap, rəsmi saytını aç və nə formatda data verdiyini yaz:
