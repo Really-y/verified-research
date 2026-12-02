@@ -418,18 +418,26 @@ def _cells(text):
     return re.sub(r"[ \u00a0]*%s?[ \u00a0]*:" % CELL, ":", t)   # "employees : 120" = "employees: 120"
 
 
+def _quote_norm(quote):
+    """Sitatın normal forması. fetch_text çıxışındakı xana ayırıcıları (⁣) sitata köçürülə bilər (real ge_market sessiyası:
+    8 düzgün sitat rədd edildi): ayırıcı ətrafındakı boşluqlar bir ayırıcıya yığılır."""
+    q = re.sub(r"\s+:", ":", norm_text(quote))
+    return re.sub(r"\s*\u2063[\s\u2063]*", CELL, q).strip(CELL + " ") if CELL in q else q
+
+
 def quote_in_text(quote, text, glue=True, value=None):
     """Sitat mətndə keçirmi. PDF mətnində sözlərin içinə boşluq düşə bilər ('real ifad ədə',
     'pə rakəndə'); ona görə hərflər arasındakı boşluqlar nəzərə alınmadan da müqayisə edilir.
     Rəqəmlərin ətrafındakı boşluqlar saxlanır ki, '3,7' ilə '13,7' qarışmasın."""
-    q, t_cells = re.sub(r"\s+:", ":", norm_text(quote)), _cells(text)
+    qc, t_cells = _quote_norm(quote), _cells(text)
+    q = re.sub(r" {2,}", " ", qc.replace(CELL, " "))
     t = re.sub(r" {2,}", " ", t_cells.replace(CELL, " "))
     split_of = norm_text(value) if value not in (None, "") else q
     if _bounded_in(q, t):
         # dəyər verilibsə yalnız dəyərin ədədi yoxlanır: cədvəl sətrində "850 | 912 | 934" ayrı xanalardır, 934 tam xanadır
         return not _cell_split_number(split_of, t_cells)
     # cədvəl sətri "sayı 850 912" səhifədə "sayı | 850 | 912 | 934": növbəti xana minlik qrupu deyil (eyni sərhəd qoruyucuları ilə)
-    if CELL in t_cells and _bounded_in(q, t_cells.replace(CELL, "\x1f"), cellsep=True):
+    if CELL in t_cells and _bounded_in(qc.replace(CELL, "\x1f") if CELL in qc else q, t_cells.replace(CELL, "\x1f"), cellsep=True):
         return not _cell_split_number(split_of, t_cells)
     # PDF: sözlərin içinə boşluq düşə bilər ("pə rakəndə"); hərflər birləşəndə söz sərhədi yoxdur, ona görə yalnız PDF/mətn üçün
     return glue and _bounded_in(_glue_letters(q), _glue_letters(t), words=False)
@@ -437,8 +445,8 @@ def quote_in_text(quote, text, glue=True, value=None):
 
 def quote_cells(quote, text):
     """Sitatın səhifədəki yeri, xanalara bölünmüş: ["sayı", "850", "912"] və ya None."""
-    q, t_cells = re.sub(r"\s+:", ":", norm_text(quote)), _cells(text)
-    m = _bounded_in(q, t_cells.replace(CELL, "\x1f"), cellsep=True, ret=True)
+    q, t_cells = _quote_norm(quote), _cells(text)
+    m = _bounded_in(q.replace(CELL, "\x1f") if CELL in q else q, t_cells.replace(CELL, "\x1f"), cellsep=True, ret=True)
     return [x.strip() for x in m.group().split("\x1f")] if m else None
 
 
@@ -1543,6 +1551,7 @@ N_NAME_OK = re.compile(r"(?i)(?:ISO(?:/IEC)?|IEC|EN|RFC|IEEE|ASTM|DIN|GOST|ГО�
                        r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]")
 
 
+YEAR_SUFFIX = re.compile(r"(?i)\s*(?:-?(?:c[iıuü]|ci|cı|cu|cü)\b|-?(?:ildə|ilin|ili|il)\b|\s*(?:year|il|г\.|года?|году|yılında|yılı)\b)")
 # {{y:}}-dən əvvəl/sonra say mənası verən sözlər (Fable #8: "has {{y:2025}} outlets", "AZN {{y:1999}}", "{{y:2030}} tona")
 Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TRY|manat|lari|has|have|had|reached|reach|totall?(?:ed|s)?|count|number(?: of)?|"
                           r"sayı|çatıb|çatdı|çatır|qiyməti?|price[sd]?|stood at|amounted to|equals?|составил[аио]?|достиг\w*)|[:=])\s*$")
@@ -1563,13 +1572,15 @@ def check_src(R, src, findings, md):
     for m in Y_TOKEN.finditer(plain):
         body = m.group(1).strip()
         before = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()])))
+        before = re.split(r"[.!?]\s|\n", before)[-1]   # say sözü əvvəlki cümlədə ola bilər ("Cəmi X edir.\n- {{y:2026}}-cı il")
         after = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
         why = None
         if not DATE_OK.fullmatch(body):
             why = "İL VƏ YA TARİX DEYİL"
         elif QUANTITY_AFTER.match(after) or _SCALE_RE.match(after):
             why = "ARXASINDA VAHİD (il kimi yazılmış say)"
-        elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before) or Y_BAD_BEFORE.search(before) or Y_BAD_AFTER.match(after):
+        elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before) or Y_BAD_AFTER.match(after) or \
+                (Y_BAD_BEFORE.search(before) and not YEAR_SUFFIX.match(after)):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
             why = "QABAĞINDA SAY SÖZÜ VƏ YA VAHİD"
         elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after):
             why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
@@ -1628,6 +1639,7 @@ def check_src(R, src, findings, md):
     t = re.sub(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)                     # ISO tarix
     t = re.sub(r"(?m)^\[\^?\d{1,3}\]:|\[\^?\d{1,3}\](?!\()", " ", t)                  # [1] istinadları
     t = re.sub(r"[\u00b2\u00b3\u00b9\u2070-\u209f]", " ", t)                                  # m², CO₂
+    t = re.sub(r"\b(?:B2[BCG]|C2C|D2C|P2P|G7|G8|G20|[2-6]G|COVID-19|Web ?3|CO2|H2O|PM2\.5)\b", " ", t)   # ümumi adlar: kəmiyyət deyil (real sessiya: "B2B")
     t = re.sub(r"(?m)^(#+[ \t]*)\d{1,2}(?:\.\d{1,2})+\.?(?=\s)|^(#+[ \t]*)\d{1,2}[.)](?=\s)", r"\1\2 ", t)  # başlıq nömrəsi: "1." və ya "2.1"
     lines, prev = [], 0
     for ln in t.split("\n"):   # siyahı nömrəsi yalnız ardıcıldırsa (1, sonra n+1): "62) regionlarda" kəmiyyətdir

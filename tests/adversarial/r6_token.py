@@ -63,4 +63,5 @@ FS = dict(F1, indicator="Dövriyyə (rəqibdə 62, 140 mağaza)", unit="mlrd man
 TK("u29_field_smuggle_kt", good + "\n\n{{key_table}}\n", findings=[FS, F2, E1], note="Fable #2: numbers in indicator/unit/period via key_table")
 TK("u30_field_smuggle_fu", good.replace("{{f:d1}} mlrd manat", "{{fu:d1}}"), findings=[FS, F2, E1], note="Fable #2: numbers in unit via {{fu:}}")
 TK("u31_kt_line_text", good + "\n\nVacib qeyd {{key_table}} və bu da.\n", note="Fable #11: key_table line with other text")
+TK("t09_real_session_prose", good + " Bu ictimai iaşə dövriyyəsidir: {{y:2025}}-ci ildə artıb. Cəmi {{f:d1}} mlrd manat edir.\n- {{y:2026}}-cı ilin II rübü.\n- yerli şəbəkə ilə B2B təchizat.", note="real ge_market session: colon before year, count word in previous sentence, B2B")
 json.dump(RESULTS, open(HERE / "r6tok_results.json", "w"), ensure_ascii=False, indent=1)
