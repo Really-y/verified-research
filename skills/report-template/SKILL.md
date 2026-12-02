@@ -9,7 +9,7 @@ description: Use when writing the final research or analysis report. Gives the s
 
 Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 - **Əsas rəqəmlər bölməsinin başlığı** bunlardan biri olmalıdır: `## Əsas rəqəmlər`, `## Key figures`, `## Ключевые показатели`, `## Temel rakamlar`. Başqa dildə yazırsansa, `## Key figures` işlət.
-- **Təxmin işarəsi:** `TƏXMİN`, `ESTIMATE`, `ОЦЕНКА` və ya `TAHMİN` (böyük hərflərlə).
+- **Təxmin işarəsi:** `TƏXMİN`, `ESTIMATE`, `ОЦЕНКА` və ya `TAHMİN` (böyük hərflərlə). Hesablanmış hər rəqəm (artım faizi, pay, yuvarlaqlaşdırılmış cəm) hesabatda keçdiyi **hər sətirdə** işarəli olmalıdır: sətrin özündə, sətrin aid olduğu başlıqda, ya da cədvəl sətridirsə cədvəlin başlıq sətrində və ya cədvəlin üstündəki yazıda. Skript bunu yoxlayır.
 
 - **Tənqid bölməsinin başlığı:** `## Tənqid və əks mövqe`, `## Critique and counter-case`, `## Критика и контраргументы` və ya `## Eleştiri ve karşı görüş`.
 

@@ -6,6 +6,7 @@ PostToolUse hook-unda yalnız 2 kodu stderr-i Claude-a göstərir.
 """
 import io
 import json
+import re
 import sys
 from pathlib import Path
 
@@ -50,7 +51,11 @@ def is_workspace(report):
                 return True
             if (d.parent / "research-data").is_dir():
                 return True
-    return False
+    try:   # yeni qovluqda ilk hesabat: sidecar hələ yoxdur, amma hesabatda plugin-in "Əsas rəqəmlər" bölməsi var
+        md = r.read_text(encoding="utf-8", errors="replace")
+        return r.parent.name.lower() == "reports" and re.search("(?m)" + verify_report.heading_re(verify_report.KEY_HEADINGS, verify_report.KEY_MARK), md) is not None
+    except OSError:
+        return False
 
 
 def report_for(p):
