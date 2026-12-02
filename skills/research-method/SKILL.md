@@ -44,6 +44,7 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), 
 11. Qaralama hazır olanda `critical-review` skill-ini izlə: `verified-research:critic` nəticəni sındırmağa çalışır, sən hər etiraza yazılı cavab verirsən (`reports/<ad>.critique.json`).
 12. Böyük və ya qarışıq suallarda alt sualları subagentlərə **paralel** ver (bir mesajda bir neçə `Agent` çağırışı), növə uyğun: `verified-research:market-researcher`, `competitor-researcher`, `customer-researcher` (bazar, biznes), `literature-researcher` (elmi), `regulatory-researcher` (hüquq), `company-researcher` (şirkət, due diligence), `technical-researcher` (texniki), `policy-researcher` (siyasət, regional müqayisə), `marketing-researcher` (marketinq). Hər subagentə ölkəni, dövrü, alt sualı və `research-types`-dakı həmin bölmələri ver. Yekunu `verified-research:report-editor` yığır.
 13. Hesabatın "Təhlil" bölməsini `research-types`-dakı növə uyğun təhlil üsulu ilə yaz; faktlar, təhlil və tövsiyələr ayrı bölmələrdə.
+14. **Hesabatı token rejimində yaz (standart):** mətni `reports/<ad>.src.md`-yə yaz, hər kəmiyyəti `{{f:<id>}}` ilə tapıntıdan götür (tapıntılara `"id"` ver), sonra `render_report.py reports/<ad>.src.md` ilə `<ad>.md`-ni yarat. Ətraflı: `report-template`. Rəqəmi əl ilə köçürmək yazı xətası riskidir; token rejimində hər kəmiyyət tapıntıdan gəlir.
 
 ## Alətlər və icazələr
 - Skriptləri **tək, sadə əmr** kimi çağır, tam yolla: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<söz>"`. `cd`, `;`, `&&`, boru (`|`) və `for` dövrləri ilə birləşdirmə: məhdud icazəli sessiyalarda belə əmrlər rədd edilir, sadə əmr isə icazə siyahısına düşür.
@@ -71,20 +72,20 @@ Eyni fakt üçün həmişə ən yuxarı səviyyəni seç:
 
 ```json
 [
-  {"indicator": "Pərakəndə ticarət dövriyyəsi", "value": "58 997,7", "value_num": 58997700000,
+  {"id": "dovriyye_2023", "indicator": "Pərakəndə ticarət dövriyyəsi", "value": "58 997,7", "value_num": 58997700000,
    "unit": "mln manat", "country": "AZ", "period": "2023", "key": true,
    "source_url": "https://www.stat.gov.az/news/source/DT_PRESS_12_2023.pdf",
    "quote": "Pərakəndə ticarət dövriyyəsi 58 997,7 103,7",
    "source_tier": 1, "accessed": "2026-11-26", "confidence": "yüksək", "type": "fact",
    "stale_note": "2024 və 2025 illik rəqəmləri də götürülüb; bu sətir müqayisə ili üçündür"},
-  {"indicator": "Onlayn satışın payı", "value": "7", "value_num": 7, "unit": "%", "period": "2025",
+  {"id": "onlayn_pay", "indicator": "Onlayn satışın payı", "value": "7", "value_num": 7, "unit": "%", "period": "2025",
    "key": true, "source_url": "https://example-research.com/report", "quote": "...",
    "source_tier": 4, "type": "fact",
    "corroboration": [
      {"source_url": "https://example-agency.gov.xx/stat", "quote": "...", "value": "6,8",
       "value_num": 6.8, "source_tier": 1}
    ]},
-  {"indicator": "Adambaşına illik xərc", "value": "5 810", "unit": "manat",
+  {"id": "adambasi_xerc", "indicator": "Adambaşına illik xərc", "value": "5 810", "unit": "manat",
    "type": "estimate", "formula": "aylıq xərc × 12", "calc": "484.2 * 12", "inputs": ["484,2"]}
 ]
 ```

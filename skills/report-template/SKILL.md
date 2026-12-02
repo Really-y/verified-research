@@ -13,8 +13,8 @@ Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 
 - **Tənqid bölməsinin başlığı:** `## Tənqid və əks mövqe`, `## Critique and counter-case`, `## Критика и контраргументы` və ya `## Eleştiri ve karşı görüş`.
 
-## Token rejimi (tövsiyə olunur)
-Rəqəmləri əl ilə köçürmək əvəzinə hesabatın mənbəyini `reports/<ad>.src.md` faylına yaz və rəqəmləri token ilə qoy:
+## Token rejimi (standart yol)
+Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın mənbəyini `reports/<ad>.src.md` faylına yaz və rəqəmləri token ilə qoy:
 - `{{f:<id>}}`: `findings.json`-dakı tapıntının `value`-su (tapıntıya `"id": "<id>"` sahəsi əlavə et). Təxmin tapıntısının tokeni olan sətrə `(TƏXMİN)` avtomatik əlavə olunur.
 - `{{n:<mətn>}}`: kəmiyyət olmayan rəqəm (versiya, standart, maddə, tarix: `{{n:ISO 9001}}`, `{{n:15 mart}}`). İçində kəmiyyət olsa rədd edilir; `quality.md` bunları insanın baxması üçün sadalayır.
 - Tokensiz yalnız illər (`2025-ci il`), ISO tarixlər və siyahı/başlıq nömrələri qala bilər. Qalan hər rəqəm rədd edilir.
