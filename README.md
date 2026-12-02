@@ -190,6 +190,7 @@ What has been proven in real Claude Code sessions, and what has not, is written 
 - The script proves that a figure **is on the source page**. It does not prove that the source is right, or that the quote refers to the same indicator, country and definition. The `fact-checker` and `report-editor` agents check that, and so should you.
 - Pages that only render with JavaScript cannot be verified unless their data is embedded in the HTML. Use a static page, PDF or API.
 - Some PDFs have broken font encoding (for example, Azerbaijani headings in DSK yearbooks). Numbers still verify, but text quotes may not.
+- Optional token mode: write `reports/<name>.src.md` with `{{f:id}}` tokens and render it with `scripts/render_report.py`. Every quantity then comes from a finding by construction, and any bare digit is rejected. Numbers marked `{{n:...}}` as non-quantities are listed in `quality.md` for a human to check.
 - Analysis, scores and recommendations are judgement, not verified fact. Medical, legal, tax and investment decisions belong to a professional.
 - No personal data about private individuals is collected.
 

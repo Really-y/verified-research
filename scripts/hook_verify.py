@@ -93,7 +93,7 @@ def find_targets(data):
         out = []
         for root in roots:
             for r in root.rglob("*"):
-                if r.is_file() and r.suffix.lower() in REPORT_EXT and not r.name.lower().endswith(".quality.md") \
+                if r.is_file() and r.suffix.lower() in REPORT_EXT and not r.name.lower().endswith((".quality.md", ".src.md")) \
                         and is_workspace(r) and is_stale(r):
                     out.append((r.stat().st_mtime, r))
         return [r for _, r in sorted(out, reverse=True)]
