@@ -448,3 +448,10 @@ Pik RAM = brauzer proses ağacının RSS cəmi. Lightpanda 1.1.0-nightly.12734, 
 
 Nəticə: Lightpanda 15–35 dəfə az RAM; statik səhifələrdə rəqəmlər Chromium ilə eynidir. JS tətbiqlərində natamamdır (OWID 62/822, Eurostat 0/185): o hallar üçün rəsmi API (Eurostat, OWID CSV) daha etibarlıdır.
 Cloudflare yoxlaması keçilmir (qayda). World Bank-ı Lightpanda-ya yoxlama göstərilmədi; gizlənmə rejimi işlədilməyib.
+
+## Memarlıq düzəlişləri və real market sessiyası (2026-12-02)
+
+- Müstəqil Fable rəyi (memarlıq) → 6 düzəliş; ikinci Fable rəyi 11 yan yol tapdı, 10-u bağlandı (factcheck.json-u əsas agentin özünün yazması skriptlə ayırd edilmir).
+- Xərc A/B (Sonnet araşdırmaçılar): ümumi xərc azalmadı (15,40 → 15,97 USD), n=1, 5 sualda subagent işə düşmədi. Opus saxlanıldı.
+- Yeni memarlıqla real ge_market: 3/3 qızıl rəqəm, 14,34 USD, amma yoxlama UĞURSUZ: 8 düzgün sitat fetch_text xana ayırıcıları (U+2063) ilə köçürüldüyü üçün tapılmadı, 2 yanlış token rəddi ({{y:}} iki nöqtədən sonra, "B2B"). Üçü düzəldildi; eyni hesabat arxivdən yenidən yoxlananda: 72/72 fakt, 0 problem (ok-archive). Düzəlişlərlə yeni real sessiya hələ işlədilməyib.
+- Sandbox çirklidir: istifadəçinin qlobal hook-ları (rtk, ponytail) sessiyaya düşür, `rtk` ilə başlayan əmrlər rədd olunur. Növbəti ölçmə təmiz konfiqurasiya ilə olmalıdır.
