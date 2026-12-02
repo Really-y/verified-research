@@ -110,6 +110,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" reports/<fayl>.md
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" reports/<fayl>.findings.json
 ```
 
+Token rejimində (`report-template`) əvvəl `render_report.py reports/<fayl>.src.md` işə sal; tapıntılara `"id"` sahəsi ver.
+
 Skript `reports/<fayl>.quality.md` yaradır: mənbə səviyyələri, təsdiqlənmiş əsas rəqəmlər, əhatə, insanın baxmalı olduğu yerlər. Hesabatın sonunda ona keçid ver; məzmununu özün yazma və dəyişmə.
 
 Yoxlama keçməyən rəqəmi düzəlt və ya hesabatdan çıxar. Eyni hesabat 3 dəfə uğursuz olsa, dayan və uğursuz rəqəmləri istifadəçiyə göstər.

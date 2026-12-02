@@ -1,0 +1,44 @@
+"""Token rejimi (<ad>.src.md): {{f:id}} və {{n:...}}. t* düzgün (PASS), u* yanlış (REJECT)."""
+import sys, os, json
+sys.dont_write_bytecode = True
+sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+from lib import *
+sys.path.insert(0, ROOT + "/scripts")
+import verify_report as V
+S1 = "2025-ci ildə pərakəndə ticarət dövriyyəsi 57,4 milyard manat təşkil etmişdir."
+S2 = "Onlayn satışın payı 12,5 faiz olub."
+P = page("/tok.html", html("<p>%s</p><p>%s</p>" % (S1, S2))); U = A + P; L = "[DSK](%s)" % U
+F1 = fact("Dövriyyə", "57,4", U, S1, id="d1")
+F2 = fact("Onlayn pay", "12,5", U, S2, id="p1", key=None)
+E1 = {"id": "e1", "indicator": "Onlayn satış", "type": "estimate", "value": "7,18", "formula": "dövriyyə × pay", "calc": "57.4 * 0.125", "inputs": ["57,4", "12,5"]}
+BASE = [F1, F2, E1]
+def src_doc(body, rows=None):
+    rows = rows or [["Dövriyyə", "{{f:d1}} mlrd manat", L]]
+    return md(body, rows)
+def TK(name, body, findings=BASE, rows=None, md_edit=None, note=""):
+    src = src_doc(body, rows)
+    out, errs = V.render_src(src, findings)
+    if md_edit:
+        out = md_edit(out)
+    run(name, out, findings, extra={".src.md": src}, note=note)
+good = "2025-ci ildə dövriyyə {{f:d1}} mlrd manat olub; onlayn pay {{f:p1}}%. Onlayn satış {{f:e1}} mlrd manat."
+TK("t00_token_ok", good, note="token report: facts + estimate (TƏXMİN added by renderer)")
+TK("t01_years_names", good + " 2024-cü ildən bəri {{n:ISO 9001}} və {{n:PostgreSQL 17}} tətbiq olunur; {{n:15 mart}} 2025 qərarı.", note="years bare, names via {{n:}}")
+TK("t02_list", good + "\n\n1. Birinci tövsiyə\n2. İkinci tövsiyə\n", note="list numbering")
+TK("u01_raw_digit", good + " Rəqibin 62 mağazası var.", note="raw number in src")
+TK("u02_md_edited", good, md_edit=lambda t: t.replace("57,4", "62,1"), note="md hand-edited after render")
+TK("u03_unknown_id", good + " {{f:zz}}", note="unknown token id")
+TK("u04_n_quantity", good + " Pay {{n:62 faiz}}.", note="quantity hidden in {{n:}}")
+TK("u05_comment_split", good + " Rəqib 6<!-- -->2 mağaza.", note="digit split by comment")
+TK("u06_year_quantity", good + " Rəqibin 2025 mağazası var.", note="year-shaped quantity")
+TK("u07_escaped", good + " &lt;b 62 faiz&gt;", note="escaped markup")
+TK("u08_scale_word", good.replace("{{f:d1}} mlrd", "{{f:d1}} trilyon"), note="token value with wrong scale word")
+TK("t03_refs_units_dates", good + " Mənbə [1]. Sahə m², emissiya CO₂. Qərar 15.03.2025 tarixində; {{n:Q3}} 2025 nəticələri; 2024/25 mövsümü; B2B, 5G, COVID-19, G20.\n\n## 2.1 Bölmə\n\n[1]: https://example.org/a\n\n[rüb](https://geostat.ge/media/1/Tourism---%28II-Quarter%2C-2026%29.pdf)", note="citations, superscripts, dates, names")
+TK("u09_n_unit_outside", good + " Pay {{n:62}} faizdir.", note="Fable: unit after {{n:}}")
+TK("u10_n_currency_before", good + " Xərc ${{n:300}} mln.", note="Fable: currency before {{n:}}")
+TK("u11_n_glued_token", good + " Aralıq {{f:d1}}-{{n:60}} mlrd.", note="Fable: {{n:}} glued to {{f:}}")
+TK("u12_n_bare_number", good + " İldə {{n:8,3}} artır.", note="Fable: bare number in {{n:}}")
+TK("u13_year_count", good + " Təxminən 1950 satış nöqtəsi var.", note="Fable: year-shaped count")
+TK("u14_list_quantity", good + "\n\n62) regionlarda satış var.\n", note="Fable: list-number exemption")
+TK("u15_heading_quantity", good + "\n\n## 62 mağaza\n\nmətn", note="Fable: heading exemption")
+json.dump(RESULTS, open(HERE / "r6tok_results.json", "w"), ensure_ascii=False, indent=1)

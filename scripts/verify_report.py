@@ -1280,7 +1280,110 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md")
+
+# ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
+# Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
+# qayda sadədir: mənbə mətnində token xaricində rəqəm olmur (il, ISO tarix, siyahı nömrəsi istisna).
+F_TOKEN = re.compile(r"\{\{\s*f\s*:\s*([\w.-]+)\s*\}\}")
+N_TOKEN = re.compile(r"\{\{\s*n\s*:\s*([^{}\n]{1,80}?)\s*\}\}")
+
+
+def render_src(src, findings):
+    """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    errs, out = [], []
+    for ln in src.split("\n"):
+        est = []
+        def sub_f(m):
+            f = by_id.get(m.group(1))
+            if f is None:
+                errs.append("TOKEN TAPINTISI YOXDUR: {{f:%s}} (findings.json-da bu \"id\" yoxdur)" % m.group(1))
+                return m.group()
+            if f.get("type") == "estimate":
+                est.append(1)
+            return str(f.get("value", ""))
+        ln2 = F_TOKEN.sub(sub_f, ln)
+        ln2 = N_TOKEN.sub(lambda m: m.group(1), ln2)
+        if est and not any(k in ln2 for k in EST_MARKS):
+            ln2 = ln2.rstrip() + " (TƏXMİN)" if not ln2.rstrip().endswith("|") else re.sub(r"\s*\|\s*$", " (TƏXMİN) |", ln2)
+        out.append(ln2)
+    return "\n".join(out), errs
+
+
+def check_src(R, src, findings, md):
+    """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
+    rendered, errs = render_src(src, findings)
+    for e in errs:
+        R.bad(e)
+    if normalize_report(rendered).strip() != md.strip():
+        R.bad("HESABAT MƏNBƏDƏN YARADILMAYIB: <ad>.md <ad>.src.md-nin render nəticəsi ilə eyni deyil. "
+              "Hesabatı əl ilə dəyişmə; src.md-ni düzəlt və render_report.py-ni işə sal")
+    nonq = []
+    plain = F_TOKEN.sub("\x00", src)   # {{f:}} yerinə işarə: {{n:}}-in qonşusu tokendirsə görünsün
+    for m in N_TOKEN.finditer(plain):
+        raw = m.group(1)
+        body = to_ascii(raw)
+        nonq.append(raw)
+        before = to_ascii(N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()]))
+        after = to_ascii(N_TOKEN.sub("\x00", plain[m.end():m.end() + 40]))
+        why = None
+        for k in NUM_RE.finditer(body):
+            if QUANTITY_AFTER.match(body, k.end()) or _SCALE_RE.match(body, k.end()) or QUANTITY_BEFORE.search(body[:k.start()]):
+                why = "İÇİNDƏ KƏMİYYƏT"
+        # müstəqil tənqid (Fable, token dövrəsi): vahid tokendən kənarda ola bilər ("{{n:62}} faiz", "${{n:300}}")
+        if why is None and re.search(r"\d$", body) and (QUANTITY_AFTER.match(after) or _SCALE_RE.match(after)):
+            why = "ARXASINDA VAHİD"
+        if why is None and re.match(r"\d", body) and QUANTITY_BEFORE.search(before[-4:]):
+            why = "QABAĞINDA VAHİD"
+        if why is None and ((re.match(r"\d", body) and re.search(r"(?:\x00[\s\-\u2013\u2014]{0,2}|\d[\-\u2013\u2014]?)$", before))
+                            or (re.search(r"\d$", body) and re.match(r"(?:[\s\-\u2013\u2014]{0,2}\x00|[\-\u2013\u2014]?\d)", after))):
+            why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
+        if why is None and re.fullmatch(r"[\d\s.,:/\u2013-]+", body) and not re.fullmatch(
+                r"\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}\s*[/\u2013-]\s*(?:19|20)?\d{2}|\d{1,2}:\d{2}", body.strip()):
+            why = "YALNIZ RƏQƏMDİR (sözsüz rəqəm kəmiyyət kimi oxunur)"
+        if why:
+            R.bad("{{n:}} %s: \"%s\". Kəmiyyət yalnız {{f:id}} ilə (mənbəli tapıntı) yazılır" % (why, raw))
+    t = normalize_report(src)
+    t = drop_comments(t)
+    t = F_TOKEN.sub(" ", t)
+    t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)   # sözləri saxla: "{{n:15 mart}} 2025" ili tanınsın
+    t = re.sub(r"\b\d{1,2}\.\d{1,2}\.((?:19|20)\d{2})\b", r" \1 il", t)           # 15.03.2025
+    t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
+    t = re.sub(r"https?://\S+|\bwww\.\S+", " ", t)
+    t = re.sub(r"\b(?:[A-Z][A-Za-z]*-?\d{1,4}|[A-Z]+\d[A-Z]+|\d[GK])\b", " ", t)   # adlar: G20, COVID-19, B2B, 5G
+    t = re.sub(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)                     # ISO tarix
+    t = re.sub(r"\b((?:19|20)\d{2})\s*[/\u2013-]\s*(?:19|20)?\d{2}\b", r"\1 il", t)       # 2024/25, 2024-2026
+    t = re.sub(r"(?m)^\[\^?\d{1,3}\]:|\[\^?\d{1,3}\](?!\()", " ", t)                  # [1] istinadları
+    t = re.sub(r"[\u00b2\u00b3\u00b9\u2070-\u209f]", " ", t)                                  # m², CO₂
+    t = re.sub(r"(?m)^(#+[ \t]*)\d{1,2}(?:\.\d{1,2})+\.?(?=\s)|^(#+[ \t]*)\d{1,2}[.)](?=\s)", r"\1\2 ", t)  # başlıq nömrəsi: "1." və ya "2.1"
+    lines, prev = [], 0
+    for ln in t.split("\n"):   # siyahı nömrəsi yalnız ardıcıldırsa (1, sonra n+1): "62) regionlarda" kəmiyyətdir
+        mm = re.match(r"(\s*)(\d{1,2})([.)])(?=\s)", ln)
+        if mm and int(mm.group(2)) in (1, prev + 1):
+            prev = int(mm.group(2))
+            ln = mm.group(1) + " " + ln[mm.end():]
+        elif ln.strip() and not mm:
+            prev = prev if re.match(r"\s{2,}\S|\s*[-*+]\s", ln) else 0
+        lines.append(ln)
+    t = "\n".join(lines)
+    t = re.sub(r"(?m)^\s*\|?[\s:|-]+\|?\s*$", " ", t)                         # cədvəl ayırıcısı
+    ta = to_ascii(t)
+    bad = []
+    YEAR_OK_AFTER = re.compile(r"(?i)-?(?:ci|cı|cu|cü|c[iıuü]\s|[iıuü]n(?:c[iıuü])?)\b|\s*(?:il|ildə|ilin|year|yıl|год|г\.)|[-\s]*(?:d[əa]n|d[əa])\s+(?:bəri|beri|başlayaraq|etibarən|sonra|əvvəl)|-?(?:y?[əa])\s+(?:qədər|kimi)|\s*[)\]|]|\s*$", re.M)
+    YEAR_OK_BEFORE = re.compile(r"(?i)(?:\b(?:in|since|by|until|from|to|year|il|ili|ilin|ildə|q|h|rüb|quarter|квартал|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|august|september|october|november|december|в|с|до|году?)|[(\[\u2013-]|^)\s*$")
+    YEAR_COUNT_BEFORE = re.compile(r"(?i)\b(?:cəmi|ceмi|təxminən|texminen|about|around|over|approximately|total|около|всего|более|~)\s*$")
+    for m in re.finditer(r"\d+(?:[.,]\d+|[\u00a0 ]\d{3}(?!\d))*", ta):
+        r = m.group().strip()
+        pre = ta[max(0, m.start() - 20):m.start()].split("\n")[-1]
+        year = re.fullmatch(r"(?:19|20)\d{2}", r) and not QUANTITY_AFTER.match(ta, m.end()) and not _SCALE_RE.match(ta, m.end()) \
+            and not QUANTITY_BEFORE.search(ta[max(0, m.start() - 4):m.start()]) and not YEAR_COUNT_BEFORE.search(pre) \
+            and (YEAR_OK_AFTER.match(ta, m.end()) or YEAR_OK_BEFORE.search(pre))
+        if not year:
+            bad.append(r)
+    for r in sorted(set(bad))[:30]:
+        R.bad("TOKENSİZ RƏQƏM src.md-də: %s. Kəmiyyəti {{f:id}}, qeyri-kəmiyyət rəqəmi (versiya, maddə, tarix) {{n:...}} ilə yaz" % r)
+    return nonq
 
 
 def report_hash(report_path):
@@ -1391,6 +1494,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         return 1
 
     R = Run(delay)
+    src_path = Path(str(stem) + ".src.md")
+    token_mode = src_path.exists()
     scan = strip_for_scan(md)
     allowed, period_years, raw_vals = set(), set(), []
     st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
@@ -1439,7 +1544,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
 
         if f.get("type") == "estimate":
             st["estimates"] += 1
-            check_estimate(R, name, f, md, findings, st)
+            check_estimate(R, name, f, md if not token_mode else "TƏXMİN", findings, st)   # token rejimində işarəni render qoyur
             lst = lambda v: v if isinstance(v, list) else ([] if v in (None, "") else [v])
             _, lits_used, _ = safe_calc(f.get("calc", "")) if f.get("calc") else (None, [], None)
             used_assum = [str(x) for x in lst(f.get("assumptions"))
@@ -1589,7 +1694,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 or (len(canon(r)) == 1 and canon(r) <= allowed_canon):
             continue
         stray.add(n)
-    stray = sorted(stray)
+    stray = sorted(stray) if not token_mode else []   # token rejimində mətn skanı əvəzinə check_src
+    nonq = []
+    if token_mode:
+        R.lines.append("[token rejimi: %s]" % src_path.name)
+        nonq = check_src(R, src_path.read_text(encoding="utf-8"), findings, md)
     for n in stray:
         R.bad("MƏNBƏSİZ RƏQƏM hesabatda (findings.json-da yoxdur): %s" % n)
     # Miqyas: mənbədə "57,4 milyard", hesabatda "57,4 trilyon" (müstəqil tənqid a01)
@@ -1815,6 +1924,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("Cavabsız kritik məchullar və onları bağlamaq üçün ilkin araşdırma planı", cov.get("plans", [])),
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
+                       ("İnsan baxmalıdır: {{n:}} ilə kəmiyyət olmayan kimi işarələnmiş rəqəmlər", nonq[:60]),
                        ("Köhnə data", st["stale"]), ("Mənbələr arası fərqlər", st["discrepancies"]),
                        ("Boşluqlar", cov["gaps"]), ("Problemlər", R.problems)):
         if arr:

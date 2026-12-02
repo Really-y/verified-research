@@ -44,12 +44,14 @@ def md(body, rows, crit=CRITSEC, key="## Əsas rəqəmlər", pre="Tarix: 2026-12
     for r in rows: t += "| %s |\n" % " | ".join(r)
     return t + crit
 RESULTS = []
-def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, note=""):
+def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, note="", extra=None):
     d = HERE / "cases" / name / "reports"; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
     (d / (name + ".findings.json")).write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")
     if cov is not None: (d / (name + ".coverage.json")).write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     if crit is not None: (d / (name + ".critique.json")).write_text(json.dumps(crit, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".md")).write_text(mdtext, encoding="utf-8")
+    for suf, body in (extra or {}).items():   # məs. {".src.md": "..."} token rejimi üçün
+        (d / (name + suf)).write_text(body, encoding="utf-8")
     env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""

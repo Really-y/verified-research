@@ -418,3 +418,12 @@ DSK cədvəllərində ədədlər yanaşı durur (`58 997,7 103,7`). İlk versiya
 - Dörd araşdırma sınağı və DSK ilə əl müqayisəsi
 - `claude plugin eval` halları
 - Skriptin stat.gov.az-a birbaşa sorğusu (konteynerdən bu sayta çıxış yox idi; PDF mətni ayrıca alınıb və lokal PDF kimi sınanıb)
+
+## Token rejimi (dev, 961a6c3 + Fable tənqidi)
+
+`reports/<ad>.src.md` varsa hesabat `{{f:id}}`/`{{n:...}}` tokenlərindən render olunmalıdır; tokensiz rəqəm rədd edilir.
+Müstəqil Fable tənqidi 43 hal yazdı: 19 mənbəsiz kəmiyyət keçirdi, 6 düzgün hesabat rədd edilirdi.
+Düzəldildi: `{{n:}}`-dən kənardakı vahid (`{{n:62}} faiz`, `${{n:300}}`), tokenə yapışıq `{{n:}}`, sözsüz rəqəm `{{n:8,3}}`,
+il kimi görünən say ("təxminən 1950 nöqtə"), ardıcıl olmayan siyahı nömrəsi və nömrəli başlıq; yanlış rədd: `[1]`, m², CO₂, 15.03.2025, 2024/25, G20/B2B/5G.
+Qalan (məlum): yazı ilə rəqəmlər ("altmış iki"), tapıntının başqa vahid/mənada işlədilməsi (fact-checker yoxlayır), "2025 2026 planı".
+Reqressiya sınaqları: `tests/adversarial/r6_token.py` (t00–t03 PASS, u01–u15 REJECT).
