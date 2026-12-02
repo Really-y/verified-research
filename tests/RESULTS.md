@@ -425,7 +425,9 @@ DSK cədvəllərində ədədlər yanaşı durur (`58 997,7 103,7`). İlk versiya
 Müstəqil Fable tənqidi 43 hal yazdı: 19 mənbəsiz kəmiyyət keçirdi, 6 düzgün hesabat rədd edilirdi.
 Düzəldildi: `{{n:}}`-dən kənardakı vahid (`{{n:62}} faiz`, `${{n:300}}`), tokenə yapışıq `{{n:}}`, sözsüz rəqəm `{{n:8,3}}`,
 il kimi görünən say ("təxminən 1950 nöqtə"), ardıcıl olmayan siyahı nömrəsi və nömrəli başlıq; yanlış rədd: `[1]`, m², CO₂, 15.03.2025, 2024/25, G20/B2B/5G.
-Qalan (məlum): yazı ilə rəqəmlər ("altmış iki"), tapıntının başqa vahid/mənada işlədilməsi (fact-checker yoxlayır), "2025 2026 planı".
+Sonradan düzəldildi: yazı ilə rəqəm + faiz/miqyas/valyuta ("altmış iki faiz", "sixty-two percent"; mənbə sitatında olan ifadə istisnadır), faiz tapıntısının miqyas sözü ilə və faiz olmayan tapıntının "%" ilə yazılması, ingiliscə "the 2025 rush".
+Qalan (məlum): vahidsiz yazı ilə say ("altmış iki mağaza"), tapıntının başqa mənada işlədilməsi (fact-checker yoxlayır), "2025 2026 planı".
+Real token hesabatları (gürcüstan 81/81, kz 36/38: kolesa.kz bağlantını qırır və agentin tokenin yanında sözlə təkrarı rədd edilir) yanlış rəddsizdir.
 Reqressiya sınaqları: `tests/adversarial/r6_token.py` (t00–t03 PASS, u01–u15 REJECT).
 
 ## Brauzer ölçümü: Chromium vs Lightpanda (2026-12-02, 10 real səhifə)

@@ -17,6 +17,7 @@ Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın mənbəyini `reports/<ad>.src.md` faylına yaz və rəqəmləri token ilə qoy:
 - `{{f:<id>}}`: `findings.json`-dakı tapıntının `value`-su (tapıntıya `"id": "<id>"` sahəsi əlavə et). Təxmin tapıntısının tokeni olan sətrə `(TƏXMİN)` avtomatik əlavə olunur.
 - `{{n:<mətn>}}`: kəmiyyət olmayan rəqəm (versiya, standart, maddə, tarix: `{{n:ISO 9001}}`, `{{n:15 mart}}`). İçində kəmiyyət olsa rədd edilir; `quality.md` bunları insanın baxması üçün sadalayır.
+- Kəmiyyəti sözlə yazma və tokenin yanında sözlə təkrarlama ("altmış iki faiz", "eight to nine million"): rədd edilir. Faiz tapıntısını miqyas sözü ilə (`{{f:pay}} milyon`) yazma.
 - Tokensiz yalnız illər (`2025-ci il`), ISO tarixlər və siyahı/başlıq nömrələri qala bilər. Qalan hər rəqəm rədd edilir.
 
 Sonra `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_report.py" reports/<ad>.src.md` işə sal: `<ad>.md`-ni yaradır. `<ad>.md`-ni əl ilə dəyişmə: skript onu `src.md`-nin render nəticəsi ilə müqayisə edir. `src.md` yoxdursa köhnə rejim (aşağıdakı qaydalar) işləyir.
