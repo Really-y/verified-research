@@ -1,5 +1,56 @@
 # Sınaq nəticələri
 
+## 2026-12-02, müstəqil tənqidin 4-cü dövrəsi və real hesabatlarda ölçmə (v0.6.7)
+
+İki müstəqil Fable agenti işlədildi, onlara mənim qənaətlərim verilmədi:
+
+**1. İstifadə yoxlaması: 11 real hesabatda 633 problem tək-tək təsnif edildi.**
+- **Ölçmə:** format köçürməsini çıxanda problemlərin təxminən 84%-i yanlış rədd idi (247 / 295). Heç bir hesabat keçmirdi.
+- **Əsas səbəblər:**
+  - TƏXMİN işarəsi cədvəl başlığından və ya bölmə başlığından miras alınmırdı (99 hal).
+  - Təxminin `value_num` sahəsi yuvarlaqlaşdırılmış `value` ilə 1e-6 dəqiqliklə tutuşdurulurdu (54).
+  - Link ünvanlarının içindəki rəqəmlər skan olunurdu: tarix əvəzləməsi URL-i pozurdu (51).
+  - İdentifikatorlar kəmiyyət sayılırdı (16).
+  - Mənfi təxminin işarəsi itirdi (8).
+  - "с 139 до 263" dəyişməsi aralıq kimi oxunurdu.
+- **Düzəlişlərdən sonra problem sayı (köhnə → yeni):**
+
+  | Hesabat | Köhnə | Yeni |
+  |---|---|---|
+  | uz-dairy | 111 | 15 |
+  | target | 199 | 164 |
+  | legal | 14 | 7 |
+  | duediligence | 23 | 14 |
+  | academic | 8 | 5 |
+
+- **Qalan problemlər:** əsasən format köçürməsidir (köhnə hesabatlarda `calc`, tənqid faylı, `brief.json` yoxdur). Bir qismi də yeni, qəsdən tətbiq edilən qaydadır: `inputs` artıq hesabatdakı rəqəmləri mənbəli etmir. Target hesabatındakı bal cədvəlinin aralıq rəqəmləri və çəkiləri buna görə rədd olunur. Onlar ayrıca təxmin tapıntısı, çəkilər isə `assumptions` olmalıdır; bu, `research-method`-da yazılıb.
+
+**2. Sındırıcı: 56 yeni yanlış təsdiq, 18 düzgün hesabat, 9 performans və 13 qəribə JSON halı (`tests/adversarial/r4_*.py`).**
+- **Başlanğıc vəziyyət:** 52 yanlış təsdiq keçirdi, 8 düzgün hesabat rədd edilirdi, 4 ilişmə və 8 çökmə var idi.
+- **Düzəldilənlər:**
+  - **Çökmə və ilişmələr:** çökmələrin hamısı (JSON tip yoxlaması) və ilişmələrin hamısı düzəldi: `_AZ_SUFFIX` eksponensial geri qayıdırdı, bağlanmamış `<!--` və `<script` kvadratik işləyirdi.
+  - **HTML-dən mətn:** HTML artıq bir keçidli parserlə mətnə çevrilir. `<del>` və gizli bloklar hər ölçüdə atılır, `<span>` sərhədləri rəqəmləri yapışdırmır.
+  - **Skan istisnaları:** kəmiyyət qoruyucusu altına keçdi ("Oracle 62 mlrd", "2024 – 62 mlrd" artıq gizlənmir).
+  - **Təxminlər:**
+    - dəyəri tək rəqəm olmalıdır;
+    - `inputs` ağ siyahıya düşmür;
+    - toplanan sabitə icazə yoxdur;
+    - dövr sabitləri yalnız sırf il olan dövrlərdən götürülür.
+  - **Aralıq və işarə:** "5%–7%", "between 5 and 7", "3 ilə 4" aralıq sayılır; U+2012 tire və "− 8,3" mənfidir.
+  - **Rəsmi domenlər:** `govt` və `mil` zonaları ölkə siyahısı ilə məhdudlaşdı, `go.pw` çıxarıldı.
+  - **Hook:** yeni qovluqdakı ilk hesabat da yoxlanır; hash fayl adı və uzunluğu ilə hesablanır.
+- **Nəticə:** rəqib halları 279, gözlənilən 271, bilinən məhdudiyyət 8, uğursuz 0.
+- **Yeni bilinən məhdudiyyətlər:**
+  - valyuta dəyişdirilməsi (manat → ABŞ dolları) tutulmur;
+  - ildən sonra böyük hərflə yazılmış sayılan isim ("2040 Mağazası") il kimi keçir;
+  - `<pre>` sütunları bir ədəd kimi oxunur;
+  - 9 simvollu əsas sitatla tam surət müstəqil sayılır.
+
+**3. Real sessiya, Azərbaycan EV bazarı (az-ev2, sıfırdan, $9.35, 29 addım).**
+- Hesabat ilk dəfə bütün mərhələlərlə **keçdi**: `brief.json`, 45/45 fakt hərfi sitatla, 12 təxmin `calc` ilə, 10 etirazlı tənqid (author: critic).
+- Ən son skriptlə yenidən yoxlandı və yenə keçdi.
+- Əvvəlki cəhd (az-ev) hesab limitinə görə 49-cu addımda kəsilmişdi, pluginlə əlaqəsi yoxdur.
+
 ## 2026-12-01/02 (gecə), müstəqil tənqidin 3-cü dövrəsi və istifadə yoxlaması (v0.6.3 – v0.6.5)
 
 Düzəlişləri yoxlamaq üçün üç ayrı müstəqil agent işlədildi (onlara mənim qənaətlərim verilmədi):
