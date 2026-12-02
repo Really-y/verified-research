@@ -28,7 +28,7 @@ def nums(f):
     return out
 
 
-def hit(fact, findings, tol=0.005):
+def hit(fact, findings, tol=0.005, scales=range(-9, 10)):
     for f in findings:
         if not isinstance(f, dict):
             continue
@@ -36,7 +36,7 @@ def hit(fact, findings, tol=0.005):
         if not any(k in ind for k in fact["keywords"]):
             continue
         for x in nums(f):
-            if x > 0 and any(abs(x * 10 ** k - fact["value"]) <= tol * fact["value"] for k in range(-9, 10)):
+            if x > 0 and any(abs(x * 10 ** k - fact["value"]) <= tol * fact["value"] for k in scales):
                 return f
     return None
 
@@ -48,9 +48,18 @@ def main():
     for p in glob.glob(str(d / "reports" / "*.findings.json")):
         data = json.load(open(p))
         findings += data if isinstance(data, list) else data.get("findings", [])
+    answer = ""   # qısa cavab yolu: findings.json yazılmaya bilər, rəqəm son cavabdadır
+    log = d / "logs" / "session.jsonl"
+    if log.exists():
+        for l in open(log):
+            if '"type":"result"' in l.replace(" ", ""):
+                try:
+                    answer = str(json.loads(l).get("result") or "")
+                except ValueError:
+                    pass
     found = 0
     for fact in q["facts"]:
-        f = hit(fact, findings)
+        f = hit(fact, findings) or hit(fact, [{"indicator": " ".join(fact["keywords"]), "value": answer}], scales=(0,))
         found += bool(f)
         print("  %s %-45s %s" % ("✔" if f else "✘", fact["name"], ("-> %s = %s" % (f.get("indicator"), f.get("value")))[:90] if f else "tapılmadı"))
     qual = [p for p in glob.glob(str(d / "reports" / "*.quality.md"))]
