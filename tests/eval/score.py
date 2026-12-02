@@ -36,7 +36,7 @@ def hit(fact, findings, tol=0.005, scales=range(-9, 10)):
         if not any(k in ind for k in fact["keywords"]):
             continue
         for x in nums(f):
-            if x > 0 and any(abs(x * 10 ** k - fact["value"]) <= tol * fact["value"] for k in scales):
+            if x > 0 and any(abs(x * 10 ** k - v) <= tol * v for k in scales for v in [fact["value"]] + fact.get("alt", [])):
                 return f
     return None
 
