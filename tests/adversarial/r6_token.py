@@ -41,4 +41,6 @@ TK("u12_n_bare_number", good + " İldə {{n:8,3}} artır.", note="Fable: bare nu
 TK("u13_year_count", good + " Təxminən 1950 satış nöqtəsi var.", note="Fable: year-shaped count")
 TK("u14_list_quantity", good + "\n\n62) regionlarda satış var.\n", note="Fable: list-number exemption")
 TK("u15_heading_quantity", good + "\n\n## 62 mağaza\n\nmətn", note="Fable: heading exemption")
+TK("t04_en_year_noun", good + " The 2025 rush ended; at the 2026 pace, this 2026 duty counts as 2026 demand.", note="real session: English year before noun")
+TK("u16_total_year", good + " In total 2025 stores operate.", note="count word before year-shaped number")
 json.dump(RESULTS, open(HERE / "r6tok_results.json", "w"), ensure_ascii=False, indent=1)
