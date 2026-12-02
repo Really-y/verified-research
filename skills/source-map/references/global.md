@@ -31,7 +31,7 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 | Şirkətlər (ABŞ) | SEC EDGAR | https://data.sec.gov/submissions/CIK0000320193.json , https://efts.sec.gov/LATEST/search-index?q=... | 1 | işləyir (API JSON). `www.sec.gov` səhifələri əlaqə məlumatı olmayan User-Agent-ə 403 qaytarır (SEC qaydası) |
 | Şirkətlər (BK) | Companies House | https://find-and-update.company-information.service.gov.uk/search/companies?q=... | 1 | işləyir (HTML); API pulsuz açar istəyir |
 | Şirkətlər (qlobal) | OpenCorporates | https://opencorporates.com | 4 | qeydiyyat lazımdır: `robots.txt` `/search` və `/companies?q=` axtarışını qadağan edir, API açar istəyir (401). Avtomatik istifadə etmə |
-| AB hüququ | EUR-Lex | https://eur-lex.europa.eu/legal-content/EN/TXT/HTML/?uri=CELEX:32001L0110 | 1 | işləyir (HTML). Ana səhifə bot yoxlaması verir (202), sənəd URL-ləri birbaşa açılır; `Crawl-delay: 10` |
+| AB hüququ | EUR-Lex | https://eur-lex.europa.eu | 1 | əlçatmaz (2026-12-02: real sessiyalarda 21 cəhdin 21-i bot yoxlaması `202`, `TXT/HTML/` URL-ləri də). Sənədin mətni üçün Publications Office: `https://publications.europa.eu/resource/cellar/<id>/DOC_1` işləyir (axtarışda tap); `resource/celex/<CELEX>` yalnız metadata verir |
 | Əqli mülkiyyət hüququ | WIPO Lex | https://www.wipo.int/en/web/wipolex | 2 | işləyir (HTML) |
 | Sanksiyalar | BMT, AB, OFAC siyahıları | rəsmi saytlar | 1 | yoxlanılmayıb |
 | Axtarış tələbi | Google Trends | https://trends.google.com | 4 | əlçatmaz avtomatik: `robots.txt` `/trends/explore?` yolunu qadağan edir, data JavaScript-lə gəlir. İnsan brauzerdə açıb CSV ixrac edə bilər |
