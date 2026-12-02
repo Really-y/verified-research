@@ -155,7 +155,8 @@ cp default.coverage.json "$OUT/proj/reports/2026/sub.coverage.json"; cp default.
 cp reports/fabricated.md "$OUT/proj/Reports/BIG.MD"; cp reports/fabricated.findings.json "$OUT/proj/Reports/BIG.findings.json"
 exp "alt qovluqda hesabat (reports/2026/x.md)" "$(hook "$OUT/proj/reports/2026/sub.md")" 2
 exp "böyük hərfli qovluq və uzantı (Reports/X.MD)" "$(hook "$OUT/proj/Reports/BIG.MD")" 2
-exp "yalnız findings.json dəyişdirilib" "$(hook "$OUT/proj/reports/2026/sub.findings.json")" 2
+exp "yalnız findings.json dəyişdirilib: hook işləmir (növbəti render/Bash yoxlayır)" "$(hook "$OUT/proj/reports/2026/sub.findings.json")" 0
+exp "fetch_text kimi oxuma əmri hesabatı yoxlamır" "$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"python3 /x/scripts/fetch_text.py u\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>/dev/null; echo $?)" 0
 touch "$OUT/proj/reports/2026/up.quality.md"
 r=$(echo "{\"tool_name\":\"Bash\",\"cwd\":\"$OUT/proj/src\",\"tool_input\":{\"command\":\"python3 gen.py\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?)
 exp "Bash: quality.md touch edilib, alt qovluqdan icra" "$r" 2

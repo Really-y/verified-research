@@ -64,11 +64,8 @@ def report_for(p):
         return None
     for sc in verify_report.SIDECARS:
         if low.endswith(sc):
-            base = name[:-len(sc)]
-            for ext in REPORT_EXT:
-                for cand in (p.with_name(base + ext), p.with_name(base + ext.upper())):
-                    if cand.exists():
-                        return cand
+            # Xərc (Fable xərc təhlili): src.md/findings.json-un hər Edit-i tam şəbəkə yoxlaması işə salırdı (ge_market-də 26 dəfə).
+            # Yan fayllar hesabatın hash-ına daxildir: növbəti render_report/verify (Bash) hesabatı köhnə görüb yoxlayır.
             return None
     if p.suffix.lower() in REPORT_EXT:
         return p
@@ -86,8 +83,15 @@ def is_stale(r):
     return verify_report.report_hash(r) not in first or any(m in first for m in ("verified-research: test ", "verified-research: ok-archive "))
 
 
+# Hesabat yaza bilməyən əmrlər: plugin-in axtarış/yükləmə skriptləri və sadə oxuma əmrləri (yönləndirmə olmadan)
+READ_ONLY_BASH = re.compile(r"^\s*(?:(?:python3?\s+\S*(?:fetch_text|searx_search|query_engine|is_official|save_findings)\.py)|"
+                            r"(?:ls|cat|grep|head|tail|wc|find|echo|pwd|mkdir|cd)\b)(?!.*(?:>|render_report|verify_report|\btee\b))")
+
+
 def find_targets(data):
     if data.get("tool_name") == "Bash":
+        if READ_ONLY_BASH.match(str((data.get("tool_input") or {}).get("command") or "")):
+            return []
         # Hesabat skriptlə yazıla bilər: iş qovluğunda (və yuxarıdakı 3 qovluqda) bütün reports/ altında yoxlanmamışları tap
         roots, base = [], Path(data.get("cwd") or ".").resolve()
         for d in [base] + list(base.parents)[:3]:
@@ -110,6 +114,12 @@ def find_targets(data):
     return out
 
 
+def failures_only(out):
+    """Xərc: təsdiqlənən sətirlər hər dəfə kontekstə yenidən yazılırdı (6–13 KB/cəhd). Yalnız problemləri və nəticəni saxla."""
+    keep = [l for l in out.splitlines() if "✘" in l or l.startswith(("Nəticə:", "YOXLAMA"))]
+    return "\n".join(keep) if keep else out
+
+
 def check_one(p):
     buf = io.StringIO()
     try:
@@ -126,7 +136,7 @@ def check_one(p):
         # Qaralama: rəqəmlər qaydasındadır, yalnız tənqid mərhələsi qalıb. Cəhd sayılmır.
         sys.stderr.write("verified-research: qaralama yoxlandı, rəqəmlər qaydasındadır (cəhd sayılmadı). "
                          "Növbəti addım: critical-review (critic subagenti, critique.json, tənqid bölməsi).\n%s\n"
-                         % buf.getvalue())
+                         % failures_only(buf.getvalue()))
         return 2
     # Cəhd yalnız irəliləyiş olmayanda sayılır: problemlərin sayı azalırsa, agent düzəldir, dövrə düşməyib.
     # (Şirkət real sınağında hər dəfə fərqli problemləri düzəldən agent 3 cəhddən sonra tənqidə çatmadan dayanırdı.)
@@ -142,7 +152,7 @@ def check_one(p):
     counter.write_text("%d %d" % (n, nprob))
     sys.stderr.write("verified-research yoxlaması (cəhd %d/%d%s): %s\n%s\n"
                      % (n, MAX_ATTEMPTS, ", irəliləyiş var: %d -> %d problem, cəhd sayılmadı" % (prev, nprob) if progress else "",
-                        p.name, buf.getvalue()))
+                        p.name, failures_only(buf.getvalue())))
     if n >= MAX_ATTEMPTS:
         sys.stderr.write("LİMİT: %d uğursuz cəhd. Uğursuz RƏQƏMLƏRİ daha düzəltməyə çalışma (onları hesabatdan çıxar və ya "
                          "\"yoxlanmayıb\" kimi işarələ). Amma qalan mərhələləri BİTİR: tənqid (critic), critique.json, "

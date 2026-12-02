@@ -16,6 +16,8 @@ import html
 import io
 import json
 import os
+import logging
+logging.getLogger("pypdf").setLevel(logging.ERROR)   # PDF parser xəbərdarlıqları hook çıxışını doldururdu
 import re
 import sys
 import time
