@@ -427,3 +427,22 @@ Düzəldildi: `{{n:}}`-dən kənardakı vahid (`{{n:62}} faiz`, `${{n:300}}`), t
 il kimi görünən say ("təxminən 1950 nöqtə"), ardıcıl olmayan siyahı nömrəsi və nömrəli başlıq; yanlış rədd: `[1]`, m², CO₂, 15.03.2025, 2024/25, G20/B2B/5G.
 Qalan (məlum): yazı ilə rəqəmlər ("altmış iki"), tapıntının başqa vahid/mənada işlədilməsi (fact-checker yoxlayır), "2025 2026 planı".
 Reqressiya sınaqları: `tests/adversarial/r6_token.py` (t00–t03 PASS, u01–u15 REJECT).
+
+## Brauzer ölçümü: Chromium vs Lightpanda (2026-12-02, 10 real səhifə)
+
+Pik RAM = brauzer proses ağacının RSS cəmi. Lightpanda 1.1.0-nightly.12734, Chromium 158 (headless). Skript: scratchpad `lp/bench.py`.
+
+| Səhifə | Chromium RAM / rəqəm | Lightpanda RAM / rəqəm | fetch_text (brauzersiz) |
+|---|---|---|---|
+| stat.gov.az ticarət | 1700 MB / 454 | 54 MB / 454 | 26 MB, işləyir |
+| geostat ÜDM | 1640 MB / 274 | 84 MB / 274 | işləyir |
+| World Bank göstərici (JS) | 1825 MB / 2 (Cloudflare) | 116 MB / 269 (real data) | — |
+| OWID cədvəl (JS) | 1896 MB / 822 | 107 MB / 62 (natamam) | 31 |
+| tap.az, turbo.az | Cloudflare | Cloudflare | — |
+| cbar.az məzənnə | 1741 MB / 155 | 58 MB / 155 | işləyir |
+| Eurostat (JS app) | 1817 MB / 185 | 108 MB / 0 | 0 |
+| kolesa.kz | boş | boş | — |
+| napr.gov.ge | 1636 MB / 16 | 44 MB / 16 | işləyir |
+
+Nəticə: Lightpanda 15–35 dəfə az RAM; statik səhifələrdə rəqəmlər Chromium ilə eynidir. JS tətbiqlərində natamamdır (OWID 62/822, Eurostat 0/185): o hallar üçün rəsmi API (Eurostat, OWID CSV) daha etibarlıdır.
+Cloudflare yoxlaması keçilmir (qayda). World Bank-ı Lightpanda-ya yoxlama göstərilmədi; gizlənmə rejimi işlədilməyib.
