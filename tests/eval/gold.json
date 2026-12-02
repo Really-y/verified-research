@@ -1,0 +1,16 @@
+{"note": "Cavabları rəsmi səhifədə əl ilə yoxlanmış suallar (2026-12-02). Hər sual bir real araşdırma sessiyası tələb edir (pullu). value: mənbədə yazılan ədəd; scale: 10^n çarpanı icazəlidir.",
+ "questions": [
+  {"id": "ge_gdp", "question": "Gürcüstanın iqtisadiyyatı: 2025-ci ildə ÜDM-in həcmi və adambaşına ÜDM nə qədər olub?",
+   "facts": [{"name": "ÜDM 2025, mlrd lari", "value": 108.4, "keywords": ["gdp", "üdm", "ümumi daxili"], "source": "https://www.geostat.ge/en/modules/categories/23/gross-domestic-product-gdp"},
+             {"name": "adambaşına ÜDM 2025, USD", "value": 10045.5, "keywords": ["per capita", "adambaşına"], "source": "https://www.geostat.ge/en/modules/categories/23/gross-domestic-product-gdp"}]},
+  {"id": "az_trade", "question": "Azərbaycanın xarici ticarəti 2026-cı ilin yanvar-sentyabrında: dövriyyə nə qədər olub və əsas tendensiyalar nədir?",
+   "facts": [{"name": "xarici ticarət dövriyyəsi, yanvar-sentyabr 2026, mln USD", "value": 38898.5, "keywords": ["ticarət", "trade", "dövriyyə"], "source": "https://www.stat.gov.az/source/trade/"}]},
+  {"id": "ge_food", "question": "Tbilisidə restoran və kafe bazarı: ölçüsü və şəhərin əhalisi.",
+   "facts": [{"name": "ictimai iaşə (NACE I56) dövriyyəsi 2025, mln lari", "value": 2327.1, "keywords": ["i56", "food", "iaşə", "restoran", "turnover"], "source": "https://geostat.ge/media/83055/turnover%2C-production%2C-employed_ENG.pdf"},
+             {"name": "Tbilisi əhalisi 1.1.2026, min nəfər", "value": 1369.4, "keywords": ["tbilisi", "population", "əhali"], "source": "https://geostat.ge/media/78328/Number-of-Population-as-of-January-1%2C-2026.pdf"}]},
+  {"id": "ge_coffee", "question": "Gürcüstan qəhvə idxalı 2025-ci ildə: dəyəri və həcmi.",
+   "facts": [{"name": "qəhvə idxalı 2025, min USD", "value": 56880.4, "keywords": ["coffee", "qəhvə"], "source": "https://geostat.ge/media/80985/External-Merchandise-Trade-2025.pdf"},
+             {"name": "qəhvə idxalı 2025, ton", "value": 7787.8, "keywords": ["coffee", "qəhvə"], "source": "https://geostat.ge/media/80985/External-Merchandise-Trade-2025.pdf"}]},
+  {"id": "ge_cpi", "question": "What is the current annual inflation rate in Georgia (October 2026)?",
+   "facts": [{"name": "annual inflation Oct 2026, %", "value": 5.9, "keywords": ["inflation", "inflyasiya", "cpi"], "source": "https://geostat.ge/media/83801/Inflation-Rate-in-Georgia%2C-October-2026.pdf"}]}
+ ]}
