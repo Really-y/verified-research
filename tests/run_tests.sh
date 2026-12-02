@@ -6,6 +6,7 @@ ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"; mkdir -p "$W/site" "$W/reports"; cd "$W"
 PORT=8765; B="http://127.0.0.1:$PORT"
 export VERIFY_TODAY=2026-11-26
+export VERIFY_LEGACY_MD=1   # köhnə mətn skanının regressiya sınaqları; token rejiminin məcburiliyi aşağıda ayrıca sınanır
 python3 - << 'EOF'
 import json
 dims = ["market_size", "growth", "segments", "customers", "competitors", "pricing",
@@ -522,6 +523,10 @@ check nomap 0 "YOXLAMA KEÇDİ"
 sed 's/"key":true}/"key":true,"country":"AZ"}/' reports/good.findings.json > reports/azmap.findings.json; cp reports/good.md reports/azmap.md
 check azmap 0 "YOXLAMA KEÇDİ"
 
+echo "--- token rejimi məcburidir"
+grep -q "verified-research: test " reports/azmap.quality.md && echo "KEÇDİ   sınaq rejimi nəticəsi 'ok' deyil" || { echo "UĞURSUZ sınaq rejimi markeri"; FAIL=1; }
+for f in reports/azmap.*; do cp "$f" "reports/nosrc${f#reports/azmap}"; done; rm -f reports/nosrc.src.md
+VERIFY_LEGACY_MD= check nosrc 1 "HESABAT MƏNBƏSİ YOXDUR"
 echo "--- müstəqil tənqidçilərin rəqib halları (tests/adversarial)"
 adv_out="$(python3 "$ROOT/tests/adversarial/run.py" 2>&1)"; adv_rc=$?
 echo "$adv_out" | sed -n '1,40p'; [ $adv_rc -eq 0 ] || FAIL=1

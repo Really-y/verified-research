@@ -60,7 +60,7 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     for suf, body in (extra or {}).items():   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
         if body is not None:
             (d / (name + suf)).write_text(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False), encoding="utf-8")
-    env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0")
+    env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""
     try:

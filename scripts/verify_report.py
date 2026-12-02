@@ -1697,6 +1697,12 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     R = Run(delay)
     src_path = Path(str(stem) + ".src.md")
     token_mode = src_path.exists()
+    # müstəqil tənqid (#4): iki yol (token və köhnə mətn skanı) agentə tokensiz yazmağa imkan verirdi; token rejimi məcburidir.
+    # VERIFY_LEGACY_MD=1 yalnız köhnə mətn yoxlamalarının regressiya sınaqları üçündür: belə nəticə "ok" sayılmır (marker "test").
+    legacy = not token_mode and os.environ.get("VERIFY_LEGACY_MD") == "1"
+    if not token_mode and not legacy:
+        R.bad("HESABAT MƏNBƏSİ YOXDUR: %s tapılmadı. Hesabatı token rejimində yaz (report-template): rəqəmlər {{f:id}}, "
+              "illər {{y:...}}, sonra render_report.py ilə <ad>.md-ni yarat" % src_path.name)
     scan = strip_for_scan(md)
     allowed, period_years, raw_vals = set(), set(), []
     st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
@@ -2146,7 +2152,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
     try:
-        q.insert(0, "<!-- verified-research: %s %s -->" % ("ok" if not R.problems else "fail", report_hash(report_path)))
+        q.insert(0, "<!-- verified-research: %s %s -->" % ("fail" if R.problems else ("test" if legacy else "ok"), report_hash(report_path)))
         Path(str(stem) + ".quality.md").write_text("\n".join(q), encoding="utf-8")
     except OSError:
         pass

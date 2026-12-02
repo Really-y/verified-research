@@ -2,6 +2,8 @@
 
 adv*: hər hal YANLIŞ hesabatdır, skript REJECT etməlidir (a00_control istisna: düzgündür, PASS).
 fr:   hər hal DÜZGÜN hesabatdır, skript PASS etməlidir.
+# Qeyd: bu siyahının çoxu köhnə mətn skanının (VERIFY_LEGACY_MD=1, yalnız sınaq) məhdudiyyətləridir;
+# real işdə token rejimi məcburidir və <ad>.md render(src.md) ilə eyni olmalıdır.
 KNOWN: skriptin prinsipcə tuta bilmədiyi hallar (semantik); hesabatda açıq göstərilir, sınağı uğursuz etmir.
 """
 import json, os, subprocess, sys, tempfile

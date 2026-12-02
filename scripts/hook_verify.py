@@ -81,7 +81,7 @@ def is_stale(r):
         first = q.read_text(encoding="utf-8").split("\n", 1)[0]
     except OSError:
         return True
-    return verify_report.report_hash(r) not in first
+    return verify_report.report_hash(r) not in first or "verified-research: test" in first   # sınaq rejimi nəticəsi etibarlı deyil
 
 
 def find_targets(data):

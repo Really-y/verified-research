@@ -23,7 +23,7 @@ Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın m�
 - Kəmiyyəti sözlə yazma və tokenin yanında sözlə təkrarlama ("altmış iki faiz", "eight to nine million"): rədd edilir. Faiz tapıntısını miqyas sözü ilə (`{{f:pay}} milyon`) yazma.
 - Tokensiz yalnız ISO tarixlər (`2026-03-31`), istinad nömrələri (`[1]`), siyahı və başlıq nömrələri qala bilər. İllər də daxil olmaqla qalan hər rəqəm rədd edilir.
 
-Sonra `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_report.py" reports/<ad>.src.md` işə sal: `<ad>.md`-ni yaradır. `<ad>.md`-ni əl ilə dəyişmə: skript onu `src.md`-nin render nəticəsi ilə müqayisə edir. `src.md` yoxdursa köhnə rejim (aşağıdakı qaydalar) işləyir.
+Sonra `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_report.py" reports/<ad>.src.md` işə sal: `<ad>.md`-ni yaradır. `<ad>.md`-ni əl ilə dəyişmə: skript onu `src.md`-nin render nəticəsi ilə müqayisə edir. `src.md` yoxdursa hesabat rədd edilir (`HESABAT MƏNBƏSİ YOXDUR`); aşağıdakı qaydalar render olunmuş `<ad>.md`-yə də aiddir.
 
 Qaydalar:
 - Hesabatdakı hər rəqəm `findings.json`-dakı bir tapıntıya uyğun gəlməlidir (eyni yazılışla).
