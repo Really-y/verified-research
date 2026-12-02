@@ -1320,28 +1320,65 @@ def check_src(R, src, findings, md):
         R.bad("HESABAT MƏNBƏDƏN YARADILMAYIB: <ad>.md <ad>.src.md-nin render nəticəsi ilə eyni deyil. "
               "Hesabatı əl ilə dəyişmə; src.md-ni düzəlt və render_report.py-ni işə sal")
     nonq = []
-    for m in N_TOKEN.finditer(src):
-        body = to_ascii(m.group(1))
-        nonq.append(m.group(1))
+    plain = F_TOKEN.sub("\x00", src)   # {{f:}} yerinə işarə: {{n:}}-in qonşusu tokendirsə görünsün
+    for m in N_TOKEN.finditer(plain):
+        raw = m.group(1)
+        body = to_ascii(raw)
+        nonq.append(raw)
+        before = to_ascii(N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()]))
+        after = to_ascii(N_TOKEN.sub("\x00", plain[m.end():m.end() + 40]))
+        why = None
         for k in NUM_RE.finditer(body):
             if QUANTITY_AFTER.match(body, k.end()) or _SCALE_RE.match(body, k.end()) or QUANTITY_BEFORE.search(body[:k.start()]):
-                R.bad("{{n:}} İÇİNDƏ KƏMİYYƏT: \"%s\". Kəmiyyət yalnız {{f:id}} ilə (mənbəli tapıntı) yazılır" % m.group(1))
-                break
+                why = "İÇİNDƏ KƏMİYYƏT"
+        # müstəqil tənqid (Fable, token dövrəsi): vahid tokendən kənarda ola bilər ("{{n:62}} faiz", "${{n:300}}")
+        if why is None and re.search(r"\d$", body) and (QUANTITY_AFTER.match(after) or _SCALE_RE.match(after)):
+            why = "ARXASINDA VAHİD"
+        if why is None and re.match(r"\d", body) and QUANTITY_BEFORE.search(before[-4:]):
+            why = "QABAĞINDA VAHİD"
+        if why is None and ((re.match(r"\d", body) and re.search(r"(?:\x00[\s\-\u2013\u2014]{0,2}|\d[\-\u2013\u2014]?)$", before))
+                            or (re.search(r"\d$", body) and re.match(r"(?:[\s\-\u2013\u2014]{0,2}\x00|[\-\u2013\u2014]?\d)", after))):
+            why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
+        if why is None and re.fullmatch(r"[\d\s.,:/\u2013-]+", body) and not re.fullmatch(
+                r"\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}\s*[/\u2013-]\s*(?:19|20)?\d{2}|\d{1,2}:\d{2}", body.strip()):
+            why = "YALNIZ RƏQƏMDİR (sözsüz rəqəm kəmiyyət kimi oxunur)"
+        if why:
+            R.bad("{{n:}} %s: \"%s\". Kəmiyyət yalnız {{f:id}} ilə (mənbəli tapıntı) yazılır" % (why, raw))
     t = normalize_report(src)
     t = drop_comments(t)
     t = F_TOKEN.sub(" ", t)
-    t = N_TOKEN.sub(" ", t)
+    t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)   # sözləri saxla: "{{n:15 mart}} 2025" ili tanınsın
+    t = re.sub(r"\b(?:[A-Z][A-Za-z]*-?\d{1,4}|[A-Z]+\d[A-Z]+|\d[GK])\b", " ", t)   # adlar: G20, COVID-19, B2B, 5G
+    t = re.sub(r"\b\d{1,2}\.\d{1,2}\.((?:19|20)\d{2})\b", r" \1 il", t)           # 15.03.2025
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
     t = re.sub(r"https?://\S+|\bwww\.\S+", " ", t)
     t = re.sub(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)                     # ISO tarix
-    t = re.sub(r"(?m)^\s*(?:\d{1,2}[.)]|#+\s*\d{1,2}(?:\.\d{1,2})*\.?)\s", " ", t)   # siyahı və başlıq nömrəsi
+    t = re.sub(r"\b((?:19|20)\d{2})\s*[/\u2013-]\s*(?:19|20)?\d{2}\b", r"\1 il", t)       # 2024/25, 2024-2026
+    t = re.sub(r"(?m)^\[\^?\d{1,3}\]:|\[\^?\d{1,3}\](?!\()", " ", t)                  # [1] istinadları
+    t = re.sub(r"[\u00b2\u00b3\u00b9\u2070-\u209f]", " ", t)                                  # m², CO₂
+    t = re.sub(r"(?m)^(#+[ \t]*)\d{1,2}(?:\.\d{1,2})+\.?(?=\s)|^(#+[ \t]*)\d{1,2}[.)](?=\s)", r"\1\2 ", t)  # başlıq nömrəsi: "1." və ya "2.1"
+    lines, prev = [], 0
+    for ln in t.split("\n"):   # siyahı nömrəsi yalnız ardıcıldırsa (1, sonra n+1): "62) regionlarda" kəmiyyətdir
+        mm = re.match(r"(\s*)(\d{1,2})([.)])(?=\s)", ln)
+        if mm and int(mm.group(2)) in (1, prev + 1):
+            prev = int(mm.group(2))
+            ln = mm.group(1) + " " + ln[mm.end():]
+        elif ln.strip() and not mm:
+            prev = prev if re.match(r"\s{2,}\S|\s*[-*+]\s", ln) else 0
+        lines.append(ln)
+    t = "\n".join(lines)
     t = re.sub(r"(?m)^\s*\|?[\s:|-]+\|?\s*$", " ", t)                         # cədvəl ayırıcısı
     ta = to_ascii(t)
     bad = []
-    for m in re.finditer(r"\d+(?:[.,\u00a0 ]\d+)*", ta):
+    YEAR_OK_AFTER = re.compile(r"(?i)-?(?:ci|cı|cu|cü|c[iıuü]\s|[iıuü]n(?:c[iıuü])?)\b|\s*(?:il|ildə|ilin|year|yıl|год|г\.)|[-\s]*(?:d[əa]n|d[əa])\s+(?:bəri|beri|başlayaraq|etibarən|sonra|əvvəl)|-?(?:y?[əa])\s+(?:qədər|kimi)|\s*[)\]|]|\s*$", re.M)
+    YEAR_OK_BEFORE = re.compile(r"(?i)(?:\b(?:in|since|by|until|from|to|year|il|ili|ilin|ildə|q|h|rüb|quarter|квартал|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|august|september|october|november|december|в|с|до|году?)|[(\[\u2013-]|^)\s*$")
+    YEAR_COUNT_BEFORE = re.compile(r"(?i)\b(?:cəmi|ceмi|təxminən|texminen|about|around|over|approximately|total|около|всего|более|~)\s*$")
+    for m in re.finditer(r"\d+(?:[.,]\d+|[\u00a0 ]\d{3}(?!\d))*", ta):
         r = m.group().strip()
+        pre = ta[max(0, m.start() - 20):m.start()].split("\n")[-1]
         year = re.fullmatch(r"(?:19|20)\d{2}", r) and not QUANTITY_AFTER.match(ta, m.end()) and not _SCALE_RE.match(ta, m.end()) \
-            and not QUANTITY_BEFORE.search(ta[max(0, m.start() - 4):m.start()])
+            and not QUANTITY_BEFORE.search(ta[max(0, m.start() - 4):m.start()]) and not YEAR_COUNT_BEFORE.search(pre) \
+            and (YEAR_OK_AFTER.match(ta, m.end()) or YEAR_OK_BEFORE.search(pre))
         if not year:
             bad.append(r)
     for r in sorted(set(bad))[:30]:
