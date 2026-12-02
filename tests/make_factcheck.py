@@ -12,6 +12,6 @@ for i, f in enumerate(list(F)):
     if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and not f.get("id"):
         F[i] = dict({"id": "k%d" % i}, **f)   # id əvvəldə: digər sınaqlar faylı sed ilə dəyişir ('"key":true}')
 json.dump(F, open(p, "w", encoding="utf-8"), ensure_ascii=False, separators=(",", ":"))
-fc = [{"id": f["id"], "quote": f.get("quote"), "verdict": "confirmed", "checks": {k: True for k in ("indicator", "period", "unit", "country")}}
+fc = [dict({k: f.get(k) for k in ("quote", "value", "unit", "period", "indicator", "country", "source_url")}, id=f["id"], verdict="confirmed", checks={k: True for k in ("indicator", "period", "unit", "country")})
       for f in F if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and isinstance(f.get("quote"), str)]
 json.dump({"author": "fact-checker", "checked": fc}, open(p.replace(".findings.json", ".factcheck.json"), "w", encoding="utf-8"), ensure_ascii=False)

@@ -553,7 +553,21 @@ FINAL_URL = {}   # yönləndirmə: ilkin URL -> son URL (başqa domenə gedənd�
 # bir aydan sonra 403 ilə düşür və keçmiş yoxlama audit oluna bilmirdi. Çıxarılmış mətn research-data/pages-də saxlanır.
 # shortcut: arxiv faylı imzalanmır (təhdid modeli səliqəsiz agentdir, saxtakar yox); lazım olsa HMAC əlavə et.
 SNAP_DIR = None   # verify() və fetch_text.py təyin edir
+
+
+def snap_dir_for(path):
+    """İş qovluğu: `reports` adlı ən yaxın üst qovluğun valideyni; yoxdursa yuxarıda `reports/` olan ilk qovluq; yoxdursa özü.
+    fetch_text (cwd) və verify (hesabat yolu) eyni arxivi tapsın (Fable: alt qovluqda ayrılırdılar)."""
+    p = Path(path).resolve()
+    for d in [p] + list(p.parents):
+        if d.name.lower() == "reports":
+            return d.parent / "research-data" / "pages"
+    for d in ([p] if p.is_dir() else []) + list(p.parents):
+        if (d / "reports").is_dir():
+            return d / "research-data" / "pages"
+    return (p if p.is_dir() else p.parent) / "research-data" / "pages"
 LIVE = False      # True: arxivə baxmadan yenidən yüklə (təhvildən əvvəlki son yoxlama, --live)
+SNAP_MAX_DAYS = 14   # köhnə arxiv canlı yoxlanır
 SNAP_USED = {}    # url -> arxiv tarixi (bu yoxlamada arxivdən oxunanlar)
 
 
@@ -567,16 +581,20 @@ def fetch_snap(url):
     if SNAP_DIR is not None and not LIVE:
         try:
             d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
-            SNAP_USED[url] = d["fetched"]
-            return d["status"], d["text"], d["note"], d["raw"]
-        except (OSError, ValueError, KeyError, EOFError):
+            if (today() - datetime.date.fromisoformat(d["fetched"])).days <= SNAP_MAX_DAYS:
+                if d.get("final"):
+                    FINAL_URL[url] = d["final"]   # yönləndirmə yoxlaması arxivdə də işləsin (Fable: arxiv onu söndürürdü)
+                SNAP_USED[url] = d["fetched"]
+                return d["status"], d["text"], d["note"], d["raw"]
+        except Exception:   # pozuq və ya obyekt olmayan arxiv faylı: canlı yüklə
             pass
     r = fetch(url)
     if SNAP_DIR is not None and r[0] == 200 and not r[2]:
         try:
             SNAP_DIR.mkdir(parents=True, exist_ok=True)
             snap_path(url).write_bytes(gzip.compress(json.dumps(
-                {"url": url, "fetched": today().isoformat(), "status": r[0], "note": r[2], "text": r[1], "raw": r[3]}).encode("utf-8")))
+                {"url": url, "fetched": today().isoformat(), "status": r[0], "note": r[2], "text": r[1], "raw": r[3],
+                 "final": FINAL_URL.get(url)}).encode("utf-8")))
         except OSError:
             pass
     return r
@@ -1056,10 +1074,12 @@ class Run:
     def check_period(self, label, f):
         """Dövrün ili sitatda, `context`-də və ya səhifədə sitatın yaxınlığında görünməlidir (müstəqil Fable tənqidi:
         "2024, USD" yazılmış tapıntı 2023-cü ilin sətrini sitat gətirəndə keçirdi)."""
-        years = sorted(set(re.findall(r"(?:19|20)\d{2}", str(f.get("period", "")))))
-        if not raw_numbers(str(f.get("value", ""))) or not years or max(int(y) for y in years) >= today().year or \
-                re.search(r"(?i)qüvvə|in force|current|cari|действ|redaksiya|version|edition|\bc\.|circa|təxmin|approx", str(f.get("period"))):
-            return   # cari il: qiymət, qanun "qüvvədə", baxış tarixi; səhifə ili yazmır (real hesabatlarda yanlış rədd)
+        per = str(f.get("period", ""))
+        years = set(re.findall(r"(?:19|20)\d{2}", per)) | {y[:2] + z for y, z in re.findall(r"((?:19|20)\d{2})/(\d{2})\b", per)}
+        years = sorted(y for y in years if int(y) < today().year)   # yalnız keçmiş illər; "2022 (2026 baxış)" 2022-ni yoxlayır (Fable)
+        if not raw_numbers(str(f.get("value", ""))) or not years or \
+                re.search(r"(?i)qüvvə|in force|действ|redaksiya|consolidated version|edition", per):
+            return   # qanunun qüvvədə olan redaksiyası: səhifə ili rəqəmin yanında yazmır
         status, text, note, raw = self.page(f.get("source_url", ""))
         if status != 200 or note:
             return
@@ -1077,14 +1097,20 @@ class Run:
             pos = tn.find(qn[:n]) if len(qn) >= 12 else -1
             if pos >= 0:
                 break
-        near = tn[max(0, pos - 3000):pos + len(qn) + 3000] if pos >= 0 else tn + " " + to_ascii(raw or "")   # sitat tapılmasa bütün səhifə və skript datası
+        near = tn[max(0, pos - 1200):pos + len(qn) + 1200] if pos >= 0 else tn + " " + to_ascii(raw or "")   # sitat tapılmasa bütün səhifə və skript datası
+        near = re.sub(r"(?i)(?:©|\(c\)|copyright)\s*(?:(?:19|20)\d{2}\s*[-\u2013]\s*)?(?:19|20)\d{2}", " ", near)   # altlıqdakı © ili dövr deyil
 
         def shown(y, s):
-            return re.search(r"(?<!\d)%s(?!\d)" % y, s) or re.search(r"(?<![\w.,])(?:'|’|I{1,3}\s|IV\s|Q[1-4]\s?|H[12]\s?|\d{2}/)%s(?!\d)" % y[2:], s)
+            # 2022; qısa formalar: FY22, 3Q22, Q3'22, 1H22, '22, 31.12.22, 12/22, Dec-22 (şirkət hesabatları, Fable p5–p7)
+            return re.search(r"(?<!\d)%s(?!\d)" % y, s) or re.search(
+                r"(?i)(?<![\w.,])(?:'|’|FY\s?|[1-4]Q\s?|[12]H\s?|I{1,3}\s|IV\s|Q[1-4]\s?'?|H[12]\s?|\d{1,2}[./]\d{1,2}[./]|\d{1,2}/|"
+                r"(?:jan|feb|mar|apr|may|jun|jul|aug|sep|oct|nov|dec)\w*[-\s'’]?)%s(?!\d)" % y[2:], s)
         rel = re.search(r"(?i)əvvəlki il|ötən il|keçən il|previous year|prior year|a year earlier|year before|last year|годом ранее|"
                         r"прошл\w* год|предыдущ\w* год|geçen yıl|önceki yıl|bir önceki", q)   # nisbi ifadə sitatın özündə olmalıdır
         if rel and any(shown(str(int(y) + 1), q) or shown(str(int(y) + 1), near) for y in years):
             return   # "2025-ci ildə ... (əvvəlki il 5,6)": il nisbi ifadə ilə verilib
+        if re.search(r"(?i)\bbu il\b|cari il|this year|в этом году|bu yıl", q) and any(shown(y, to_ascii(raw or "") + " " + tn) for y in years):
+            return   # "Bu il ... 57,4": il məqalənin tarixindədir (meta published_time)
         if not any(shown(y, q) or shown(y, near) for y in years):
             self.bad("DÖVR MƏNBƏDƏ GÖRÜNMÜR: %s, dövr \"%s\". Sitatda və səhifədə sitatın yaxınlığında bu il yoxdur. "
                      "Rəqəm başqa ilə aid ola bilər; ili göstərən mətni (cədvəl başlığı) səhifədən hərfi `context` sahəsinə yaz"
@@ -1384,6 +1410,10 @@ SPELLED_Q = re.compile(r"(?i)(?<![\w-])%s(?:[\s-]+(?:and\s+)?%s)*\s+(?:faiz|perc
 FC_CHECKS = ("indicator", "period", "unit", "country")
 
 
+# hökm yoxlanan tapıntının bütün mənasına bağlıdır: sitat eyni qalıb dəyər/göstərici dəyişsə hökm köhnədir (Fable k4)
+FC_BIND = ("quote", "value", "unit", "period", "indicator", "country", "source_url")
+
+
 def check_factcheck(R, stem, findings):
     """Müstəqil Fable tənqidi (memarlıq #1): mənanı (göstərici, dövr, vahid, ölkə) yalnız fact-checker yoxlayır, amma
     o heç bir iz qoymurdu və skript onun işlədiyini bilmirdi. İndi hər əsas fakt üçün <ad>.factcheck.json-da hökm tələb olunur.
@@ -1412,13 +1442,15 @@ def check_factcheck(R, stem, findings):
             R.bad("ƏSAS TAPINTININ id-si YOXDUR: %s (fakt yoxlaması id ilə bağlanır)" % lab)
         elif x is None:
             R.bad("FAKT YOXLANMAYIB: %s (id \"%s\" factcheck.json-da yoxdur)" % (lab, fid))
-        elif norm_text(_str(x.get("quote")) or "") != norm_text(_str(f.get("quote")) or ""):
-            R.bad("FAKT YOXLAMASI KÖHNƏDİR: %s. Sitat yoxlamadan sonra dəyişib; fact-checker-ə yenidən yoxlat" % lab)
+        elif [k for k in FC_BIND if norm_text(str(x.get(k) or "")) != norm_text(str(f.get(k) or ""))]:
+            diff = [k for k in FC_BIND if norm_text(str(x.get(k) or "")) != norm_text(str(f.get(k) or ""))]
+            R.bad("FAKT YOXLAMASI KÖHNƏDİR: %s. Yoxlanandan sonra dəyişib və ya hökmdə köçürülməyib: %s; fact-checker-ə yenidən yoxlat"
+                  % (lab, ", ".join(diff)))
         elif _str(x.get("verdict")) != "confirmed":
             R.bad("FAKT TƏSDİQLƏNMƏYİB: %s, hökm \"%s\": %s" % (lab, x.get("verdict"), str(x.get("note") or "")[:150]))
         else:
             checks = x.get("checks") if isinstance(x.get("checks"), dict) else {}
-            miss = [k for k in FC_CHECKS if checks.get(k) not in (True, "n/a")]
+            miss = [k for k in FC_CHECKS if checks.get(k) not in ((True,) if k in ("indicator", "period") else (True, "n/a"))]
             if miss:
                 R.bad("FAKT YOXLAMASI NATAMAMDIR: %s, təsdiqlənməyən: %s" % (lab, ", ".join(miss)))
             else:
@@ -1426,6 +1458,19 @@ def check_factcheck(R, stem, findings):
     if ok == len(keyf):
         R.ok("%d əsas rəqəmin mənası (göstərici, dövr, vahid, ölkə) fact-checker tərəfindən təsdiqlənib" % ok)
     return ok, len(keyf)
+
+
+KT_EST = {"az": "TƏXMİN", "en": "ESTIMATE", "ru": "ОЦЕНКА", "tr": "TAHMİN"}
+
+
+def stray_field_digits(text):
+    """Tapıntının mətn sahəsində (unit, indicator, period) il/tarix/hərfə yapışıq koddan (CO2, Q3, I56) başqa rəqəm.
+    Fable (#2): {{fu:}} və {{key_table}} bu sahələri hesabata yoxlanmadan köçürürdü ("mlrd manat (rəqibdə 31,9 mlrd)")."""
+    t = re.sub(r"\^\d+", " ", to_ascii(str(text or "")))   # m², km³
+    t = re.sub(r"\b\d{1,2}[./]\d{1,2}[./](?:19|20)?\d{2}\b|\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)
+    t = re.sub(r"(?<![\d.,])(?:19|20)\d{2}(?:\s*[/\u2013-]\s*(?:19|20)?\d{2})?(?![\d.,])", " ", t)
+    t = re.sub(r"[A-Za-z\u00c0-\u024f\u0400-\u04ff]+\d+(?:\.\d+)?|\d+[A-Za-z]\b", " ", t)
+    return re.findall(r"\d+(?:[.,]\d+)?", t)
 
 
 def key_table(findings, lang="az"):
@@ -1439,9 +1484,9 @@ def key_table(findings, lang="az"):
         u = (_str(f.get("unit")) or "").strip()
         val = cell(f.get("value")) + ("" if not u else ("%" if u == "%" else " " + cell(u)))
         if f.get("type") == "estimate":
-            val += " (TƏXMİN)"
+            val += " (%s)" % KT_EST.get(lang, "ESTIMATE")
         url = _str(f.get("source_url")) or ""
-        src = "[%s](%s)" % (host_of(url) or url, url) if url else h[4]
+        src = "[%s](%s)" % (host_of(url) or url, url) if url else (h[4] if f.get("type") == "estimate" else "—")
         rows.append("| %s | %s | %s | %s |" % (cell(f.get("indicator")), val, cell(f.get("period")), src))
     return "\n".join(rows)
 
@@ -1462,12 +1507,23 @@ def render_src(src, findings):
             return str(f.get("value", ""))
         kt = KT_TOKEN.search(ln)
         if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
+            if KT_TOKEN.sub("", ln).strip():
+                errs.append("{{key_table}} AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
+            for f in findings:
+                if isinstance(f, dict) and f.get("key"):
+                    for k in ("indicator", "unit", "period"):
+                        bad = stray_field_digits(f.get(k))
+                        if bad:
+                            errs.append("TAPINTI SAHƏSİNDƏ MƏNBƏSİZ RƏQƏM: %s \"%s\" (%s). Sahədə yalnız söz, il və tarix olsun; "
+                                        "rəqəm ayrıca tapıntıdır" % (k, f.get(k), ", ".join(bad)))
             out.append(key_table(findings, kt.group(1) or "az"))
             continue
         def sub_fu(m):
             v = sub_f(m)
             f = by_id.get(m.group(1))
             u = (_str(f.get("unit")) or "").strip() if f else ""
+            if stray_field_digits(u):
+                errs.append("TAPINTI SAHƏSİNDƏ MƏNBƏSİZ RƏQƏM: unit \"%s\" ({{fu:%s}}). Vahiddə yalnız söz olsun" % (u, m.group(1)))
             return v + ("" if not u else ("%" if u == "%" else " " + u))
         ln2 = FU_TOKEN.sub(sub_fu, ln)
         ln2 = F_TOKEN.sub(sub_f, ln2)
@@ -1477,6 +1533,18 @@ def render_src(src, findings):
             ln2 = ln2.rstrip() + " (TƏXMİN)" if not ln2.rstrip().endswith("|") else re.sub(r"\s*\|\s*$", " (TƏXMİN) |", ln2)
         out.append(ln2)
     return "\n".join(out), errs
+
+
+# {{n:}} içində sitatsız işlənə bilən rəqəmli adlar: standart kodları və bir neçə ümumi ad
+N_NAME_OK = re.compile(r"(?i)(?:ISO(?:/IEC)?|IEC|EN|RFC|IEEE|ASTM|DIN|GOST|ГОСТ|NACE|ISIC|HS|ICD|COICOP|IFRS|IAS|PCI DSS|AZS|TS|GB|UN|EC|EU)"
+                       r"[\s-]?(?:Rev\.?\s?)?[A-Z]?\d+(?:[.:/-]\d+)*(?:[.:-][A-Z]\d*)?"
+                       r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]")
+
+
+# {{y:}}-dən əvvəl/sonra say mənası verən sözlər (Fable #8: "has {{y:2025}} outlets", "AZN {{y:1999}}", "{{y:2030}} tona")
+Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TRY|manat|lari|has|have|had|reached|reach|totall?(?:ed|s)?|count|number(?: of)?|"
+                          r"sayı|çatıb|çatdı|çatır|qiyməti?|price[sd]?|stood at|amounted to|equals?|составил[аио]?|достиг\w*)|[:=])\s*$")
+Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro)")   # "In 2025 customers..." il ola bilər
 
 
 def check_src(R, src, findings, md):
@@ -1499,12 +1567,14 @@ def check_src(R, src, findings, md):
             why = "İL VƏ YA TARİX DEYİL"
         elif QUANTITY_AFTER.match(after) or _SCALE_RE.match(after):
             why = "ARXASINDA VAHİD (il kimi yazılmış say)"
-        elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before):
+        elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before) or Y_BAD_BEFORE.search(before) or Y_BAD_AFTER.match(after):
             why = "QABAĞINDA SAY SÖZÜ VƏ YA VAHİD"
         elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after):
             why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
         if why:
             R.bad("{{y:}} %s: \"%s\". {{y:}} yalnız il, dövr və tarix üçündür; kəmiyyət {{f:id}} ilə yazılır" % (why, body))
+    quotes_norm = " | ".join(norm_text(str(x.get("quote") or "")) for f in findings if isinstance(f, dict)
+                             for x in [f] + [c for c in _lst(f.get("corroboration")) if isinstance(c, dict)])
     for m in N_TOKEN.finditer(plain):
         raw = m.group(1)
         body = to_ascii(raw)
@@ -1526,6 +1596,10 @@ def check_src(R, src, findings, md):
         if why is None and re.fullmatch(r"[\d\s.,:/\u2013-]+", body) and not re.fullmatch(
                 r"\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}\s*[/\u2013-]\s*(?:19|20)?\d{2}|\d{1,2}:\d{2}", body.strip()):
             why = "YALNIZ RƏQƏMDİR (sözsüz rəqəm kəmiyyət kimi oxunur)"
+        # Fable (#1): söz siyahısı ilə kəmiyyəti ayırmaq bitməyən yarışdır ("{{n:62 outlets}}", "{{n:NPS 62}}").
+        # Rəqəmli ad ya tanınmış standart/ad formasıdır, ya da hansısa tapıntının (yoxlanmış) sitatında hərfi keçir.
+        if why is None and re.search(r"\d", body) and not N_NAME_OK.fullmatch(body.strip()) and norm_text(raw) not in quotes_norm:
+            why = "MƏNBƏSİZ RƏQƏMLİ AD (tanınmış standart deyil və heç bir tapıntının sitatında yoxdur)"
         if why:
             R.bad("{{n:}} %s: \"%s\". Kəmiyyət yalnız {{f:id}} ilə (mənbəli tapıntı) yazılır" % (why, raw))
     # müstəqil tənqid (Fable, token dövrəsi): mənbəli dəyər başqa vahidlə ("12,5 milyon alıcı" faiz tapıntısından)
@@ -1692,7 +1766,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         return 1
 
     global SNAP_DIR
-    SNAP_DIR = report_path.resolve().parent.parent / "research-data" / "pages"
+    SNAP_DIR = snap_dir_for(report_path)
     SNAP_USED.clear()
     R = Run(delay)
     src_path = Path(str(stem) + ".src.md")
@@ -2099,7 +2173,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     # keyfiyyət xülasəsi
     q = ["# Keyfiyyət xülasəsi: %s" % report_path.name, "",
          "Bu fayl yoxlama skripti tərəfindən yaradılıb, model tərəfindən yox.", "",
-         "- Yoxlama: %s (%d problem)" % ("KEÇDİ" if not R.problems else "UĞURSUZ", len(R.problems)),
+         "- Yoxlama: %s (%d problem)" % (("KEÇDİ (SINAQ REJİMİ, etibarlı deyil)" if legacy else "KEÇDİ (arxivdən; canlı yoxlama lazımdır)" if SNAP_USED else "KEÇDİ")
+                                          if not R.problems else "UĞURSUZ", len(R.problems)),
          "- Fakt tapıntıları: %d, mənbədə təsdiqləndi: %d; təxminlər: %d" % (st["facts"], st["verified"], st["estimates"]),
          "- Mənbə səviyyələri (1 ən yaxşı): " + (", ".join("%d-ci: %d" % (t, n) for t, n in sorted(st["tiers"].items())) or "yoxdur"),
          "- Əsas rəqəmlər: %d; ilkin və ya beynəlxalq rəsmi mənbədən: %d; müstəqil mənbə ilə təsdiqlənib: %d" % (st["key"], st["key_primary"], st["key_corroborated"]),
@@ -2152,7 +2227,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
     try:
-        q.insert(0, "<!-- verified-research: %s %s -->" % ("fail" if R.problems else ("test" if legacy else "ok"), report_hash(report_path)))
+        q.insert(0, "<!-- verified-research: %s %s -->" % ("fail" if R.problems else ("test" if legacy else ("ok-archive" if SNAP_USED else "ok")), report_hash(report_path)))
         Path(str(stem) + ".quality.md").write_text("\n".join(q), encoding="utf-8")
     except OSError:
         pass
@@ -2160,7 +2235,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     print("\n".join(R.lines), file=out)
     print("\nNəticə: %d/%d fakt təsdiqləndi, %d problem. Keyfiyyət xülasəsi: %s.quality.md"
           % (st["verified"], st["facts"], len(R.problems), stem.name), file=out)
-    print("YOXLAMA KEÇDİ" if not R.problems else "YOXLAMA UĞURSUZ", file=out)
+    print(("YOXLAMA KEÇDİ" + (" (SINAQ REJİMİ: VERIFY_LEGACY_MD=1, etibarlı yoxlama deyil)" if legacy else "")) if not R.problems else "YOXLAMA UĞURSUZ", file=out)
     LAST_PROBLEMS[:] = R.problems
     return 0 if not R.problems else 1
 

@@ -25,7 +25,7 @@ def main():
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
     a = ap.parse_args()
-    V.SNAP_DIR, V.LIVE = Path.cwd() / "research-data" / "pages", a.live   # yoxlama skripti eyni arxivdən oxuyur
+    V.SNAP_DIR, V.LIVE = V.snap_dir_for(Path.cwd()), a.live   # yoxlama skripti eyni arxivdən oxuyur
     status, text, note, raw = V.fetch_snap(a.url)
     if a.url in V.SNAP_USED:
         print("(arxivdən: %s; təzə yükləmək üçün --live)" % V.SNAP_USED[a.url])

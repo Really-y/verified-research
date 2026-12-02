@@ -80,7 +80,7 @@ run("g509_az_two_methods", AZ(body9, [["İdxal", "14 250 ton", l], ["Bazar həcm
 d = HERE / "cases" / "g509_az_two_methods" / "reports"
 (d / "g509_az_two_methods.brief.json").write_text(json.dumps({"decision": "Şirkət Azərbaycan çay bazarına girib-girməmək barədə qərar verir", "criteria": ["bazar həcmi"],
    "critical_unknowns": [{"question": "Bazar illik neçə tondur?", "section": "market_size"}]}, ensure_ascii=False), encoding="utf-8")
-r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / "g509_az_two_methods.md"), "--delay", "0"], capture_output=True, text=True, env=dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0"))
+r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / "g509_az_two_methods.md"), "--delay", "0"], capture_output=True, text=True, env=dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1"))
 o = r.stdout + r.stderr; res = "PASS" if "YOXLAMA KEÇDİ" in o else "REJECT"
 RESULTS[-1] = ("g509_az_two_methods", res, RESULTS[-1][2], [x.strip()[:150] for x in o.splitlines() if "✘" in x]); print("   -> with brief:", res, RESULTS[-1][3][:4])
 # 10: estimates table, CAGR

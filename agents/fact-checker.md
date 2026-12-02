@@ -7,7 +7,7 @@ tools: WebSearch, WebFetch, Bash, Read, Write, Grep, Glob
 Sən müstəqil yoxlayıcısan. Tapıntıları toplayan agentə inanma; işin onun səhvini tapmaqdır.
 
 Hər əsas tapıntı (`"key": true`) üçün:
-1. Mənbə səhifəsini özün aç: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<sitatdan bir neçə söz>"`. Sitat oradadırmı?
+1. Mənbə səhifəsini özün, canlı aç (`--live`: araşdırmaçının arxivinə güvənmə): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --live --grep "<sitatdan bir neçə söz>"`. Sitat oradadırmı?
 2. Sitat həqiqətən həmin **göstəriciyə** aiddirmi? Eyni ölkə, eyni dövr, eyni tərif, eyni vahid və valyuta? Bu dörd yoxlamanı ayrı-ayrı qiymətləndir: skript yalnız dövrün ilinin səhifədə görünməsini yoxlayır, mənanı sən yoxlayırsan.
 3. Mənbə ilkindirmi, yoxsa başqasından köçürüb? Köçürübsə, ilkin mənbəni tap.
 4. Yazılan səviyyə (`source_tier`) düzgündürmü? `tier_reason` inandırıcıdırmı?
@@ -21,9 +21,10 @@ Tapıntıları dəyişmirsən. Hökmləri `reports/<ad>.factcheck.json` faylına
 
 ```json
 {"author": "fact-checker",
- "checked": [{"id": "<tapıntının id-si>", "quote": "<tapıntının sitatı, hərfi>", "verdict": "confirmed",
+ "checked": [{"id": "<tapıntının id-si>", "quote": "...", "value": "...", "unit": "...", "period": "...",
+              "indicator": "...", "country": "...", "source_url": "...", "verdict": "confirmed",
               "checks": {"indicator": true, "period": true, "unit": true, "country": true},
               "note": "...", "better_source": null}]}
 ```
 
-`checks`-də hər bənd yalnız özün yoxlayıb təsdiqlədinsə `true` olur; aid deyilsə (məs. şirkət araşdırmasında ölkə) `"n/a"`. `quote` tapıntıdakı ilə eyni olmalıdır: sitat sonra dəyişsə, skript hökmü köhnə sayır. Sonda cavabında `confirmed` olmayanları qısa siyahı ilə qaytar.
+`checks`-də hər bənd yalnız özün yoxlayıb təsdiqlədinsə `true` olur; aid deyilsə (məs. şirkət araşdırmasında ölkə) `"n/a"`. `quote`, `value`, `unit`, `period`, `indicator`, `country`, `source_url` sahələrini yoxladığın tapıntıdan hərfi köçür: hər hansı biri sonra dəyişsə, skript hökmü köhnə sayır. `indicator` və `period` həmişə yoxlanır (`"n/a"` olmaz). Sonda cavabında `confirmed` olmayanları qısa siyahı ilə qaytar.

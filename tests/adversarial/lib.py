@@ -50,7 +50,7 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
         for i, f in enumerate(findings):
             if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and not f.get("id"):
                 f["id"] = "k%d" % i
-        fc = [{"id": f["id"], "quote": f.get("quote"), "verdict": "confirmed", "checks": {k: True for k in ("indicator", "period", "unit", "country")}}
+        fc = [dict({k: f.get(k) for k in ("quote", "value", "unit", "period", "indicator", "country", "source_url")}, id=f["id"], verdict="confirmed", checks={k: True for k in ("indicator", "period", "unit", "country")})
               for f in findings if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and isinstance(f.get("quote"), str)]
         (d / (name + ".factcheck.json")).write_text(json.dumps({"author": "fact-checker", "checked": fc}, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".findings.json")).write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")

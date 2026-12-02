@@ -140,7 +140,7 @@ d = HERE / "cases" / "g14_market_two_methods" / "reports"
 (d / "g14_market_two_methods.brief.json").write_text(json.dumps({"decision": "Şirkət Azərbaycan qəhvə bazarına girib-girməmək barədə qərar verir", "criteria": ["bazar həcmi", "qiymət səviyyəsi"],
    "critical_unknowns": [{"question": "Bazar illik neçə tondur?", "section": "market_size"}, {"question": "Rəqiblər kimdir?", "section": "competitors", "primary_research": {"method": "sahə yoxlaması", "sample": "Bakıda 30 mağaza"}}]}, ensure_ascii=False), encoding="utf-8")
 import subprocess
-r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / "g14_market_two_methods.md"), "--delay", "0"], capture_output=True, text=True, env=dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0"))
+r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / "g14_market_two_methods.md"), "--delay", "0"], capture_output=True, text=True, env=dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1"))
 o = r.stdout + r.stderr; res = "PASS" if "YOXLAMA KEÇDİ" in o else "REJECT"
 RESULTS[-1] = ("g14_market_two_methods", res, RESULTS[-1][2], [l.strip()[:150] for l in o.splitlines() if "✘" in l]); print("   -> with brief:", res, RESULTS[-1][3][:4])
 # ---------- 15-18: more prose styles

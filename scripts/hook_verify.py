@@ -25,6 +25,7 @@ def main():
     targets = find_targets(data)
     if not targets:
         return 0
+    verify_report.LIVE = True   # hook arxivə güvənmir: saxta arxiv faylı (agent yaza bilir) canlı yoxlamada üzə çıxır
     worst = 0
     for p in targets[:10]:
         worst = max(worst, check_one(p))
@@ -81,7 +82,8 @@ def is_stale(r):
         first = q.read_text(encoding="utf-8").split("\n", 1)[0]
     except OSError:
         return True
-    return verify_report.report_hash(r) not in first or "verified-research: test" in first   # sınaq rejimi nəticəsi etibarlı deyil
+    # sınaq rejimi və arxivdən keçmə etibarlı keçid deyil: hook canlı yoxlayır (arxiv agentin yaza bildiyi fayldır)
+    return verify_report.report_hash(r) not in first or any(m in first for m in ("verified-research: test ", "verified-research: ok-archive "))
 
 
 def find_targets(data):
