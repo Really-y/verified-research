@@ -1348,10 +1348,10 @@ def check_src(R, src, findings, md):
     t = drop_comments(t)
     t = F_TOKEN.sub(" ", t)
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)   # sözləri saxla: "{{n:15 mart}} 2025" ili tanınsın
-    t = re.sub(r"\b(?:[A-Z][A-Za-z]*-?\d{1,4}|[A-Z]+\d[A-Z]+|\d[GK])\b", " ", t)   # adlar: G20, COVID-19, B2B, 5G
     t = re.sub(r"\b\d{1,2}\.\d{1,2}\.((?:19|20)\d{2})\b", r" \1 il", t)           # 15.03.2025
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
     t = re.sub(r"https?://\S+|\bwww\.\S+", " ", t)
+    t = re.sub(r"\b(?:[A-Z][A-Za-z]*-?\d{1,4}|[A-Z]+\d[A-Z]+|\d[GK])\b", " ", t)   # adlar: G20, COVID-19, B2B, 5G
     t = re.sub(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)                     # ISO tarix
     t = re.sub(r"\b((?:19|20)\d{2})\s*[/\u2013-]\s*(?:19|20)?\d{2}\b", r"\1 il", t)       # 2024/25, 2024-2026
     t = re.sub(r"(?m)^\[\^?\d{1,3}\]:|\[\^?\d{1,3}\](?!\()", " ", t)                  # [1] istinadları
