@@ -16,9 +16,12 @@ Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 ## Token rejimi (standart yol)
 Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın mənbəyini `reports/<ad>.src.md` faylına yaz və rəqəmləri token ilə qoy:
 - `{{f:<id>}}`: `findings.json`-dakı tapıntının `value`-su (tapıntıya `"id": "<id>"` sahəsi əlavə et). Təxmin tapıntısının tokeni olan sətrə `(TƏXMİN)` avtomatik əlavə olunur.
-- `{{n:<mətn>}}`: kəmiyyət olmayan rəqəm (versiya, standart, maddə, tarix: `{{n:ISO 9001}}`, `{{n:15 mart}}`). İçində kəmiyyət olsa rədd edilir; `quality.md` bunları insanın baxması üçün sadalayır.
+- `{{fu:<id>}}`: dəyər + tapıntının `unit`-i (`{{fu:pay}}` → `12,5%`, `{{fu:gdp}}` → `108,4 mlrd lari`). Vahidi əl ilə yazmaqdan təhlükəsizdir.
+- `{{y:<il/tarix>}}`: il, dövr və tarix (`{{y:2025}}-ci il`, `{{y:Q3 2025}}`, `{{y:2024/25}}`, `{{y:15 mart 2025}}`, `{{y:15.03.2025}}`). İl olmayan mətn, arxasında vahid/isim sayı ("{{y:2025}} mağaza") və ya qabağında say sözü ("təxminən {{y:1950}}") rədd edilir.
+- `{{n:<mətn>}}`: ad, versiya, standart, maddə (`{{n:ISO 9001}}`, `{{n:G20}}`, `{{n:COVID-19}}`, `{{n:maddə 12}}`). İçində kəmiyyət olsa rədd edilir; `quality.md` bunları insanın baxması üçün sadalayır.
+- `{{key_table}}` (və ya `{{key_table:en}}`/`ru`/`tr`): ayrıca sətirdə yazılır; `"key": true` olan tapıntılardan Əsas rəqəmlər cədvəlini (göstərici, dəyər+vahid, dövr, mənbə linki) özü yaradır. Cədvəli əl ilə yazmaq əvəzinə bunu işlət.
 - Kəmiyyəti sözlə yazma və tokenin yanında sözlə təkrarlama ("altmış iki faiz", "eight to nine million"): rədd edilir. Faiz tapıntısını miqyas sözü ilə (`{{f:pay}} milyon`) yazma.
-- Tokensiz yalnız illər (`2025-ci il`), ISO tarixlər və siyahı/başlıq nömrələri qala bilər. Qalan hər rəqəm rədd edilir.
+- Tokensiz yalnız ISO tarixlər (`2026-03-31`), istinad nömrələri (`[1]`), siyahı və başlıq nömrələri qala bilər. İllər də daxil olmaqla qalan hər rəqəm rədd edilir.
 
 Sonra `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_report.py" reports/<ad>.src.md` işə sal: `<ad>.md`-ni yaradır. `<ad>.md`-ni əl ilə dəyişmə: skript onu `src.md`-nin render nəticəsi ilə müqayisə edir. `src.md` yoxdursa köhnə rejim (aşağıdakı qaydalar) işləyir.
 

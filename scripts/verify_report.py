@@ -1358,6 +1358,18 @@ SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json",
 # qayda sadədir: mənbə mətnində token xaricində rəqəm olmur (il, ISO tarix, siyahı nömrəsi istisna).
 F_TOKEN = re.compile(r"\{\{\s*f\s*:\s*([\w.-]+)\s*\}\}")
 N_TOKEN = re.compile(r"\{\{\s*n\s*:\s*([^{}\n]{1,80}?)\s*\}\}")
+FU_TOKEN = re.compile(r"\{\{\s*fu\s*:\s*([\w.-]+)\s*\}\}")          # dəyər + vahid tapıntıdan
+Y_TOKEN = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")       # il, dövr, tarix
+KT_TOKEN = re.compile(r"\{\{\s*key_table(?:\s*:\s*(\w+))?\s*\}\}")   # əsas rəqəmlər cədvəli tapıntılardan
+_MON = (r"yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|"
+        r"august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|январ\w*|феврал\w*|"
+        r"март\w*|апрел\w*|ма[йя]|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*|ocak|şubat|nisan|mayıs|"
+        r"haziran|temmuz|ağustos|eylül|ekim|kasım|aralık")
+DATE_OK = re.compile(r"(?i)(?:(?:Q[1-4]|H[12]|IV|I{1,3})\s+|\d{1,2}\.?\s*(?:%s)\w*\s+|(?:%s)\w*\s+(?:\d{1,2},?\s+)?|\d{1,2}[./]\d{1,2}[./])?"
+                     r"(?:19|20)\d{2}(?:\s*[/–-]\s*(?:19|20)?\d{2}|-\d{2}(?:-\d{2})?)?" % (_MON, _MON))
+YEAR_COUNT_BEFORE = re.compile(r"(?i)\b(?:cəmi|təxminən|about|around|over|approximately|total|около|всего|более|yaklaşık|toplam)\s*$|~\s*$")
+KT_HEAD = {"az": ("Göstərici", "Dəyər", "Dövr", "Mənbə", "hesablama"), "en": ("Indicator", "Value", "Period", "Source", "calculation"),
+           "ru": ("Показатель", "Значение", "Период", "Источник", "расчёт"), "tr": ("Gösterge", "Değer", "Dönem", "Kaynak", "hesaplama")}
 
 
 _NW = (r"(?:bir|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|qırx|əlli|altmış|yetmiş|səksən|doxsan|yüz|min"
@@ -1416,6 +1428,24 @@ def check_factcheck(R, stem, findings):
     return ok, len(keyf)
 
 
+def key_table(findings, lang="az"):
+    """Əsas tapıntılardan cədvəl: göstərici, dəyər+vahid, dövr, mənbə linki (təxmin üçün TƏXMİN işarəsi)."""
+    h = KT_HEAD.get(lang, KT_HEAD["en"])
+    rows = ["| %s |" % " | ".join(h[:4]), "|---|---|---|---|"]
+    cell = lambda x: re.sub(r"\s+", " ", str(x or "")).replace("|", "/").strip()
+    for f in findings:
+        if not (isinstance(f, dict) and f.get("key")):
+            continue
+        u = (_str(f.get("unit")) or "").strip()
+        val = cell(f.get("value")) + ("" if not u else ("%" if u == "%" else " " + cell(u)))
+        if f.get("type") == "estimate":
+            val += " (TƏXMİN)"
+        url = _str(f.get("source_url")) or ""
+        src = "[%s](%s)" % (host_of(url) or url, url) if url else h[4]
+        rows.append("| %s | %s | %s | %s |" % (cell(f.get("indicator")), val, cell(f.get("period")), src))
+    return "\n".join(rows)
+
+
 def render_src(src, findings):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
@@ -1430,8 +1460,19 @@ def render_src(src, findings):
             if f.get("type") == "estimate":
                 est.append(1)
             return str(f.get("value", ""))
-        ln2 = F_TOKEN.sub(sub_f, ln)
+        kt = KT_TOKEN.search(ln)
+        if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
+            out.append(key_table(findings, kt.group(1) or "az"))
+            continue
+        def sub_fu(m):
+            v = sub_f(m)
+            f = by_id.get(m.group(1))
+            u = (_str(f.get("unit")) or "").strip() if f else ""
+            return v + ("" if not u else ("%" if u == "%" else " " + u))
+        ln2 = FU_TOKEN.sub(sub_fu, ln)
+        ln2 = F_TOKEN.sub(sub_f, ln2)
         ln2 = N_TOKEN.sub(lambda m: m.group(1), ln2)
+        ln2 = Y_TOKEN.sub(lambda m: m.group(1), ln2)
         if est and not any(k in ln2 for k in EST_MARKS):
             ln2 = ln2.rstrip() + " (TƏXMİN)" if not ln2.rstrip().endswith("|") else re.sub(r"\s*\|\s*$", " (TƏXMİN) |", ln2)
         out.append(ln2)
@@ -1447,7 +1488,23 @@ def check_src(R, src, findings, md):
         R.bad("HESABAT MƏNBƏDƏN YARADILMAYIB: <ad>.md <ad>.src.md-nin render nəticəsi ilə eyni deyil. "
               "Hesabatı əl ilə dəyişmə; src.md-ni düzəlt və render_report.py-ni işə sal")
     nonq = []
-    plain = F_TOKEN.sub("\x00", src)   # {{f:}} yerinə işarə: {{n:}}-in qonşusu tokendirsə görünsün
+    plain = FU_TOKEN.sub("\x00", F_TOKEN.sub("\x00", src))   # {{f:}} yerinə işarə: {{n:}}/{{y:}}-in qonşusu tokendirsə görünsün
+    # {{y:}}: yalnız il/dövr/tarix; arxasında vahid, qabağında say sözü və ya başqa rəqəmə yapışıq ola bilməz
+    for m in Y_TOKEN.finditer(plain):
+        body = m.group(1).strip()
+        before = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()])))
+        after = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
+        why = None
+        if not DATE_OK.fullmatch(body):
+            why = "İL VƏ YA TARİX DEYİL"
+        elif QUANTITY_AFTER.match(after) or _SCALE_RE.match(after):
+            why = "ARXASINDA VAHİD (il kimi yazılmış say)"
+        elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before):
+            why = "QABAĞINDA SAY SÖZÜ VƏ YA VAHİD"
+        elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after):
+            why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
+        if why:
+            R.bad("{{y:}} %s: \"%s\". {{y:}} yalnız il, dövr və tarix üçündür; kəmiyyət {{f:id}} ilə yazılır" % (why, body))
     for m in N_TOKEN.finditer(plain):
         raw = m.group(1)
         body = to_ascii(raw)
@@ -1487,14 +1544,12 @@ def check_src(R, src, findings, md):
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = F_TOKEN.sub(" ", t)
-    t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)   # sözləri saxla: "{{n:15 mart}} 2025" ili tanınsın
-    t = re.sub(r"\b\d{1,2}\.\d{1,2}\.((?:19|20)\d{2})\b", r" \1 il", t)           # 15.03.2025
+    t = KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))
+    t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
+    t = Y_TOKEN.sub(" ", t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
     t = re.sub(r"https?://\S+|\bwww\.\S+", " ", t)
-    t = re.sub(r"\b(?:[A-Z][A-Za-z]*-?\d{1,4}|[A-Z]+\d[A-Z]+|\d[GK])\b", " ", t)   # adlar: G20, COVID-19, B2B, 5G
     t = re.sub(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)                     # ISO tarix
-    t = re.sub(r"\b((?:19|20)\d{2})\s*[/\u2013-]\s*(?:19|20)?\d{2}\b", r"\1 il", t)       # 2024/25, 2024-2026
     t = re.sub(r"(?m)^\[\^?\d{1,3}\]:|\[\^?\d{1,3}\](?!\()", " ", t)                  # [1] istinadları
     t = re.sub(r"[\u00b2\u00b3\u00b9\u2070-\u209f]", " ", t)                                  # m², CO₂
     t = re.sub(r"(?m)^(#+[ \t]*)\d{1,2}(?:\.\d{1,2})+\.?(?=\s)|^(#+[ \t]*)\d{1,2}[.)](?=\s)", r"\1\2 ", t)  # başlıq nömrəsi: "1." və ya "2.1"
@@ -1511,17 +1566,10 @@ def check_src(R, src, findings, md):
     t = re.sub(r"(?m)^\s*\|?[\s:|-]+\|?\s*$", " ", t)                         # cədvəl ayırıcısı
     ta = to_ascii(t)
     bad = []
-    YEAR_OK_AFTER = re.compile(r"(?i)-?(?:ci|cı|cu|cü|c[iıuü]\s|[iıuü]n(?:c[iıuü])?)\b|\s*(?:il|ildə|ilin|year|yıl|год|г\.)|[-\s]*(?:d[əa]n|d[əa])\s+(?:bəri|beri|başlayaraq|etibarən|sonra|əvvəl)|-?(?:y?[əa])\s+(?:qədər|kimi)|\s*[)\]|]|\s*$", re.M)
-    YEAR_OK_BEFORE = re.compile(r"(?i)(?:\b(?:in|since|by|until|from|to|the|this|that|its|their|as|of|at|for|during|after|before|pre|post|mid|early|late|fiscal|fy|bu|həmin|ötən|year|il|ili|ilin|ildə|q|h|rüb|quarter|квартал|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|august|september|october|november|december|в|с|до|году?)|[(\[\u2013-]|^)\s*$")
-    YEAR_COUNT_BEFORE = re.compile(r"(?i)\b(?:cəmi|ceмi|təxminən|texminen|about|around|over|approximately|total|около|всего|более|~)\s*$")
+    # müstəqil Fable tənqidi (#3): il heuristikaları özü regex yarışı idi ("the 2025 rush" yanlış rədd, "2000-dən çox" keçid);
+    # indi tokensiz heç bir rəqəm qalmır: il/tarix {{y:}}, ad/versiya {{n:}}, kəmiyyət {{f:}}
     for m in re.finditer(r"\d+(?:[.,]\d+|[\u00a0 ]\d{3}(?!\d))*", ta):
-        r = m.group().strip()
-        pre = ta[max(0, m.start() - 20):m.start()].split("\n")[-1]
-        year = re.fullmatch(r"(?:19|20)\d{2}", r) and not QUANTITY_AFTER.match(ta, m.end()) and not _SCALE_RE.match(ta, m.end()) \
-            and not QUANTITY_BEFORE.search(ta[max(0, m.start() - 4):m.start()]) and not YEAR_COUNT_BEFORE.search(pre) \
-            and (YEAR_OK_AFTER.match(ta, m.end()) or YEAR_OK_BEFORE.search(pre))
-        if not year:
-            bad.append(r)
+        bad.append(m.group().strip())
     # yazı ilə rəqəm + faiz/miqyas/valyuta: "altmış iki faiz", "sixty-two percent", "on beş milyon manat"
     quotes = " ".join((_str(f.get("quote")) or "").lower() for f in findings if isinstance(f, dict))
     for m in SPELLED_Q.finditer(t):
@@ -1532,7 +1580,7 @@ def check_src(R, src, findings, md):
             continue   # mənbənin öz sözləri ("eight to nine million tenge")
         R.bad("YAZI İLƏ RƏQƏM src.md-də: \"%s\". Kəmiyyəti sözlə təkrarlama; yalnız {{f:id}} işlət" % g)
     for r in sorted(set(bad))[:30]:
-        R.bad("TOKENSİZ RƏQƏM src.md-də: %s. Kəmiyyəti {{f:id}}, qeyri-kəmiyyət rəqəmi (versiya, maddə, tarix) {{n:...}} ilə yaz" % r)
+        R.bad("TOKENSİZ RƏQƏM src.md-də: %s. Kəmiyyəti {{f:id}} və ya {{fu:id}}, ili/tarixi {{y:...}}, ad/versiya/maddəni {{n:...}} ilə yaz" % r)
     return nonq
 
 
