@@ -315,6 +315,29 @@ def trivial(n):
     return bool(re.fullmatch(r"\d", n) or re.fullmatch(r"(19|20)\d{2}", n))
 
 
+_NUM_WORDS = {}
+for _lang in ("zero one two three four five six seven eight nine ten eleven twelve",
+              "sıfır bir iki üç dörd beş altı yeddi səkkiz doqquz on on_bir on_iki",
+              "ноль один два три четыре пять шесть семь восемь девять десять одиннадцать двенадцать",
+              "sıfır bir iki üç dört beş altı yedi sekiz dokuz on on_bir on_iki"):
+    for _i, _w in enumerate(_lang.split()):
+        _NUM_WORDS[_w.replace("_", " ")] = str(_i)
+
+
+def word_number(v):
+    """Sözlə yazılmış kiçik say ("three", "beş") -> "3"; deyilsə dəyişmir (mənbədə rəqəm sözlə yazıla bilər)."""
+    return _NUM_WORDS.get(re.sub(r"\s+", " ", str(v or "")).strip().lower(), v)
+
+
+UNIT_SCALE = [(r"\b(?:min|thousand|тыс|bin)\b", 1e3), (r"\b(?:mln|million|milyon|млн)\b", 1e6),
+              (r"\b(?:mlrd|milyard|billion|bn|млрд|milyar)\b", 1e9), (r"\b(?:trln|trillion|трлн|trilyon)\b", 1e12)]
+
+
+def unit_scales(unit):
+    """Vahiddəki miqyas sözü: "mln lari" -> 1e6 (value 287, value_num 287000000 eyni dəyərdir)."""
+    return [k for rx, k in UNIT_SCALE if re.search(rx, str(unit or ""), re.I)]
+
+
 def sig_digits(x):
     """Əhəmiyyətli rəqəmlər: '58 997,7' və 58997700000 eyni nəticəni verir."""
     if isinstance(x, float):
@@ -1387,7 +1410,7 @@ def check_estimate(R, name, f, md, findings, st):
         return
     vn0 = f.get("value_num")
     if isinstance(vn0, (int, float)) and not isinstance(vn0, bool):
-        nv = raw_numbers(str(f.get("value", "")))
+        nv = raw_numbers(str(word_number(f.get("value", ""))))
         cv = [float(c) for c in canon(nv[0])] if len(nv) == 1 else []
         if re.match(r"^\s*[≈~∼]?\s*[-−–]\s*\d", str(f.get("value", ""))):
             cv = [-x for x in cv]   # "-0,6" -> -0.6 (işarə itirdi)
@@ -1395,7 +1418,7 @@ def check_estimate(R, name, f, md, findings, st):
         half0 = 0.5 * 10 ** -(len(dec0.group(1)) if dec0 else 0)
         # value_num daha dəqiq ola bilər: "174,8" və 174.8252 -> yazılışın yarım vahidi daxilində
         if cv and not any(abs(float(vn0) - x * s_) <= max(half0 * abs(s_), 1e-6 * abs(x * s_)) + 1e-9
-                          for x in cv for s_ in (1.0, 100.0, 0.01)):
+                          for x in cv for s_ in [1.0, 100.0, 0.01] + unit_scales(f.get("unit"))):
             R.bad("value_num DƏYƏRLƏ UYĞUN DEYİL: %s (%s və %s)" % (name, f.get("value"), vn0))
     def all_nums(v):
         out = []
@@ -1606,6 +1629,19 @@ def stray_field_digits(text):
     return re.findall(r"\d+(?:[.,]\d+)?", t)
 
 
+CODE_BEFORE = re.compile(r"(?:\b(?:m|maddə|madde|art|article|статья|ст|HS|NACE|ISIC|KVED|OKVED|SITC|CN|TN VED|ТН ВЭД|bənd|§)\.?\s*)$", re.I)
+
+
+def field_digit_ok(d, text, f):
+    """Sahədəki rəqəm iddia deyil: maddə/kod nömrəsidir ("m. 98", "HS 0901") və ya tapıntının öz sitatında var ("1 iş günü")."""
+    t = str(text or "")
+    for m in re.finditer(r"(?<![\d.,])" + re.escape(d) + r"(?![\d])", t):
+        if CODE_BEFORE.search(t[:m.start()]):
+            return True
+    src = " ".join(str(f.get(k) or "") for k in ("quote", "context"))
+    return bool(re.search(r"(?<![\d.,])" + re.escape(d) + r"(?![\d]|[.,]\d)", src))
+
+
 def key_table(findings, lang="az"):
     """Əsas tapıntılardan cədvəl: göstərici, dəyər+vahid, dövr, mənbə linki (təxmin üçün TƏXMİN işarəsi)."""
     h = KT_HEAD.get(lang, KT_HEAD["en"])
@@ -1645,10 +1681,10 @@ def render_src(src, findings):
             for f in findings:
                 if isinstance(f, dict) and f.get("key"):
                     for k in ("indicator", "unit", "period"):
-                        bad = stray_field_digits(f.get(k))
+                        bad = [d for d in stray_field_digits(f.get(k)) if not field_digit_ok(d, f.get(k), f)]
                         if bad:
                             errs.append("TAPINTI SAHƏSİNDƏ MƏNBƏSİZ RƏQƏM: %s \"%s\" (%s). Sahədə yalnız söz, il və tarix olsun; "
-                                        "rəqəm ayrıca tapıntıdır" % (k, f.get(k), ", ".join(bad)))
+                                        "rəqəm ayrıca tapıntıdır (maddə/kod nömrəsi və tapıntının öz sitatındakı rəqəm qəbul olunur)" % (k, f.get(k), ", ".join(bad)))
             out.append(key_table(findings, kt.group(1) or "az"))
             continue
         def sub_fu(m):
@@ -1992,7 +2028,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             R.bad("DÖVR YOXDUR: %s. Hər fakt üçün period yaz (il, rüb, tarix)" % name)
         years = [int(y) for y in re.findall(r"(?:19|20)\d{2}", per)]
         years += [int(y[:2] + z) for y, z in re.findall(r"((?:19|20)\d{2})/(\d{2})\b", per)]   # maliyyə ili 2023/24
-        if years and max(years) < today().year - STALE_YEARS:
+        in_force = re.search(r"qüvvədə|in force|действу|yürürlükte|en vigor|in kraft", per, re.I)   # qüvvədəki qanunun qəbul tarixi köhnə data deyil
+        if years and max(years) < today().year - STALE_YEARS and in_force:
+            st["stale"].append("%s (%s): qüvvədə olan sənəd, qəbul tarixi köhnədir" % (name, f.get("period")))
+        elif years and max(years) < today().year - STALE_YEARS:
             if not str(f.get("stale_note", "")).strip():
                 R.bad("KÖHNƏ DATA İŞARƏLƏNMƏYİB: %s, dövr %s. Daha yenisini axtar; yoxdursa stale_note yaz "
                       "(harada axtardın və niyə yenisi yoxdur)" % (name, f.get("period")))
@@ -2037,10 +2076,19 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             if not (c_ok and c_tier):
                 continue
             a, b = f.get("value_num"), c.get("value_num")
+            txt = lambda v: re.sub(r"\W+", " ", str(word_number(v) or "")).strip().casefold()
+            if not re.search(r"\d", txt(f.get("value"))) and not re.search(r"\d", txt(c.get("value"))) and txt(f.get("value")):
+                # mətn faktı ("Axis Towers", "Sarda Group"): ədəd yoxdur, dəyərlər eyni olmalıdır
+                if txt(f.get("value")) != txt(c.get("value")):
+                    R.bad("TƏSDİQ DƏYƏRİ FƏRQLİDİR: %s (%s və %s)" % (lab, f.get("value"), c.get("value")))
+                    continue
+                good_corr += 1
+                corr_tiers.append(c_tier)
+                continue
             if not isinstance(a, (int, float)) or not isinstance(b, (int, float)):
                 R.bad("MÜQAYİSƏ MÜMKÜN DEYİL: %s, hər iki mənbədə value_num (eyni vahiddə ədəd) lazımdır" % lab)
                 continue
-            if sig_digits(b) != sig_digits(c.get("value")):
+            if sig_digits(b) != sig_digits(word_number(c.get("value"))):
                 R.bad("value_num DƏYƏRLƏ UYĞUN DEYİL: %s (%s və %s)" % (lab, c.get("value"), b))
                 continue
             diff = abs(a - b) / abs(a) if a else (0.0 if b == 0 else 1.0)
@@ -2054,7 +2102,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 continue
             good_corr += 1
             corr_tiers.append(c_tier)
-        if isinstance(f.get("value_num"), (int, float)) and sig_digits(f["value_num"]) != sig_digits(f.get("value")):
+        if isinstance(f.get("value_num"), (int, float)) and sig_digits(f["value_num"]) != sig_digits(word_number(f.get("value"))):
             R.bad("value_num DƏYƏRLƏ UYĞUN DEYİL: %s (%s və %s)" % (name, f.get("value"), f["value_num"]))
 
         # əsas rəqəm qaydası
