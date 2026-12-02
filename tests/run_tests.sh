@@ -86,6 +86,7 @@ check() { # ad, gözlənilən kod, gözlənilən mətn
   [ -f "reports/$1.coverage.json" ] || [ "$1" = nocoverage ] || cp default.coverage.json "reports/$1.coverage.json"
   [ -f "reports/$1.critique.json" ] || [ "$1" = nocritique ] || cp default.critique.json "reports/$1.critique.json"
   [ -f "reports/$1.brief.json" ] || [ "$1" = nobrief ] || cp default.brief.json "reports/$1.brief.json"
+  [ -f "reports/$1.factcheck.json" ] || [ "$1" = nofactcheck ] || python3 "$ROOT/tests/make_factcheck.py" "reports/$1.findings.json"
   if [ -f "reports/$1.md" ] && [ "$1" != noheading ] && ! grep -q "^## Tənqid və əks mövqe" "reports/$1.md"; then
     printf '\n## Tənqid və əks mövqe\nƏn zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər (rədd edildi, rəqibin payı kiçikdir), bazar həcmi tək media mənbəyinə söykənir (qəbul edildi, rəsmi mənbə əlavə olundu), mövsümilik nəzərə alınmayıb (qismən).\n' >> "reports/$1.md"
   fi
@@ -117,7 +118,7 @@ exp "uydurma hesabat, cəhd 3"   "$(hook "$W/reports/fabricated.md")" 2
 grep -q "LİMİT" "$W/err" && echo "KEÇDİ   3-cü cəhddə dayanma təlimatı verilir" || { echo "UĞURSUZ limit mesajı yoxdur"; FAIL=1; }
 
 # real sınaqda tapıldı (biznes): tənqiddən əvvəlki qaralamalar cəhd limitini doldururdu
-cp reports/good.md reports/draft.md; cp reports/good.findings.json reports/draft.findings.json; cp default.coverage.json reports/draft.coverage.json; cp default.brief.json reports/draft.brief.json
+cp reports/good.md reports/draft.md; cp reports/good.findings.json reports/draft.findings.json; cp default.coverage.json reports/draft.coverage.json; cp default.brief.json reports/draft.brief.json; python3 "$ROOT/tests/make_factcheck.py" reports/draft.findings.json
 for i in 1 2 3 4; do r=$(hook "$W/reports/draft.md"); done
 exp "tənqidsiz qaralama, 4-cü yazılış" "$r" 2
 grep -q "cəhd sayılmadı" "$W/err" && ! grep -q "LİMİT" "$W/err" && [ ! -f reports/.draft.attempts ] \
@@ -256,7 +257,7 @@ check badheading 1 "Əsas rəqəmlər bölməsi yoxdur"
 echo "--- mənbə keyfiyyəti, çarpaz təsdiq, köhnəlik, əhatə"
 # iki "müstəqil" mənbə: 127.0.0.1 və localhost fərqli host sayılır
 cat > site/media.html << 'EOF'
-<html><body><p>Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır.</p></body></html>
+<html><body><h1>2025</h1><p>Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır.</p></body></html>
 EOF
 cat > site/agency.html << 'EOF'
 <html><body><p>Rəsmi məlumata görə bazarın həcmi 495 milyon manat olmuşdur.</p>
@@ -491,7 +492,7 @@ cat > site/spa.html << 'EOF'
 <html><head><script src="/app.js"></script></head><body><div id="root"></div><noscript>Enable JavaScript</noscript></body></html>
 EOF
 cat > site/next.html << 'EOF'
-<html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"t":"Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır."}}</script></body></html>
+<html><body><div id="__next"></div><script id="__NEXT_DATA__" type="application/json">{"props":{"y":"2025","t":"Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır."}}</script></body></html>
 EOF
 q spa  "[{$(sed 's#/media.html#/spa.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq mənbəyi\"}]"
 q next "[{$(sed 's#/media.html#/next.html#' <<< "$P"),\"source_tier\":1,\"tier_reason\":\"sınaq mənbəyi\"}]"
@@ -504,7 +505,7 @@ sed 's/^## Key figures/## Chiffres clés <!-- key-figures -->/' reports/en.md > 
 check frmark 0 "YOXLAMA KEÇDİ"
 # ardıcıl tam ədədlər: dəyər yalnız bir hissədir, insan baxmalıdır
 cat > site/pop.html << 'EOF'
-<html><body><p>Əhalinin sayı 10 180 812 nəfər olmuşdur.</p></body></html>
+<html><body><h1>2025</h1><p>Əhalinin sayı 10 180 812 nəfər olmuşdur.</p></body></html>
 EOF
 cat > reports/seq.findings.json << EOF
 [{"indicator":"Əhali","value":"10 180","value_num":10180,"unit":"min","period":"2025","source_url":"$B/pop.html","quote":"Əhalinin sayı 10 180 812 nəfər olmuşdur.","type":"fact","source_tier":1,"tier_reason":"sınaq mənbəyi","key":true}]

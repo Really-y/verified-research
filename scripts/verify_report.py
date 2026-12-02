@@ -1053,6 +1053,43 @@ class Run:
             return False
         return True
 
+    def check_period(self, label, f):
+        """Dövrün ili sitatda, `context`-də və ya səhifədə sitatın yaxınlığında görünməlidir (müstəqil Fable tənqidi:
+        "2024, USD" yazılmış tapıntı 2023-cü ilin sətrini sitat gətirəndə keçirdi)."""
+        years = sorted(set(re.findall(r"(?:19|20)\d{2}", str(f.get("period", "")))))
+        if not raw_numbers(str(f.get("value", ""))) or not years or max(int(y) for y in years) >= today().year or \
+                re.search(r"(?i)qüvvə|in force|current|cari|действ|redaksiya|version|edition|\bc\.|circa|təxmin|approx", str(f.get("period"))):
+            return   # cari il: qiymət, qanun "qüvvədə", baxış tarixi; səhifə ili yazmır (real hesabatlarda yanlış rədd)
+        status, text, note, raw = self.page(f.get("source_url", ""))
+        if status != 200 or note:
+            return
+        q = to_ascii(str(f.get("quote", "")))
+        ctx = _str(f.get("context"))
+        if ctx:
+            if not quote_in_text(ctx, text, glue=not raw):
+                self.bad("KONTEKST SƏHİFƏDƏ TAPILMADI: %s, context: \"%s\" (səhifədən hərfi köçür)" % (label, ctx[:100]))
+                return
+            q += " " + to_ascii(ctx)
+        tn = re.sub(r"\s+", " ", to_ascii(text).replace(CELL, " "))
+        qn = re.sub(r"\s+", " ", q.replace(CELL, " ")).strip()
+        pos = -1
+        for n in (60, 30, 15):
+            pos = tn.find(qn[:n]) if len(qn) >= 12 else -1
+            if pos >= 0:
+                break
+        near = tn[max(0, pos - 3000):pos + len(qn) + 3000] if pos >= 0 else tn + " " + to_ascii(raw or "")   # sitat tapılmasa bütün səhifə və skript datası
+
+        def shown(y, s):
+            return re.search(r"(?<!\d)%s(?!\d)" % y, s) or re.search(r"(?<![\w.,])(?:'|’|I{1,3}\s|IV\s|Q[1-4]\s?|H[12]\s?|\d{2}/)%s(?!\d)" % y[2:], s)
+        rel = re.search(r"(?i)əvvəlki il|ötən il|keçən il|previous year|prior year|a year earlier|year before|last year|годом ранее|"
+                        r"прошл\w* год|предыдущ\w* год|geçen yıl|önceki yıl|bir önceki", q)   # nisbi ifadə sitatın özündə olmalıdır
+        if rel and any(shown(str(int(y) + 1), q) or shown(str(int(y) + 1), near) for y in years):
+            return   # "2025-ci ildə ... (əvvəlki il 5,6)": il nisbi ifadə ilə verilib
+        if not any(shown(y, q) or shown(y, near) for y in years):
+            self.bad("DÖVR MƏNBƏDƏ GÖRÜNMÜR: %s, dövr \"%s\". Sitatda və səhifədə sitatın yaxınlığında bu il yoxdur. "
+                     "Rəqəm başqa ilə aid ola bilər; ili göstərən mətni (cədvəl başlığı) səhifədən hərfi `context` sahəsinə yaz"
+                     % (label, f.get("period")))
+
     def check_tier(self, label, item):
         """Səviyyəni yoxlayır; (səviyyə, 'siyahı'|'əsaslandırma') və ya (None, None)."""
         t = item.get("source_tier")
@@ -1314,7 +1351,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json")
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -1330,6 +1367,53 @@ _NW = (r"(?:bir|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|q�
        r"|два|три|пять|десять|двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)")
 SPELLED_Q = re.compile(r"(?i)(?<![\w-])%s(?:[\s-]+(?:and\s+)?%s)*\s+(?:faiz|percent|per cent|процент\w*|yüzde|milyon\w*|milyard\w*|million\w*|billion\w*|trillion\w*|mln|mlrd"
                        r"|миллион\w*|миллиард\w*|manat|dollar\w*|lari|tenge|euro|avro|rubl\w*|lira)(?![\w])" % (_NW, _NW))
+
+
+FC_CHECKS = ("indicator", "period", "unit", "country")
+
+
+def check_factcheck(R, stem, findings):
+    """Müstəqil Fable tənqidi (memarlıq #1): mənanı (göstərici, dövr, vahid, ölkə) yalnız fact-checker yoxlayır, amma
+    o heç bir iz qoymurdu və skript onun işlədiyini bilmirdi. İndi hər əsas fakt üçün <ad>.factcheck.json-da hökm tələb olunur.
+    Sitat da müqayisə olunur: sitat yoxlamadan sonra dəyişibsə hökm köhnədir. Qaytarır: (təsdiqlənən, cəmi)."""
+    keyf = [f for f in findings if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate"]
+    if not keyf:
+        return 0, 0
+    R.lines.append("[fakt yoxlaması]")
+    path = Path(str(stem) + ".factcheck.json")
+    try:
+        data = json.loads(path.read_text(encoding="utf-8"))
+    except FileNotFoundError:
+        R.bad("FAKT YOXLAMASI FAYLI YOXDUR: %s. Əsas rəqəmləri verified-research:fact-checker subagentinə yoxlat; "
+              "o hər tapıntı üçün hökmü bu fayla yazır" % path.name)
+        return 0, len(keyf)
+    except ValueError as e:
+        R.bad("factcheck.json oxunmadı: %s" % e)
+        return 0, len(keyf)
+    items = data.get("checked") if isinstance(data, dict) else data
+    by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
+    ok = 0
+    for f in keyf:
+        fid, lab = str(f.get("id") or ""), f.get("indicator", "?")
+        x = by.get(fid) if fid else None
+        if not fid:
+            R.bad("ƏSAS TAPINTININ id-si YOXDUR: %s (fakt yoxlaması id ilə bağlanır)" % lab)
+        elif x is None:
+            R.bad("FAKT YOXLANMAYIB: %s (id \"%s\" factcheck.json-da yoxdur)" % (lab, fid))
+        elif norm_text(_str(x.get("quote")) or "") != norm_text(_str(f.get("quote")) or ""):
+            R.bad("FAKT YOXLAMASI KÖHNƏDİR: %s. Sitat yoxlamadan sonra dəyişib; fact-checker-ə yenidən yoxlat" % lab)
+        elif _str(x.get("verdict")) != "confirmed":
+            R.bad("FAKT TƏSDİQLƏNMƏYİB: %s, hökm \"%s\": %s" % (lab, x.get("verdict"), str(x.get("note") or "")[:150]))
+        else:
+            checks = x.get("checks") if isinstance(x.get("checks"), dict) else {}
+            miss = [k for k in FC_CHECKS if checks.get(k) not in (True, "n/a")]
+            if miss:
+                R.bad("FAKT YOXLAMASI NATAMAMDIR: %s, təsdiqlənməyən: %s" % (lab, ", ".join(miss)))
+            else:
+                ok += 1
+    if ok == len(keyf):
+        R.ok("%d əsas rəqəmin mənası (göstərici, dövr, vahid, ölkə) fact-checker tərəfindən təsdiqlənib" % ok)
+    return ok, len(keyf)
 
 
 def render_src(src, findings):
@@ -1629,6 +1713,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             R.lines.append("  · qeyd: bu dəyər hesabat mətnində istifadə olunmayıb")
         n0 = len(R.problems)
         src_ok = R.check_source(name, f.get("value"), f.get("source_url", ""), f.get("quote", ""))
+        if src_ok:
+            R.check_period(name, f)
         tier, how = R.check_tier(name, f)
         if tier:
             st["tiers"][tier] = st["tiers"].get(tier, 0) + 1
@@ -1728,6 +1814,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if src_ok and len(R.problems) == n0:
             st["verified"] += 1
             R.ok("TƏSDİQLƏNDİ" + (" (+%d müstəqil mənbə)" % good_corr if good_corr else ""))
+
+    st["fc_ok"], st["fc_total"] = check_factcheck(R, stem, findings)
 
     # ölkə mənbə xəritəsi: plugin-də və ya iş qovluğunda olmalıdır (source-map)
     countries = sorted({str(f.get("country", "")).strip().upper() for f in findings if isinstance(f, dict)
@@ -1984,6 +2072,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                      % (scanned, okd, doms, nq, len(cited)))
         except Exception:
             pass
+    if st.get("fc_total"):
+        q += ["## Fakt yoxlaması", "- %d/%d əsas rəqəmin göstəricisi, dövrü, vahidi və ölkəsi fact-checker subagenti tərəfindən "
+              "yoxlanıb (<ad>.factcheck.json). Bu, modelin hökmüdür, skriptin sübutu deyil." % (st["fc_ok"], st["fc_total"]), ""]
     if SNAP_USED:
         dates = sorted(set(SNAP_USED.values()))
         q += ["## Səhifə arxivi", "- %d mənbə səhifəsi arxivdən yoxlandı (research-data/pages, tarix: %s). "
@@ -2003,7 +2094,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if arr:
             q += ["## " + title] + ["- " + a for a in arr] + [""]
     q += ["## Skript nəyi yoxlamır",
-          "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu",
+          "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu (bunu fact-checker modeli yoxlayır; skript yalnız hökmün mövcudluğunu və dövrün ilini yoxlayır)",
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
     try:
