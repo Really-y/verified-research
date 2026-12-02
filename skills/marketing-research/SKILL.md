@@ -13,9 +13,9 @@ Marketinq araşdırmasında rəqəmlərin çoxu **təxmini alətlərdən** gəli
 | Açar | Sual | Mənbələr |
 |---|---|---|
 | `audience` | Kim alır: demoqrafiya, gəlir, yer, sayı. Seqmentlər və ölçüləri | milli statistika, sorğular |
-| `needs_behavior` | Niyə alır, necə qərar verir, nə mane olur; alış yolu | rəylər, forumlar, sorğular (`customer-researcher`) |
+| `needs_behavior` | Niyə alır, necə qərar verir, nə mane olur; alış yolu | rəylər, forumlar, sorğular (`researcher`, `Sahə: customer`) |
 | `search_demand` | İnsanlar nə axtarır: açar sözlər, mövsümilik, dillər (yerli dil, rus, ingilis) | Google Trends (nisbi), Yandex Wordstat (MDB), axtarış təklifləri |
-| `competitors_messaging` | Rəqiblər nə vəd edir: şüar, əsas mesaj, təklif, qiymət təqdimatı | rəqib saytları, reklam kitabxanaları (`competitor-researcher`) |
+| `competitors_messaging` | Rəqiblər nə vəd edir: şüar, əsas mesaj, təklif, qiymət təqdimatı | rəqib saytları, reklam kitabxanaları (`researcher`, `Sahə: competitor`) |
 | `competitors_channels` | Rəqiblər harada aktivdir: sosial şəbəkələr, izləyici sayı, paylaşım tezliyi, aktiv reklamlar | açıq profillər, Meta Ad Library, Google Ads Transparency |
 | `channels` | Bu auditoriyaya hansı kanalla çatmaq olur: platformaların ölkədəki istifadəçi sayı, yaş bölgüsü | DataReportal (ilkin mənbəsini izlə), StatCounter, milli İKT sorğusu |
 | `cost_benchmarks` | Reklam qiymətləri: CPM, CPC, təsir edənlərin (influencer) qiymətləri; ölkə və sahə üzrə | platforma sənədləri, agentlik hesabatları (4-cü səviyyə, tarixi ilə) |

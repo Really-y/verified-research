@@ -114,15 +114,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 
 </td><td>
 
-- `market-researcher`
-- `competitor-researcher`
-- `customer-researcher`
-- `literature-researcher`
-- `regulatory-researcher`
-- `company-researcher`
-- `technical-researcher`
-- `policy-researcher`
-- `marketing-researcher`
+- `researcher` (one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
 - `report-editor`
