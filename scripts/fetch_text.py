@@ -5,7 +5,7 @@ Hərfi sitatı buradan köçür: verify_report.py sitatı eyni mətndə axtarır
 xülasə edir, ona görə ondan götürülən sitat çox vaxt yoxlamadan keçmir.
 
 İstifadə: fetch_text.py URL [--grep söz] [--context 200]
-Heç nə yazmır. Çıxış kodu: 0 uğurlu, 1 səhifə açılmadı.
+Səhifə mətnini research-data/pages/ arxivinə yazır (yoxlama skripti oradan oxuyur). Çıxış kodu: 0 uğurlu, 1 səhifə açılmadı.
 """
 import argparse
 import re
@@ -13,7 +13,8 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
-from verify_report import fetch, looks_js_only  # noqa: E402
+import verify_report as V  # noqa: E402
+from verify_report import looks_js_only  # noqa: E402
 
 
 def main():
@@ -22,8 +23,12 @@ def main():
     ap.add_argument("--grep", help="yalnız bu sözün ətrafını göstər (registrsiz)")
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
+    ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
     a = ap.parse_args()
-    status, text, note, raw = fetch(a.url)
+    V.SNAP_DIR, V.LIVE = Path.cwd() / "research-data" / "pages", a.live   # yoxlama skripti eyni arxivdən oxuyur
+    status, text, note, raw = V.fetch_snap(a.url)
+    if a.url in V.SNAP_USED:
+        print("(arxivdən: %s; təzə yükləmək üçün --live)" % V.SNAP_USED[a.url])
     if status != 200 or note:
         print("AÇILMADI: %s %s" % (status, note))
         return 1

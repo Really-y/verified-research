@@ -10,6 +10,7 @@ Yanaşı fayllar: <ad>.findings.json, <ad>.coverage.json, <ad>.critique.json. N�
 Çıxış kodu: 0 hamısı keçdi, 1 ən azı bir problem.
 """
 import argparse
+import gzip
 import datetime
 import html
 import io
@@ -548,6 +549,38 @@ def _fetch_once(url, timeout=25):
 
 FINAL_URL = {}   # yönləndirmə: ilkin URL -> son URL (başqa domenə gedəndə)
 
+# Səhifə arxivi (müstəqil Fable tənqidi, memarlıq): hər yoxlama canlı internetə gedirdi; bu gün keçən hesabat
+# bir aydan sonra 403 ilə düşür və keçmiş yoxlama audit oluna bilmirdi. Çıxarılmış mətn research-data/pages-də saxlanır.
+# shortcut: arxiv faylı imzalanmır (təhdid modeli səliqəsiz agentdir, saxtakar yox); lazım olsa HMAC əlavə et.
+SNAP_DIR = None   # verify() və fetch_text.py təyin edir
+LIVE = False      # True: arxivə baxmadan yenidən yüklə (təhvildən əvvəlki son yoxlama, --live)
+SNAP_USED = {}    # url -> arxiv tarixi (bu yoxlamada arxivdən oxunanlar)
+
+
+def snap_path(url):
+    import hashlib
+    return SNAP_DIR / (hashlib.sha256(str(url).encode("utf-8")).hexdigest()[:24] + ".json.gz")
+
+
+def fetch_snap(url):
+    """fetch() kimi, amma əvvəlcə arxivə baxır; uğurlu (200) cavabı arxivə yazır."""
+    if SNAP_DIR is not None and not LIVE:
+        try:
+            d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
+            SNAP_USED[url] = d["fetched"]
+            return d["status"], d["text"], d["note"], d["raw"]
+        except (OSError, ValueError, KeyError, EOFError):
+            pass
+    r = fetch(url)
+    if SNAP_DIR is not None and r[0] == 200 and not r[2]:
+        try:
+            SNAP_DIR.mkdir(parents=True, exist_ok=True)
+            snap_path(url).write_bytes(gzip.compress(json.dumps(
+                {"url": url, "fetched": today().isoformat(), "status": r[0], "note": r[2], "text": r[1], "raw": r[3]}).encode("utf-8")))
+        except OSError:
+            pass
+    return r
+
 
 # ---------- mənbə keyfiyyəti ----------
 def host_of(url):
@@ -882,9 +915,10 @@ class Run:
 
     def page(self, url):
         if url not in self.cache:
-            if self.cache:
+            archived = SNAP_DIR is not None and not LIVE and snap_path(url).exists()
+            if self.cache and not archived:
                 time.sleep(self.delay)
-            r = fetch(url)
+            r = fetch_snap(url)
             if r[0] in (401, 403, 410) and signed_url(url) and self.landing.get(url):
                 fresh = refresh_signed(url, self.landing[url])
                 if fresh:
@@ -1525,6 +1559,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         print("✘ findings.json oxunmadı: %s" % e, file=out)
         return 1
 
+    global SNAP_DIR
+    SNAP_DIR = report_path.resolve().parent.parent / "research-data" / "pages"
+    SNAP_USED.clear()
     R = Run(delay)
     src_path = Path(str(stem) + ".src.md")
     token_mode = src_path.exists()
@@ -1947,6 +1984,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                      % (scanned, okd, doms, nq, len(cited)))
         except Exception:
             pass
+    if SNAP_USED:
+        dates = sorted(set(SNAP_USED.values()))
+        q += ["## Səhifə arxivi", "- %d mənbə səhifəsi arxivdən yoxlandı (research-data/pages, tarix: %s). "
+              "Təhvildən əvvəl `verify_report.py --live` ilə canlı yoxla." % (len(SNAP_USED), ", ".join(dates)), ""]
     if R.refreshed:
         q += ["## İmzalı linklər sabit səhifədən yeniləndi"] + ["- " + x for x in R.refreshed] + [""]
     for title, arr in (("İnsan baxmalıdır: səviyyəsi siyahı ilə yox, əsaslandırma ilə qəbul edilən mənbələr", st["manual_tier"]),
@@ -1994,7 +2035,10 @@ def main():
     ap = argparse.ArgumentParser(description="Hesabatı mənbələrlə tutuşdurur və keyfiyyətini ölçür.")
     ap.add_argument("report")
     ap.add_argument("--delay", type=float, default=1.0, help="sorğular arası fasilə (san.)")
+    ap.add_argument("--live", action="store_true", help="arxivə baxmadan bütün səhifələri yenidən yüklə (son yoxlama)")
     a = ap.parse_args()
+    global LIVE
+    LIVE = a.live
     sys.exit(verify(a.report, a.delay))
 
 

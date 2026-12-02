@@ -176,6 +176,8 @@ exp "bazaya 3 sətir yazıldı" "$n" 3
 [ -s reports/good.csv ] && echo "KEÇDİ   CSV ixrac olundu" || { echo "UĞURSUZ CSV yoxdur"; FAIL=1; }
 echo "--- ədəd tanıma"
 python3 "$ROOT/tests/test_numbers.py" || FAIL=1
+echo "--- səhifə arxivi"
+python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
