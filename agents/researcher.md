@@ -22,11 +22,23 @@ Sahələr:
 Hərfi sitatı `WebFetch`-dən götürmə: o, səhifəni xülasə edir və sitat yoxlamadan keçmir. Mənbə URL-ini tapandan sonra mətni yoxlama skriptinin gördüyü kimi al və sitatı oradan köçür:
 
 ```bash
-python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar söz>"
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar söz>" --grep "<başqa söz>"
 ```
+
+Bir səhifədə bir neçə şey axtarırsansa, hamısını bir çağırışda ver (`--grep` bir neçə dəfə). Sayt bloklayırsa (403, boş mətn), həmin saytın başqa səhifələrini sınama; başqa mənbəyə keç.
+
+**Ən son dövr:** həmişə ən son mövcud dövrü götür. İllik rəqəm hələ dərc olunmayıbsa, rüblük və ya aylıq rəqəmlər varsa, onları tapıntı kimi ayrıca yaz (illik cəmi əsas agent təxmin kimi hesablayır); köhnə illik rəqəmi "ən son" kimi təqdim etmə.
 
 Əmri tək, sadə əmr kimi çağır (`cd`, `;`, `&&`, `|`, `for` olmadan): məhdud icazəli sessiyada birləşdirilmiş əmrlər rədd edilir. Bir əmr rədd edilsə, sadə formada yenidən cəhd et.
 
 Hər rəqəm üçün tapıntı (`research-method` formatı): `indicator`, `value` (mənbədə yazıldığı kimi), `unit`, valyuta, `country`, `period`, `source_url`, `quote` (fetch_text.py çıxışından hərfi, tərcüməsiz), `accessed`, `source_tier` (1–6, `source-quality` cədvəli), siyahıda olmayan mənbəyə 1–3 verirsənsə `tier_reason`, `confidence`. Data tapmasan, "tapılmadı" yaz və harada axtardığını (ən azı iki yer) göstər. Rəqəm uydurma.
 
-Fayl yazmırsan. Nəticəni cavabında tapıntılar siyahısı kimi JSON formatında qaytar; faylı əsas agent yazır.
+Tapıntıları fayla özün yaz (əsas agent onları yenidən yazmasın deyə), tapşırıqda verilən fayla, məsələn `research-data/findings/<sahə>.json`:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" --add research-data/findings/<sahə>.json <<'EOF'
+[{"indicator": "...", "value": "...", ...}]
+EOF
+```
+
+Cavabında JSON-u təkrarlama: yalnız qısa xülasə qaytar (neçə tapıntı, fayl yolu, əsas rəqəmlər bir sətirdə, nə tapılmadı və harada axtarıldı).

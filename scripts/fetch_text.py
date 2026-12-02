@@ -20,7 +20,8 @@ from verify_report import looks_js_only  # noqa: E402
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
-    ap.add_argument("--grep", help="yalnız bu sözün ətrafını göstər (registrsiz)")
+    ap.add_argument("--grep", action="append", help="yalnız bu sözün ətrafını göstər (registrsiz); bir neçə dəfə vermək olar")
+    ap.add_argument("--hits", type=int, default=8, help="hər söz üçün maksimum uyğunluq")
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
@@ -36,11 +37,12 @@ def main():
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
     if looks_js_only(raw, text):
         print("XƏBƏRDARLIQ: səhifə JavaScript ilə yüklənir; sitat yoxlanılmaya bilər. Statik səhifə, PDF və ya API axtar.")
-    if a.grep:
-        hits = [m.start() for m in re.finditer(re.escape(a.grep), text, re.I)]
-        print("%d uyğunluq: %s" % (len(hits), a.grep))
-        for h in hits[:20]:
-            print("…" + text[max(0, h - a.context):h + a.context].replace("\n", " ") + "…\n")
+    if a.grep:   # bir yükləmədə bir neçə söz (xərc: hər söz üçün ayrıca çağırış kontekstə səhifəni təkrar gətirirdi)
+        for g in a.grep:
+            hits = [m.start() for m in re.finditer(re.escape(g), text, re.I)]
+            print("%d uyğunluq: %s%s" % (len(hits), g, "" if len(hits) <= a.hits else " (ilk %d göstərilir)" % a.hits))
+            for h in hits[:a.hits]:
+                print("…" + text[max(0, h - a.context):h + a.context].replace("\n", " ") + "…\n")
         return 0
     print(text[:a.max])
     if len(text) > a.max:
