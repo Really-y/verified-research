@@ -1,5 +1,32 @@
 # Sınaq nəticələri
 
+## 2026-12-02, müstəqil tənqidin 5-ci dövrəsi (v0.6.8)
+
+Müstəqil Fable sındırıcısı v0.6.7-ni yoxladı və **yeni kodun özünün də boşluq və regressiya gətirdiyini** göstərdi.
+- **Yanlış təsdiq:** 54 yanlış hesabatın 54-ü keçirdi.
+- **Yanlış rədd:** 18 düzgün hesabatın 12-si rədd edilirdi, bunlardan 6-sı regressiya idi.
+- **Donma:** boş xana şəbəkəsində kvadratik regex.
+- **Hook:** yenidən əlaqəsiz layihələrdə işə düşürdü. Səbəb "Əsas rəqəmlər" başlığına görə tanıma qaydası idi; o geri qaytarıldı.
+
+**Düzəldilənlər:**
+- **Hamısı keçir:** 12 yanlış rədd, donma və hook.
+- **Kəsilmiş sitat:** sitatın cədvəl xanası yolu artıq sitatın səhifədəki öz yerinə bağlıdır ("12 345"-dən "345" kəsmək olmur). Xana fallback-i `_bounded_in`-in bütün sərhəd qoruyucularından istifadə edir.
+- **Mətnli dəyər:** artıq alt sətir kimi tutuşdurulmur.
+- **Aralıq və işarə:**
+  - aralıq bağlayıcılarına `− ÷ ~ … ila/ile` əlavə olundu;
+  - "və/and" yalnız "between/arasında" ilə aralıq sayılır;
+  - dəyişmə fe'li yalnız rəqəmin yaxınlığında aralıq yoxlamasını söndürür, "between" olanda isə heç söndürmür.
+- **Təxminlər:** 10ⁿ və 100-dən başqa ən çox iki sabitə icazə var. Yalnız sabitlərdən ibarət toplanan rədd olunur. Dövr sabitləri yalnız tək il olan dövrlərdən götürülür.
+- **TƏXMİN işarəsi:** cədvəlin başlıq sətrindən miras alınmır, yalnız cədvəlin yazısından (arada bir boş sətir ola bilər) və bölmə başlığından.
+
+**Nəticə:** rəqib halları 353, gözlənilən 317, bilinən məhdudiyyət 36, uğursuz 0. Hər iki keçən real hesabat (az-ev2, techrec-en) ən son skriptlə yenidən keçdi.
+
+**Təhlükə modeli haqqında açıq qeyd:** 36 bilinən məhdudiyyətin təxminən 25-i **qəsdən gizlədilmiş markup**-dır:
+- `&lt;b&gt;`, `<!-->`, U+1160 kimi simvollar və `6[2](url)` kimi bölmələr;
+- CSS sinfi ilə gizlətmə və link başlığında gizlədilmiş TƏXMİN işarəsi.
+
+Skript vicdanlı, amma səhv edə bilən AI agentinə qarşı qurulub, məqsədli saxtakarlığa qarşı yox. Belə hallar sənədləşdirilib, amma düzəldilmir. Hər yeni regex istisnası növbəti dövrədə yeni boşluq açır. Bu skriptin struktur məhdudiyyətidir: düzgün yol, hesabatı `{{f:id}}` tokenlərindən skriptin özünün yaratmasıdır (Opus tövsiyəsi, hələ edilməyib).
+
 ## 2026-12-02, müstəqil tənqidin 4-cü dövrəsi və real hesabatlarda ölçmə (v0.6.7)
 
 İki müstəqil Fable agenti işlədildi, onlara mənim qənaətlərim verilmədi:

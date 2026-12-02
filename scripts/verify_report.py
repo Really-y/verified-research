@@ -331,9 +331,11 @@ class _TextExtractor(__import__("html.parser").parser.HTMLParser):
     """Görünən mətn: şərhlər, skript/stil, gizli (display:none, hidden, aria-hidden) və pozulmuş (<del>) alt ağaclar atılır;
     blok və sətir-içi teq sərhədləri CELL olur ("<span>12</span> <span>345</span>" 12345 kimi yapışmasın). Bir keçid, xətti."""
     VOID = {"br", "img", "hr", "input", "meta", "link", "area", "base", "col", "embed", "source", "track", "wbr"}
-    SKIP = {"script", "style", "noscript", "template", "del", "s", "strike"}
+    SKIP = {"script", "style", "noscript", "template", "del", "s", "strike", "canvas"}
     BREAK = {"td", "th", "div", "p", "li", "dd", "dt", "h1", "h2", "h3", "h4", "h5", "h6", "section", "article", "tr", "br",
-             "blockquote", "span", "a", "pre", "b", "strong", "em", "i", "font", "small", "code", "label", "button", "option"}
+             "blockquote", "label", "button", "option", "dialog", "canvas"}   # sətir-içi teqlər (span, b) boşluq olur: "38<span>,50</span>"
+    IMPLIED = {"li", "p", "tr", "td", "th", "dt", "dd", "option"}      # bağlanmadan yenisi başlayanda köhnəsi bağlanır
+    CONTAINERS = {"ul", "ol", "table", "tbody", "thead", "dl", "select", "div", "section", "article", "body", "html"}
 
     def __init__(self):
         super().__init__(convert_charrefs=True)
@@ -347,22 +349,26 @@ class _TextExtractor(__import__("html.parser").parser.HTMLParser):
             if not self.stack and tag == "br":
                 self.out.append(" %s " % CELL)
             return
+        if len(self.stack) == 1 and tag == self.stack[0] and tag in self.IMPLIED:
+            self.stack.pop()   # <li hidden>A<li>B: ikinci <li> birincini bağlayır
         if self.stack or hidden:
             self.stack.append(tag)
             return
-        self.out.append(" %s " % CELL if tag in self.BREAK else " ")   # köhnə davranış: digər teqlər boşluq
+        self.out.append(" %s " % CELL if tag in self.BREAK else (" " if tag in ("sup", "sub") else ""))   # "38<span>,50</span>" = 38,50
 
     def handle_endtag(self, tag):
         if self.stack:
             if tag in self.stack:
                 while self.stack and self.stack.pop() != tag:
                     pass
+            elif tag in self.CONTAINERS and self.stack[0] in self.IMPLIED:
+                self.stack = []   # </ul> bağlanmamış gizli <li>-ni də bağlayır
             return
-        self.out.append(" %s " % CELL if tag in self.BREAK else " ")
+        self.out.append(" %s " % CELL if tag in self.BREAK else (" " if tag in ("sup", "sub") else ""))
 
     def handle_data(self, d):
         if not self.stack:
-            self.out.append(d.replace("\n", " %s " % CELL) if "\n" in d and re.search(r"\d[ \t]*\n[ \t]*\d", d) else d)
+            self.out.append(d)
 
 
 def html_to_text(raw):
@@ -402,29 +408,38 @@ def _cell_split_number(q, t):
     return False
 
 
+def _cells(text):
+    """norm_text + ardıcıl CELL/boşluq qaçışları bir CELL-ə (xətti; regex boş xana şəbəkəsində kvadratik idi)."""
+    parts = (x.strip() for x in norm_text(text).split(CELL))
+    t = CELL.join(x for x in parts if x)
+    return re.sub(r"[ \u00a0]*%s?[ \u00a0]*:" % CELL, ":", t)   # "employees : 120" = "employees: 120"
+
+
 def quote_in_text(quote, text, glue=True, value=None):
     """Sitat mətndə keçirmi. PDF mətnində sözlərin içinə boşluq düşə bilər ('real ifad ədə',
     'pə rakəndə'); ona görə hərflər arasındakı boşluqlar nəzərə alınmadan da müqayisə edilir.
     Rəqəmlərin ətrafındakı boşluqlar saxlanır ki, '3,7' ilə '13,7' qarışmasın."""
-    # "employees : 120" və "employees: 120" eyni mətndir (teq sərhədi iki nöqtədən əvvəl boşluq yaradırdı)
-    q, t_cells = re.sub(r"\s+:", ":", norm_text(quote)), re.sub(r"[\s%s]+:" % CELL, ":", norm_text(text))
-    t = re.sub(r"\s*%s\s*" % CELL, " ", t_cells)
-    t = re.sub(r" {2,}", " ", t)
+    q, t_cells = re.sub(r"\s+:", ":", norm_text(quote)), _cells(text)
+    t = re.sub(r" {2,}", " ", t_cells.replace(CELL, " "))
+    split_of = norm_text(value) if value not in (None, "") else q
     if _bounded_in(q, t):
         # dəyər verilibsə yalnız dəyərin ədədi yoxlanır: cədvəl sətrində "850 | 912 | 934" ayrı xanalardır, 934 tam xanadır
-        return not _cell_split_number(norm_text(value) if value not in (None, "") else q, t_cells)
-    # cədvəl sətri "sayı 850 912" səhifədə "sayı | 850 | 912 | 934": növbəti xana minlik qrupu deyil
-    if re.search(r"\d$", q) and CELL in t_cells:
-        t2 = re.sub(r"(?:\s*%s\s*)+" % CELL, CELL, t_cells)
-        pat = (r"(?:[ \u00a0]|%s)" % CELL).join(re.escape(x) for x in q.split(" "))
-        m = re.search(r"(?<![\d.,])(?<![^\W\d_])" + pat + r"(?![\d])(?![.,]\d)(?![ \u00a0]\d)", t2)
-        if m and CELL in m.group():
-            return not _cell_split_number(norm_text(value) if value not in (None, "") else q, t_cells)
+        return not _cell_split_number(split_of, t_cells)
+    # cədvəl sətri "sayı 850 912" səhifədə "sayı | 850 | 912 | 934": növbəti xana minlik qrupu deyil (eyni sərhəd qoruyucuları ilə)
+    if CELL in t_cells and _bounded_in(q, t_cells.replace(CELL, "\x1f"), cellsep=True):
+        return not _cell_split_number(split_of, t_cells)
     # PDF: sözlərin içinə boşluq düşə bilər ("pə rakəndə"); hərflər birləşəndə söz sərhədi yoxdur, ona görə yalnız PDF/mətn üçün
     return glue and _bounded_in(_glue_letters(q), _glue_letters(t), words=False)
 
 
-def _bounded_in(q, t, words=True):
+def quote_cells(quote, text):
+    """Sitatın səhifədəki yeri, xanalara bölünmüş: ["sayı", "850", "912"] və ya None."""
+    q, t_cells = re.sub(r"\s+:", ":", norm_text(quote)), _cells(text)
+    m = _bounded_in(q, t_cells.replace(CELL, "\x1f"), cellsep=True, ret=True)
+    return [x.strip() for x in m.group().split("\x1f")] if m else None
+
+
+def _bounded_in(q, t, words=True, cellsep=False, ret=False):
     """q t-nin içindədir və rəqəmlə başlayıb-bitirsə, böyük ədədin parçası deyil ('3.7% artdı' '13.7% artdı'-da keçmir)."""
     if not q:
         return False
@@ -450,7 +465,11 @@ def _bounded_in(q, t, words=True):
     else:
         post = ""
     flags = re.I if ends_num else 0
-    return re.search(pre + re.escape(q) + post, t, flags) is not None
+    body = re.escape(q)
+    if cellsep:   # sitatdakı boşluq səhifədə xana sərhədi (\x1f) ola bilər
+        body = body.replace("\\ ", "(?:[ \u00a0]|\x1f)")
+    m = re.search(pre + body + post, t, flags)
+    return m if ret else m is not None
 
 
 def looks_js_only(raw, text):
@@ -614,7 +633,7 @@ ID_RE = re.compile(r"(?:\b(?:19[5-9]\d|20\d{2})/\d{1,4}(?:/(?:EC|EU|EEC|EÜ|AT|A
                    r"|\b[A-Z]{3,6}-\d{1,2}\b"                                                                # COVID-19
                    r"|\b24/7\b|\b(?:[Ii]ndustry|[Ss]ənaye|[Ww]eb|[Ии]ндустрия)\s+\d\.0\b"
                    r"|\b(?:[Mm]addə|[Mm]adde|[Aa]rticle|[Aa]rt\.|§|[Aa]nnex|[Əə]lavə(?=\s*(?:№|\d+(?:[.\-]\d+)*\s*(?:[,.;:)]|$)))|[Ff]əsil|[Cc]hapter|[Ss]ection|"
-                   r"[Ss]tatya|[Сс]татья|[Пп]ункт|HTTP|IAS|IFRS|MHBS|TMS|ISA|[Dd]irektiv|[Dd]irective|[Rr]egulation|[Rr]eqlament|"
+                   r"[Ss]tatya|[Сс]тать[яиюейё]|[Пп]ункт[а-я]?|HTTP|IAS|IFRS|MHBS|TMS|ISA|[Dd]irektiv|[Dd]irective|[Rr]egulation|[Rr]eqlament|"
                    r"[Bb]ölmə|[Cc]ədvəl|[Tt]able|[Nn]ote|[Ff]igure|[Şş]əkil|[Qq]rafik|[Tt]ablo|[Тт]аблица)"
                    r"\s*(?:№\s*)?\d+(?:[.\-]\d+)*(?:\(\d+\))*(?:-(?:ci|cı|cu|cü)\b)?"                              # maddə 56(1)
                    r"|\b\d+(?:[.\-]\d+)*(?:-(?:ci|cı|cu|cü))?\s+(?:maddə|fəsil|article|annex)"   # "62 bənd" faiz bəndi ola bilər
@@ -678,9 +697,10 @@ def _not_quantity(fn):
     return sub
 
 
-_STRONG_Q = re.compile(r"(?i)[ \u00a0]*(?:%|‰|(?:faiz|percent|процент|yüzde|trilyon|trillion|trln|milyard|milyar|billion|bln|bn|mlrd|mrd|"
-                       r"milyon|million|mln|mio|usd|eur|azn|gbp|rub|try|manat|dollar|euro|avro|rubl|lira|ton|tons|tonnes|kq|kg|"
-                       r"mağaza|müştəri|işçi|nəfər|stores|customers|employees)(?![a-zа-я])|[$€£₼₽₺])")
+# uzun sözlər şəkilçi ala bilər ("milyardlıq", "faizlik", "млрд рублей"); sayılan isimlər yoxdur ("top 10 customers" sıralamadır)
+_STRONG_Q = re.compile(r"(?i)[ \u00a0]*(?:%|‰|(?:faiz|percent|процент|yüzde|trilyon|trillion|milyard|milyar|billion|milyon|million|"
+                       r"thousand|тысяч|миллиард|миллион|триллион|dollar|manat|euro|avro|rubl|рубл|доллар)[a-zəöüğışçа-я]{0,8}(?![a-zəöüğışçа-я])"
+                       r"|(?:trln|bln|bn|mlrd|mrd|mln|mio|млрд|млн|трлн|тыс|min|bin|usd|eur|azn|gbp|rub|try|lira|ton|tons|tonnes|kq|kg)(?![a-zа-я])|[$€£₼₽₺])")
 
 
 def _not_strong_quantity(fn):
@@ -712,8 +732,9 @@ def est_marked_lines(md):
         if s.startswith("#"):
             head, tab = ln, None
         elif s.startswith("|"):
-            if tab is None:   # cədvəlin ilk sətri + üstündəki boş olmayan sətir (yazı)
-                tab = ln + " " + (lines[i - 1] if i and not lines[i - 1].lstrip().startswith("|") else "")
+            if tab is None:   # cədvəlin başlıq sətri + üstündəki yazı (arada bir boş sətir ola bilər)
+                cap = next((lines[j] for j in (i - 1, i - 2) if j >= 0 and lines[j].strip()), "")
+                tab = cap if not cap.lstrip().startswith(("|", "#")) else ""   # başlıq sətri yox: "| Fakt | TƏXMİN |" sütun adıdır
         else:
             tab = None
         txt = ln + " " + head + " " + (tab or "")
@@ -743,8 +764,8 @@ def normalize_report(md):
     return re.sub(r"(?<=\d)[ \u00a0]*\n[ \u00a0]*(?=[^\W\d_])", " ", md)
 
 
-def _pow10(e, named):
-    if e in named:
+def _pow10(e, named, mult=True):
+    if e in named and mult:   # "3 × 10^9" -> "3 milyard"; çılpaq "10^9 manat" ədəd qalır
         return named[e]
     return " %d " % 10 ** int(e) if re.fullmatch(r"\d{1,2}", e or "") else " "   # 10^5 -> 100000 (rəqəm gizlənmir)
 
@@ -752,7 +773,15 @@ def _pow10(e, named):
 def _list_start(m):
     """Siyahı nömrəsi yalnız əvvəlki sətir boşdursa və ya o da siyahı bəndidirsə (bükülmüş "62. Onlardan" iddiadır)."""
     prev = m.string[:m.start()].rstrip("\n").rsplit("\n", 1)[-1] if m.start() else ""
-    return not prev.strip() or re.match(r"\s*(?:[-*+]|\d{1,2}[.)])\s", prev) is not None or prev.lstrip().startswith(("#", "|"))
+    if not prev.strip() or re.match(r"\s*(?:[-*+]|\d{1,2}[.)])\s", prev) is not None or prev.lstrip().startswith(("#", "|")):
+        return True
+    # davam sətirli nömrəli siyahı: əvvəlki bənd n-1 nömrəlidir
+    n = int(re.match(r"\s*(\d+)", m.group()).group(1))
+    for ln in reversed(m.string[:m.start()].split("\n")[-30:]):
+        k = re.match(r"\s*(\d{1,2})[.)]\s", ln)
+        if k:
+            return int(k.group(1)) == n - 1
+    return False
 
 
 def strip_for_scan(md):
@@ -787,7 +816,7 @@ def strip_for_scan(md):
     md = re.sub(r"(?:№|\bNo\.|\bNr\.)\s*\d[\w/-]*", _not_quantity(" "), md)    # sənəd nömrəsi
     _exp = {"3": " min ", "6": " milyon ", "9": " milyard ", "12": " trilyon "}
     md = re.sub(r"(?:[×x]\s*)?10\s*(?:\^(-?\d+)|([⁰¹²³⁴⁵⁶⁷⁸⁹⁻]+))",
-                lambda m: _pow10(m.group(1) or (m.group(2) or "").translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")), _exp), md)  # 10⁹ -> milyard
+                lambda m: _pow10(m.group(1) or (m.group(2) or "").translate(str.maketrans("⁰¹²³⁴⁵⁶⁷⁸⁹⁻", "0123456789-")), _exp, m.group()[0] in "×x"), md)  # 10⁹ -> milyard
     md = ID_RE.sub(_not_strong_quantity(" "), md)   # "G20 ölkələri" ID-dir; "HS 0802, 45000 ton" vahidlə qalır
     md = WORD_DATE_RE.sub(_not_quantity(" "), md)
     md = re.sub(r"(?m)^((?:Tarix|Date|Дата|Tarih):\s*)\d{4}-\d{2}-\d{2}", r"\1", md)
@@ -874,8 +903,10 @@ class Run:
 
     # "с 139 до 263 увеличила", "rose from 5 to 7": sözlə bağlanmış cüt dəyişmə fe'li ilə zaman dəyişməsidir, aralıq deyil
     # yalnız keçmiş zaman: "рост от 3 до 5%" / "expected to grow from 3 to 5" proqnoz aralığıdır və rədd olunmalıdır
-    CHANGE_RE = re.compile(r"(?i)увеличил|вырос|сократил|снизил|\b(?:increased|grew|rose|fell|declined|decreased)\b|"
-                           r"artıb|azalıb|yüksəlib|düşüb|arttı|azaldı|yükseldi|düştü")
+    CHANGE_RE = re.compile(r"(?i)увеличил|увеличен|вырос|сократил|сокращен|снизил|снижен|повышен|понижен|упал|"
+                           r"\b(?:increased|grew|rose|fell|declined|decreased|dropped|climbed)\b|"
+                           r"\b(?:art|azal|yüksəl|düş|en|qalx|çat|art)(?:ıb|ib|ub|üb|mışdır|mişdir|muşdur|müşdür|mış|miş|dı|di)\b|"
+                           r"arttı|azaldı|yükseldi|düştü|geriledi")
 
     def classify_value(self, label, value, quote):
         """Dəyər sitatda yalnız aralığın ucu, mənfi ədəd, tarix və ya səhifə nömrəsi kimi keçirsə, problem mətnini qaytarır."""
@@ -893,8 +924,13 @@ class Run:
                 continue
             pre, post = qa[max(0, m.start() - 20):m.start()], qa[m.end():m.end() + 20]
             U_ = r"(?:\s*(?:%|faiz|percent|‰))?"
-            left = re.search(r"(\d[\d.,]*)" + U_ + r"\s*(?:[-–—]|\bto|-?d[əa]n|\bilə|\band|\bvə|\bи|до|bis)\s*$", pre)
-            right = re.match(U_ + r"\s*(?:[-–—]|to\b|-?(?:d[əa]n|ədək|dək|qədər)\b|ilə\b|and\b|və\b|и\b|до\b|bis\b)\s*%?\s*(\d[\d.,]*)", post)
+            # "və/and" yalnız "between X and Y" / "X və Y arasında" aralıqdır; "müvafiq olaraq 26,6 və 21,1" iki göstəricidir
+            wide_pre, wide_post = qa[max(0, m.start() - 40):m.start()], qa[m.end():m.end() + 40]
+            between = re.search(r"(?i)\b(?:between|arasında|aralığında|от|from)\b", wide_pre + " " + wide_post)
+            AND_ = r"|\band|\bvə|\bи" if between else ""
+            left = re.search(r"(\d[\d.,]*)" + U_ + r"(?:\s*(?:[-–—÷~…]|\bto|-?d[əa]n|\bilə|\bila|\bile|до|bis" + AND_ + r")|−)\s*$", pre)
+            AND_R = r"|and\b|və\b|и\b" if between else ""
+            right = re.match(U_ + r"(?:\s*(?:[-–—÷~…]|to\b|-?(?:d[əa]n|ədək|dək|qədər)\b|ilə\b|ila\b|ile\b|до\b|bis\b" + AND_R + r")|−)\s*%?\s*(\d[\d.,]*)", post)
             if signed and re.search(r"(?:^|\s)[-−]$", pre):
                 left = None   # "7 811,2 -1 204,6": boşluqdan sonra rəqəmə bitişik tire işarədir, aralıq deyil
             yearish = lambda x: bool(re.fullmatch(r"(?:19|20)\d{2}", x.strip(".,")))
@@ -905,7 +941,7 @@ class Run:
                     return None   # il tam tarixdən götürülüb: qanunidir
                 kinds.append("tarixin hissəsi")
             elif ((left and not (yearish(left.group(1)) and not is_year)) or (right and not (yearish(right.group(1)) and not is_year))) \
-                    and not (self.CHANGE_RE.search(qa) and not re.search(r"(?i)(?<!\w)от\s*\d", qa) and not re.search(r"[-–—]\s*$", pre) and not re.match(r"\s*[-–—]", post)):
+                    and not (not between and self.CHANGE_RE.search(wide_pre + qa[m.start():m.end()] + wide_post) and not re.search(r"(?i)(?<!\w)от\s*\d", qa) and not re.search(r"[-–—]\s*$", pre) and not re.match(r"\s*[-–—]", post)):
                 kinds.append("aralığın ucu")   # "5–7%"; amma "2024 – 54,2" zaman sırasıdır, aralıq deyil
             elif (re.search(r"(?:^|[\s(:;,=])[-−–]$", pre) or re.search(r"(?:^|[\s(:;,=])−\s$", pre)) and not signed and not decline:
                 kinds.append("mənfi ədəd (dəyərdə işarə yoxdur)")   # yalnız işarə rəqəmə bitişikdirsə: "−3,1"; "X - 5,4%" ayırıcıdır
@@ -931,7 +967,7 @@ class Run:
                      "(cədvəl sətrində sətrin adı ilə birlikdə), sitat: \"%s\"" % (label, str(quote)[:80]))
             return False
         if str(value).strip() and (not raw_numbers(str(value)) or
-                                   (re.search(r"[^\W\d_]{3,}", str(value)) and norm_text(value) in norm_text(quote))):
+                                   (re.search(r"[^\W\d_]{3,}", str(value)) and _bounded_in(norm_text(value), norm_text(quote)))):
             # mətn faktı (sahib, qurum adı, vəd: "1 saat ərzində", "8 Mart və Bilik Günü"): dəyər sitatda hərfi keçməlidir
             if norm_text(value) not in norm_text(quote):
                 self.bad("DƏYƏR SİTATDA YOXDUR: %s = %s, sitat: \"%s\"" % (label, value, quote[:120]))
@@ -964,7 +1000,7 @@ class Run:
         if note:
             self.bad("%s: %s" % (note, url))
             return False
-        if cell_only and not re.search(r"%s\s*%s\s*%s" % (CELL, re.escape(str(core).strip()), CELL), norm_text(text)):
+        if cell_only and norm_text(str(core).strip()) not in (quote_cells(quote, text) or []):   # dəyər sitatın öz xanasıdır
             self.bad("RƏQƏM SİTATDA YOXDUR: %s = %s, sitat: \"%s\" (səhifədə ayrıca cədvəl xanası deyil)" % (label, value, quote[:120]))
             return False
         if not quote_in_text(quote, text, glue=not raw, value=value):   # raw boşdursa mənbə PDF-dir
@@ -1039,7 +1075,7 @@ def _is_constant(x):
     return False
 
 
-def additive_literals(expr):
+def additive_literals(expr, known=()):
     """calc-da toplanan/çıxılan birbaşa ədədlər: "57.4 + 2" -> [2.0]."""
     import ast
     try:
@@ -1053,6 +1089,11 @@ def additive_literals(expr):
                 side = side.operand if isinstance(side, ast.UnaryOp) else side
                 if isinstance(side, ast.Constant) and isinstance(side.value, (int, float)):
                     out.append(abs(float(side.value)))
+                elif isinstance(side, ast.BinOp):   # "+ 2*2 + 7/10": yalnız sabitlərdən ibarət toplanan
+                    lits = [abs(float(c.value)) for c in ast.walk(side) if isinstance(c, ast.Constant)]
+                    names = [c for c in ast.walk(side) if not isinstance(c, (ast.Constant, ast.BinOp, ast.UnaryOp, ast.operator, ast.unaryop))]
+                    if lits and not names and not any(_scaled_eq(l, k) for l in lits for k in known):   # içində fakt yoxdur
+                        out.extend(lits)
     return out
 
 
@@ -1181,18 +1222,24 @@ def check_estimate(R, name, f, md, findings, st):
     assum = [_num(r) for a in assum_list for r in raw_numbers(str(a))]
     assum = [x for x in assum if x is not None]
     years = sorted({int(y) for x in findings if isinstance(x, dict)
-                    if re.fullmatch(r"\s*(?:19|20)\d{2}(?:\s*[-–/]\s*(?:19|20)?\d{2})?\s*", str(x.get("period", "")))
+                    if re.fullmatch(r"\s*(?:19|20)\d{2}\s*", str(x.get("period", "")))   # aralıq dövr ("1963–2025") sabit yaratmır
                     for y in re.findall(r"(?:19|20)\d{2}", str(x.get("period", "")))})   # yalnız sırf il olan dövrlər
     spans = {float(b - a) for a in years for b in years if b > a}   # CAGR dövr sayı: 2022 -> 2025 = 3
-    addends = additive_literals(calc)
-    from_fact, loose = 0, []
+    addends = additive_literals(calc, facts + others + assum)
+    from_fact, loose, n_const = 0, [], 0
     for v in lits:
         if any(_scaled_eq(v, x) for x in facts):
             from_fact += 1
         elif any(_scaled_eq(v, x) for x in others + assum):
             continue
         elif (_is_constant(v) or v in spans or (v and 1.0 / v in spans)) and not (v in addends and v not in (1.0, 100.0)):
-            continue   # sabit yalnız vurma/bölmədə; "57.4 + 2 + 2" kimi toplanan sabit istənilən dəyəri qurur
+            # sabit yalnız vurma/bölmədə; "57.4 + 2 + 2" kimi toplanan sabit istənilən dəyəri qurur.
+            # 10ⁿ və 100-dən başqa ən çox iki sabit: "57.4 / 7 * 24 / 30 * 52" zənciri istənilən ədədə çatır
+            if not (abs(v) in (1.0, 100.0) or (v > 0 and abs(round(__import__("math").log10(v)) - __import__("math").log10(v)) < 1e-9)):
+                n_const += 1
+                if n_const > 2:
+                    loose.append("%g" % v)
+            continue
         elif any(_scaled_eq(v * 100, x) or _scaled_eq(v / 100, x) for x in facts):
             from_fact += 1   # 12,5% calc-da 0.125 kimi
         else:
@@ -1521,7 +1568,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
 
     # hesabat mətni
     R.lines.append("[hesabat mətni]")
-    allowed_canon = {c for a in allowed for c in canon(a)} | {c for v in raw_vals for r in raw_numbers(v) for c in canon(r)}   # "4,812.6" -> "4 812,6"
+    allowed_canon = {c for a in allowed for c in canon(a)} | {c for v in raw_vals for r in raw_numbers(v) if len(canon(r)) == 1 for c in canon(r)}   # "4,812.6" -> "4 812,6"
     stray = set()
     scan_a = to_ascii(scan)
     for m in NUM_RE.finditer(scan_a):
