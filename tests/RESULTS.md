@@ -455,3 +455,17 @@ Cloudflare yoxlaması keçilmir (qayda). World Bank-ı Lightpanda-ya yoxlama gö
 - Xərc A/B (Sonnet araşdırmaçılar): ümumi xərc azalmadı (15,40 → 15,97 USD), n=1, 5 sualda subagent işə düşmədi. Opus saxlanıldı.
 - Yeni memarlıqla real ge_market: 3/3 qızıl rəqəm, 14,34 USD, amma yoxlama UĞURSUZ: 8 düzgün sitat fetch_text xana ayırıcıları (U+2063) ilə köçürüldüyü üçün tapılmadı, 2 yanlış token rəddi ({{y:}} iki nöqtədən sonra, "B2B"). Üçü düzəldildi; eyni hesabat arxivdən yenidən yoxlananda: 72/72 fakt, 0 problem (ok-archive). Düzəlişlərlə yeni real sessiya hələ işlədilməyib.
 - Sandbox çirklidir: istifadəçinin qlobal hook-ları (rtk, ponytail) sessiyaya düşür, `rtk` ilə başlayan əmrlər rədd olunur. Növbəti ölçmə təmiz konfiqurasiya ilə olmalıdır.
+
+## Təmiz mühitdə 3 real ge_market sessiyası (2026-12-02)
+
+Təmiz konfiqurasiya (`tests/eval/session.sh`: qlobal hook/plugin yoxdur), dondurulmuş plugin (receipt + xərc düzəlişləri daxil, reach düzəlişləri xaric).
+
+| Sessiya | Qızıl rəqəm | Yoxlama | Xərc | Tapıntı | USD/tapıntı | Müddət |
+|---|---|---|---|---|---|---|
+| 1 | 3/3 | ok | 22,36 | 94 | 0,24 | 18 dəq |
+| 2 | 3/3 | ok | 17,08 | 87 | 0,20 | 8 dəq |
+| 3 | 3/3 | ok | 17,17 | 105 | 0,16 | 6 dəq |
+| əvvəlki (14,34 USD, yoxlama UĞURSUZ) | 3/3 | fail | 14,34 | 84 | 0,17 | |
+| əvvəlki (köhnə memarlıq) | 3/3 | | 10,73 | 59 | 0,18 | |
+
+Nəticə: 3/3 sessiya ilk dəfə yoxlamadan tam keçdi. Fable-ın təxmin etdiyi ~20% qənaət **ölçülmədi**: orta xərc 18,87 USD, əvvəlkindən (14,34) yüksəkdir. Tapıntı başına xərc təxminən dəyişməyib (0,16–0,24): xərci tapıntı sayı (87–105) və yoxlamadan keçmək üçün düzəliş dövrələri artırır. Xərcin 95%-i Opus keş oxumasıdır (22–35 mln token). n=3, səpələnmə böyükdür (17–22 USD).
