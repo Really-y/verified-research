@@ -1371,7 +1371,7 @@ def check_src(R, src, findings, md):
     ta = to_ascii(t)
     bad = []
     YEAR_OK_AFTER = re.compile(r"(?i)-?(?:ci|cı|cu|cü|c[iıuü]\s|[iıuü]n(?:c[iıuü])?)\b|\s*(?:il|ildə|ilin|year|yıl|год|г\.)|[-\s]*(?:d[əa]n|d[əa])\s+(?:bəri|beri|başlayaraq|etibarən|sonra|əvvəl)|-?(?:y?[əa])\s+(?:qədər|kimi)|\s*[)\]|]|\s*$", re.M)
-    YEAR_OK_BEFORE = re.compile(r"(?i)(?:\b(?:in|since|by|until|from|to|year|il|ili|ilin|ildə|q|h|rüb|quarter|квартал|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|august|september|october|november|december|в|с|до|году?)|[(\[\u2013-]|^)\s*$")
+    YEAR_OK_BEFORE = re.compile(r"(?i)(?:\b(?:in|since|by|until|from|to|the|this|that|its|their|as|of|at|for|during|after|before|pre|post|mid|early|late|fiscal|fy|bu|həmin|ötən|year|il|ili|ilin|ildə|q|h|rüb|quarter|квартал|yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|august|september|october|november|december|в|с|до|году?)|[(\[\u2013-]|^)\s*$")
     YEAR_COUNT_BEFORE = re.compile(r"(?i)\b(?:cəmi|ceмi|təxminən|texminen|about|around|over|approximately|total|около|всего|более|~)\s*$")
     for m in re.finditer(r"\d+(?:[.,]\d+|[\u00a0 ]\d{3}(?!\d))*", ta):
         r = m.group().strip()
