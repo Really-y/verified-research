@@ -14,10 +14,10 @@ TR = lambda body, rows: rep("Rapor", "Tarih", "Özet", body, "Temel rakamlar", [
 def Fx(u): return lambda ind, v, q, **kw: fact(ind, v, u, q, **dict({"key": None}, **kw))
 def pg(path, body): return A + page(path, html(body))
 # 1: AZ official press release, formal past tense ("-mışdır") for change
-u = pg("/g501.html", "<h1>Əmək bazarı</h1><p>2025-ci ildə işsizlik səviyyəsi 5,6 faizdən 5,3 faizə enmişdir. Orta aylıq nominal əməkhaqqı 1 005,6 manatdan 1 089,3 manata yüksəlmişdir.</p>")
+u = pg("/g501.html", "<h1>Əmək bazarı</h1><p>2025-ci ildə işsizlik səviyyəsi 5,6 faizdən (əvvəlki il) 5,3 faizə enmişdir. Orta aylıq nominal əməkhaqqı 1 005,6 manatdan 1 089,3 manata yüksəlmişdir.</p>")
 f = Fx(u); l = "[DSK](%s)" % u
 run("g501_az_formal_change", AZ("2025-ci ildə işsizlik səviyyəsi 5,3 faizə enib (əvvəlki il 5,6 faiz). Orta aylıq əməkhaqqı 1 089,3 manat olub.", [["İşsizlik", "5,3%", l], ["Əməkhaqqı", "1 089,3 manat", l]]),
-    [f("İşsizlik 2025", "5,3", "işsizlik səviyyəsi 5,6 faizdən 5,3 faizə enmişdir", key=True), f("İşsizlik 2024", "5,6", "işsizlik səviyyəsi 5,6 faizdən 5,3 faizə enmişdir", period="2024"),
+    [f("İşsizlik 2025", "5,3", "işsizlik səviyyəsi 5,6 faizdən (əvvəlki il) 5,3 faizə enmişdir", key=True), f("İşsizlik 2024", "5,6", "işsizlik səviyyəsi 5,6 faizdən (əvvəlki il) 5,3 faizə enmişdir", period="2024"),
      f("Əməkhaqqı", "1 089,3", "əməkhaqqı 1 005,6 manatdan 1 089,3 manata yüksəlmişdir")], note="AZ formal 'X faizdən Y faizə enmişdir' (verb not in CHANGE_RE)")
 # 2: AZ "müvafiq olaraq X və Y"
 u = pg("/g502.html", "<h1>Xarici ticarət</h1><p>2025-ci ildə ixrac və idxal müvafiq olaraq 26,6 və 21,1 milyard ABŞ dolları təşkil etmişdir.</p>")
@@ -80,7 +80,7 @@ run("g509_az_two_methods", AZ(body9, [["İdxal", "14 250 ton", l], ["Bazar həcm
 d = HERE / "cases" / "g509_az_two_methods" / "reports"
 (d / "g509_az_two_methods.brief.json").write_text(json.dumps({"decision": "Şirkət Azərbaycan çay bazarına girib-girməmək barədə qərar verir", "criteria": ["bazar həcmi"],
    "critical_unknowns": [{"question": "Bazar illik neçə tondur?", "section": "market_size"}]}, ensure_ascii=False), encoding="utf-8")
-r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / "g509_az_two_methods.md"), "--delay", "0"], capture_output=True, text=True, env=dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0"))
+r = subprocess.run([sys.executable, ROOT + "/scripts/verify_report.py", str(d / "g509_az_two_methods.md"), "--delay", "0"], capture_output=True, text=True, env=dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1"))
 o = r.stdout + r.stderr; res = "PASS" if "YOXLAMA KEÇDİ" in o else "REJECT"
 RESULTS[-1] = ("g509_az_two_methods", res, RESULTS[-1][2], [x.strip()[:150] for x in o.splitlines() if "✘" in x]); print("   -> with brief:", res, RESULTS[-1][3][:4])
 # 10: estimates table, CAGR
@@ -88,7 +88,7 @@ u = pg("/g510.html", "<h1>Bazar</h1><p>Bazarın həcmi 2022-ci ildə 410 milyon 
 f = Fx(u); l = "[Hesabat](%s)" % u
 run("g510_az_est_table", AZ("Bazar 2022-ci ildəki 410 milyon manatdan 2025-ci ildə 545 milyon manata çatıb. Liderin satışı 120 milyon manatdır.\n\n### Hesablanmış göstəricilər (TƏXMİN)\n\n| Göstərici | Dəyər |\n|---|---|\n| Orta illik artım | 10,0% |\n| Liderin payı | 22,0% |",
     [["Bazar həcmi", "545 mln manat", l], ["Liderin payı (TƏXMİN)", "22,0%", "hesablama"]]),
-    [f("Bazar 2025", "545", "2025-ci ildə 545 milyon manat olmuşdur", key=True), f("Bazar 2022", "410", "2022-ci ildə 410 milyon manat", period="2022", stale_note="CAGR üçün baza ili, yenisi 2025-dir"),
+    [f("Bazar 2025", "545", "2025-ci ildə 545 milyon manat olmuşdur", key=True, period="2025"), f("Bazar 2022", "410", "2022-ci ildə 410 milyon manat", period="2022", stale_note="CAGR üçün baza ili, yenisi 2025-dir"),
      f("Lider", "120", "Lider şirkətin satışı 120 milyon manat təşkil edib"),
      {"indicator": "CAGR", "value": "10,0", "type": "estimate", "formula": "(son/baza)^(1/3) - 1", "calc": "((545 / 410) ** (1 / 3) - 1) * 100", "inputs": ["545", "410"]},
      {"indicator": "Pay", "value": "22,0", "type": "estimate", "formula": "lider / bazar", "calc": "120 / 545 * 100", "inputs": ["120", "545"]}], note="estimates under a TƏXMİN heading, CAGR")
@@ -118,11 +118,11 @@ run("g515_en_yearbook", EN("Population reached 10 224.6 thousand in 2025 (10 180
     [f("Population 2025", "10 224.6", "thousand persons 10 180.8 1 10 224.6", key=True), f("Population 2024", "10 180.8", "thousand persons 10 180.8", period="2024"),
      f("Trade balance", "−1 204.6", "Trade balance, million USD 7 811.2 −1 204.6"), f("Hospitals", "934", "Hospitals 912 934")], note="EN yearbook, footnote sups, &minus;")
 # 16: RU market
-u = pg("/g516.html", "<h1>Рынок кофе</h1><p>Объем рынка в 2025 году составил 145,3 млрд рублей. Число кофеен выросло с 8 400 до 9 150. Импорт составил 263 тыс. тонн.</p>")
+u = pg("/g516.html", "<h1>Рынок кофе</h1><p>Объем рынка в 2025 году составил 145,3 млрд рублей. Число кофеен выросло с 8 400 в 2024 году до 9 150. Импорт составил 263 тыс. тонн.</p>")
 f = Fx(u); l = "[Росстат](%s)" % u
 run("g516_ru_market", RU("Объем рынка кофе в 2025 году составил 145,3 млрд рублей. Число кофеен выросло до 9 150 (годом ранее 8 400). Импорт: 263 тыс. тонн.", [["Объем рынка", "145,3 млрд рублей", l], ["Кофейни", "9 150", l]]),
-    [f("Объем", "145,3", "Объем рынка в 2025 году составил 145,3 млрд рублей", key=True), f("Кофейни 2025", "9 150", "Число кофеен выросло с 8 400 до 9 150"),
-     f("Кофейни 2024", "8 400", "Число кофеен выросло с 8 400 до 9 150", period="2024"), f("Импорт", "263", "Импорт составил 263 тыс. тонн")], note="RU market")
+    [f("Объем", "145,3", "Объем рынка в 2025 году составил 145,3 млрд рублей", key=True), f("Кофейни 2025", "9 150", "Число кофеен выросло с 8 400 в 2024 году до 9 150"),
+     f("Кофейни 2024", "8 400", "Число кофеен выросло с 8 400 в 2024 году до 9 150", period="2024"), f("Импорт", "263", "Импорт составил 263 тыс. тонн")], note="RU market")
 # 17: report with entities / comparison signs / academic style
 u = pg("/g517.html", "<h1>Study</h1><p>The trial enrolled 1 204 patients. The effect was significant (p &lt; 0.05). R&amp;D spending was 3.4% of revenue.</p>")
 f = Fx(u); l = "[Journal](%s)" % u

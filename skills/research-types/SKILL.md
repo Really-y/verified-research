@@ -10,20 +10,20 @@ description: Use at the start of every research task to classify it (market, bus
 ## 1. Növü müəyyən et
 Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarışıq sualda (məsələn, "Gürcüstanda su bazarı nə qədərdir və hansı icazələr lazımdır?") **hər iki növü** götür: `"type": ["market", "legal"]`. Skript bütün növlərin bölmələrini birlikdə tələb edir.
 
-| `type` | Nə vaxt | Əlavə skill | Subagentlər |
+| `type` | Nə vaxt | Əlavə skill | `researcher` sahələri |
 |---|---|---|---|
-| `market` | bazar həcmi, sektor, tələb, ticarət | `market-research` | market-, competitor-, customer-researcher |
-| `business` | ideyanın qiymətləndirilməsi, TAM/SAM/SOM, zərərsizlik, unit economics | `business-analysis` | market-, competitor-researcher |
-| `target_markets` | ölkə və region seçimi, ixrac istiqaməti | `target-markets` | market-, regulatory-researcher |
-| `company` | konkret şirkət: maliyyə, sahiblik, mövqe | `competitor-watch` (rəqib izləmə) | company-researcher |
-| `academic` | "sübut nə deyir?", elmi ədəbiyyat, effekt | | literature-researcher |
-| `legal` | qanun, icazə, lisenziya, standart, idxal tələbləri | | regulatory-researcher |
-| `technical` | texnologiya, məhsul, versiya, standart, müqayisə | | technical-researcher |
-| `policy` | sosial-iqtisadi göstərici, siyasət effekti, ölkə müqayisəsi | | policy-researcher |
-| `due_diligence` | təşkilat haqqında yoxlama: qeydiyyat, məhkəmə, sanksiya | | company-researcher |
-| `global_market` | dünya və ya region üzrə bazar, ölkələr arası sıralama | `global-regional-research` | market-, policy-researcher |
-| `marketing` | auditoriya, mövqeləndirmə, kanallar, reklam, kampaniya planı | `marketing-research` | customer-, competitor-, marketing-researcher |
-| `tech_recommendation` | hansı texnologiya, alət, satıcı və ya avadanlıq seçilsin | `tech-recommendation` | technical-researcher |
+| `market` | bazar həcmi, sektor, tələb, ticarət | `market-research` | market, competitor, customer |
+| `business` | ideyanın qiymətləndirilməsi, TAM/SAM/SOM, zərərsizlik, unit economics | `business-analysis` | market, competitor |
+| `target_markets` | ölkə və region seçimi, ixrac istiqaməti | `target-markets` | market, regulatory |
+| `company` | konkret şirkət: maliyyə, sahiblik, mövqe | `competitor-watch` (rəqib izləmə) | company |
+| `academic` | "sübut nə deyir?", elmi ədəbiyyat, effekt | | literature |
+| `legal` | qanun, icazə, lisenziya, standart, idxal tələbləri | | regulatory |
+| `technical` | texnologiya, məhsul, versiya, standart, müqayisə | | technical |
+| `policy` | sosial-iqtisadi göstərici, siyasət effekti, ölkə müqayisəsi | | policy |
+| `due_diligence` | təşkilat haqqında yoxlama: qeydiyyat, məhkəmə, sanksiya | | company |
+| `global_market` | dünya və ya region üzrə bazar, ölkələr arası sıralama | `global-regional-research` | market, policy |
+| `marketing` | auditoriya, mövqeləndirmə, kanallar, reklam, kampaniya planı | `marketing-research` | customer, competitor, marketing |
+| `tech_recommendation` | hansı texnologiya, alət, satıcı və ya avadanlıq seçilsin | `tech-recommendation` | technical |
 | `other` | heç biri uyğun deyil | | uyğun olan |
 
 ## 2. Əhatə siyahısı (`coverage.json`, skript məcbur edir)

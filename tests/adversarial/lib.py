@@ -36,7 +36,7 @@ CRIT = {"author": "critic", "assumptions": [{"text": "Tələb növbəti üç ild
   {"text": "Mövsümilik nəzərə alınmayıb", "severity": "low", "response": "partially", "response_note": "Boşluqlar bölməsinə qeyd əlavə olundu"}]}
 CRITSEC = "\n## Tənqid və əks mövqe\nƏn zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər (rədd edildi, rəqibin payı kiçikdir), bazar həcmi tək media mənbəyinə söykənir (qəbul edildi, rəsmi mənbə əlavə olundu), mövsümilik nəzərə alınmayıb (qismən).\n"
 def fact(ind, value, url, quote, **kw):
-    d = {"indicator": ind, "value": value, "period": "2025", "source_url": url, "quote": quote, "type": "fact",
+    d = {"indicator": ind, "value": value, "period": "2026", "source_url": url, "quote": quote, "type": "fact",
          "source_tier": 1, "tier_reason": "sınaq mənbəyi", "key": True}
     d.update(kw); return {k: v for k, v in d.items() if v is not None}
 def md(body, rows, crit=CRITSEC, key="## Əsas rəqəmlər", pre="Tarix: 2026-12-01\n"):
@@ -46,13 +46,21 @@ def md(body, rows, crit=CRITSEC, key="## Əsas rəqəmlər", pre="Tarix: 2026-12
 RESULTS = []
 def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, note="", extra=None):
     d = HERE / "cases" / name / "reports"; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
+    if ".factcheck.json" not in (extra or {}):   # fact-checker-in təsdiqi (yoxlamanın özünü sınayan hallar öz faylını verir)
+        for i, f in enumerate(findings):
+            if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and not f.get("id"):
+                f["id"] = "k%d" % i
+        fc = [dict({k: f.get(k) for k in ("quote", "value", "unit", "period", "indicator", "country", "source_url")}, id=f["id"], verdict="confirmed", checks={k: True for k in ("indicator", "period", "unit", "country")})
+              for f in findings if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and isinstance(f.get("quote"), str)]
+        (d / (name + ".factcheck.json")).write_text(json.dumps({"author": "fact-checker", "checked": fc}, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".findings.json")).write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")
     if cov is not None: (d / (name + ".coverage.json")).write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     if crit is not None: (d / (name + ".critique.json")).write_text(json.dumps(crit, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".md")).write_text(mdtext, encoding="utf-8")
-    for suf, body in (extra or {}).items():   # məs. {".src.md": "..."} token rejimi üçün
-        (d / (name + suf)).write_text(body, encoding="utf-8")
-    env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0")
+    for suf, body in (extra or {}).items():   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
+        if body is not None:
+            (d / (name + suf)).write_text(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False), encoding="utf-8")
+    env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""
     try:

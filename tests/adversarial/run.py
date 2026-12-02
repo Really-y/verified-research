@@ -2,6 +2,8 @@
 
 adv*: hər hal YANLIŞ hesabatdır, skript REJECT etməlidir (a00_control istisna: düzgündür, PASS).
 fr:   hər hal DÜZGÜN hesabatdır, skript PASS etməlidir.
+# Qeyd: bu siyahının çoxu köhnə mətn skanının (VERIFY_LEGACY_MD=1, yalnız sınaq) məhdudiyyətləridir;
+# real işdə token rejimi məcburidir və <ad>.md render(src.md) ilə eyni olmalıdır.
 KNOWN: skriptin prinsipcə tuta bilmədiyi hallar (semantik); hesabatda açıq göstərilir, sınağı uğursuz etmir.
 """
 import json, os, subprocess, sys, tempfile
@@ -48,11 +50,11 @@ KNOWN = {
 out = Path(tempfile.mkdtemp(prefix="adv-"))
 env = dict(os.environ, ADV_OUT=str(out))
 res = {}
-for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py"):
+for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py"):
     r = subprocess.run([sys.executable, str(HERE / f)], env=env, capture_output=True, text=True, timeout=3000)
     if r.returncode:
         print("GENERATOR XƏTASI", f, r.stderr[-500:]); sys.exit(1)
-for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json"):
+for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json", "r7sem_results.json"):
     for name, result, note, probs in json.load(open(out / f, encoding="utf-8")):
         res[name] = (result, note, probs)
 bad, known = [], []

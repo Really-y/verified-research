@@ -39,4 +39,4 @@ Texniki müqayisə (`technical`) faktları toplayır. Tövsiyə isə **qərardı
 - **Qərarı dəyişən şərtlər:** hansı yeni fakt tövsiyəni əksinə çevirər.
 - **Miqrasiya yolu:** addımlar, geri qayıtma imkanı, ən riskli addım.
 
-Mənbələr və statusları: `${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/regions.md` (Texnologiya bölməsi): endoflife.date, NVD, OSV, deps.dev açarsız JSON verir. Subagent: `technical-researcher`.
+Mənbələr və statusları: `${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/regions.md` (Texnologiya bölməsi): endoflife.date, NVD, OSV, deps.dev açarsız JSON verir. Subagent: `researcher` (`Sahə: technical`).
