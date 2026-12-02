@@ -1,0 +1,106 @@
+{
+  "author": "critic",
+  "report": "2026-12-02-sarms-tehlukesizlik",
+  "assumptions": [
+    {
+      "id": "a_evidence_asymmetry",
+      "text": "Enobosarmın 'daha yüngül' olması molekulun real xüsusiyyətidir — halbuki əlimizdəki fərq əsasən tədqiqat kontekstinin fərqidir: enobosarm GTx tərəfindən dərman kimi inkişaf etdirilib, ona görə təmiz maddə, aşağı doza və seçilmiş sağlam iştirakçılarla RCT-lərə girib; LGD-4033/RAD140 heç vaxt belə inkişafdan keçməyib, yalnız küçə istifadəsindən gələn fərdi hadisə hesabatları ilə öyrənilib. Yəni müqayisə molekulları yox, hansının 'təmiz laboratoriyada', hansının 'küçədə' ölçüldüyünü müqayisə edir.",
+      "weakest": true,
+      "severity_if_false": "Bu fərziyyə yanlışdırsa, enobosarmın 'yüngüllüyü' tədqiqat artefaktıdır, molekul xüsusiyyəti deyil, və bütün nisbi sıralama çökür.",
+      "response": "accepted",
+      "response_note": "Qəbul edildi və nəticənin əsası edildi: fərq molekul yox, sübut kontekstidir; sıralama aradan qaldırıldı."
+    },
+    {
+      "id": "a_best_studied_eq_safest",
+      "text": "'Ən çox öyrənilmiş' faktiki olaraq 'ən az zərərli'yə yaxındır. Hesabat bu iki anlayışı ayırmağa çalışsa da, nəticə onları praktiki olaraq eyniləşdirir: enobosarmı sıralamanın başına qoyan şey onun daha çox sübutu olmasıdır, az zərəri olması deyil. Sübutun olmaması zərərin olmaması deyil.",
+      "weakest": false,
+      "response": "accepted",
+      "response_note": "'Ən çox öyrənilmiş' ilə 'ən az zərərli' açıq ayrıldı; hesabat yalnız birincisini iddia edir."
+    },
+    {
+      "id": "a_class_liver_signal",
+      "text": "Qaraciyər siqnalının 'sinif xüsusiyyəti' olması fərziyyəsi enobosarmı qorumaq üçün işlədilir (LGD/RAD-ı fərdi pisləşdirmirik), amma eyni məntiq enobosarmı da əhatə edir — əgər qaraciyər zədəsi sinifdirsə, enobosarm da ondan azad deyil, onda 'daha yüngül' sıralama əsassızdır.",
+      "weakest": false,
+      "response": "accepted",
+      "response_note": "Qaraciyər siqnalının enobosarmı da əhatə etdiyi açıq yazıldı."
+    },
+    {
+      "id": "a_mechanism_identical",
+      "text": "Bütün SARM-ların 'eyni mexanizmi' (androgen reseptoru) var fərziyyəsi həddən artıq sadələşdirmədir: SARM-lar toxuma selektivliyi, farmakokinetika, metabolizm və qaraciyərdən keçmə baxımından fərqlənir. Eyni reseptora bağlanmaq eyni hepatotoksiklik profili demək deyil.",
+      "weakest": false,
+      "response": "partially",
+      "response_note": "SARM-ların farmakokinetik fərqi Təhlilə əlavə olundu; bu, 'hamısı eyni risk' də demək deyil, 'biri az riskli' də demək deyil — hesabat heç birini iddia etmir."
+    }
+  ],
+  "counter_case": {
+    "text": "Ən güclü əks mövqe: SARM-lar arasında etibarlı 'ən zərərsiz' sıralaması aparmaq ümumiyyətlə mümkün deyil və bunu etmək özü zərərlidir. Baş-başa insan tədqiqatı yoxdur; enobosarmın RCT-si ilə LGD/RAD-ın fərdi hadisə hesabatları müqayisə edilə bilməz, çünki fərqli doza, müddət, populyasiya, maddə təmizliyi və sübut növüdür. Dürüst cavab 'sıralanmır — hamısı təhlükəlidir'dir. Enobosarmı xüsusi ad kimi irəli çıxarmaq (xüsusən 'aşağı dozalı, tibbi nəzarətdə' şərti ilə) riskli istifadəçi üçün süni bir 'təhlükəsizlik siqnalı' və faktiki olaraq bir məhsul adı yaradır. Üstəlik, enobosarmın özünün də biopsiya ilə təsdiqlənmiş DILI fərdi hadisələri var (Bedi 2021, Weinblatt & Roy 2022), ona görə 'daha yüngül' iddiası onun öz zərər hesabatlarını görməzdən gəlir. Beləliklə: adı çəkilən 'qalib' yoxdur; sual yanlışdır, ona nisbi cavab vermək yox, cavabı imtina etmək daha doğrudur.",
+    "response": "accepted",
+    "response_note": "Qəbul edildi: hesabatın nəticəsi nisbi sıralamadan imtinaya dəyişdirildi — 'ən zərərsiz SARM yoxdur, heç biri təhlükəsiz deyil'."
+  },
+  "objections": [
+    {
+      "id": "o_eno_has_dili",
+      "text": "SEÇMƏ SÜBUT / DAXİLİ ZİDDİYYƏT: Hesabat DILI hesabatlarını əsasən LGD-4033 və RAD140-a aid edir və enobosarmı 'daha yüngül' sıralayır, amma enobosarmın (ostarin) ÖZÜNÜN biopsiya ilə təsdiqlənmiş DILI fərdi hadisə hesabatları var: Bedi və b. (2021, ACG Case Reports) — SARM-dan qaynaqlanan ilk biopsiya ilə təsdiqlənmiş qaraciyər zədəsi; Weinblatt & Roy (2022) — enobosarmdan hepatosellular qaraciyər zədəsi. İstinad edilən icmalın özü (Springer 2024, dili_reports=20) ostarini də bu hesabatlar arasında sayır. Yəni 'enobosarm daha yüngül' sıralaması onun öz zərər datasını seçmə şəkildə buraxır.",
+      "severity": "high",
+      "source_url": "https://pubmed.ncbi.nlm.nih.gov/34368386/",
+      "response": "accepted",
+      "response_note": "Faktlar və Təhlil bölmələrinə ostarindən biopsiya ilə təsdiqlənmiş qaraciyər zədəsi (Bedi; Weinblatt və Roy) və 'ostarin də 20 hesabat daxilindədir' əlavə olundu; enobosarm artıq 'daha yüngül' kimi irəli çıxarılmır."
+    },
+    {
+      "id": "o_unfair_comparison",
+      "text": "MÜQAYİSƏ PƏNCƏRƏSİ: 'Daha yüngül' nəticəsi qeyri-adil müqayisədən çıxır. Enobosarm tərəfi = 12 həftə, 3 mq/gün, təmiz maddə, seçilmiş sağlam yaşlı kişilər, nəzarətli RCT (findings: eno_dur, eno_dose, eno_n). LGD/RAD tərəfi = nəzarətsiz, naməlum/yüksək doza, naməlum təmizlik, küçə istifadəçiləri, fərdi hadisə. Bunlar eyni doza, eyni müddət, eyni populyasiya və eyni hesablama bazası ilə müqayisə olunmur. Sıralamanı molekul deyil, sübut növünün və istifadə kontekstinin asimmetriyası idarə edir.",
+      "severity": "high",
+      "response": "accepted",
+      "response_note": "Sübut asimmetriyası (RCT ↔ küçə hadisələri) nəticənin mərkəzinə qoyuldu; sıralamanın mümkün olmadığı açıq yazıldı."
+    },
+    {
+      "id": "o_harm_reduction_framing",
+      "text": "ÇƏRÇİVƏ RİSKİ / İCRA: Nəticə ('nisbi ən az zərərli variant tibbi nəzarətdə aşağı dozalı enobosarmdır') konkret bir maddəni adlandıraraq fəaliyyətə keçirilə bilən tövsiyə kimi oxuna bilər. Hesabat 'heç bir SARM təhlükəsiz deyil' desə də, bir 'qalib' adlandırmaq riskli istifadəçi üçün icazə siqnalı ola bilər — xüsusən 'məcburən sıralasaq' şərti praktikada görməzdən gəlinir. Tibbi nəzarət şərti də qeyri-realdır: SARM həkim tərəfindən təyin edilə bilməz (təsdiqlənməyib), ona görə 'tibbi nəzarətdə aşağı dozalı enobosarm' ssenarisi real dünyada mövcud deyil və sıralamaya əsas verə bilməz.",
+      "severity": "high",
+      "response": "accepted",
+      "response_note": "Tövsiyə 'heç biri' oldu; 'tibbi nəzarətdə aşağı dozalı enobosarm' ssenarisi real olmadığı üçün tamamilə çıxarıldı."
+    },
+    {
+      "id": "o_market_scope_cardarine",
+      "text": "BOŞLUQ / ƏHATƏ: İstifadəçi 'SARM' dedikdə bazarda 'SARM' kimi satılan, lakin mexaniki olaraq SARM OLMAYAN maddələri nəzərdə tuta bilər — kardarin (GW-501516, PPARδ aqonisti, heyvan tədqiqatlarında çox orqanlı xərçəng siqnalı ilə) və MK-677/ibutamoren (ghrelin reseptoru/GH sekretaqoqu). Hesabat bunları heç qeyd etmir. Doğru elmi təsnifat (onları istisna etmək) düzgündür, AMMA istifadəçini qoruması lazım olan hesabat 'sən soruşduğun ən təhlükəli 'SARM' əslində SARM deyil — kardarin' xəbərdarlığını vermir. Bu, sualın praktiki niyyəti üçün ciddi boşluqdur.",
+      "severity": "medium",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC10204391/",
+      "response": "accepted",
+      "response_note": "Kardarin və ibutamorenin SARM olmadığı, amma 'SARM' adı altında satıldığı xəbərdarlıq kimi əlavə olundu; kardarinin heyvan siqnalı boşluqlarda ayrıca yoxlama tələbi ilə qeyd olundu."
+    },
+    {
+      "id": "o_thin_eno_safety_data",
+      "text": "DƏSTƏKSİZ / ZƏİF SÜBUT: Enobosarmın 'yüngül' olduğu iddiasının çoxu kiçik n-ə söykənir. Açıq göstərilən təhlükəsizlik rəqəmi (ost_alt_cases=1 / ost_alt_total=19, confidence='orta') cəmi 19 nəfərlik bir tədqiqatdan bir ALT yüksəlməsidir — bu, bir molekulu 'daha yüngül' elan etmək üçün statistik olaraq zəifdir. Həmçinin enobosarmın faza III-ü (xərçəng kaxeksiyası, POWER) ilkin effektivlik son nöqtələrini tam qarşılamamışdı; hesabat faza III-ün təhlükəsizlik/nəticə datasını gətirmir, yalnız 'faza III-ə keçib' deyir — bu, 12 həftəlik faza II 'yaxşı tolere edildi'ni daha uzun/böyük tədqiqatla təsdiqləmir.",
+      "severity": "medium",
+      "response": "partially",
+      "response_note": "Kiçik n (19 nəfər) və faza III-ün effektivlik son nöqtələrini qarşılamaması Təhlilə əlavə olundu; 'yaxşı tolere edildi' artıq təhlükəsizlik iddiası kimi işlədilmir. 'Qismən', çünki faza II nəticəsi mənbədə real olaraq var, sadəcə məhdudiyyətləri ilə göstərilir."
+    },
+    {
+      "id": "o_reporting_bias_direction",
+      "text": "KORRELYASIYA/QƏRƏZ İSTİQAMƏTİ: Hesabat qəbul edir ki, fərdi hadisə hesabatları nəşr qərəzinə meyllidir, amma qərəzi yalnız bir istiqamətdə tətbiq edir (LGD/RAD-ı haqsız pisləşdirə bilər). Eyni qərəz enobosarmı haqsız olaraq TƏMİZ göstərə də bilər: enobosarm bazarda ən çox satılan və ən tanınan SARM olduğundan, əgər o nisbətən daha az hesabatda görünürsə, bu, onun daha təhlükəsiz olması deyil, bildirişin natamamlığı ola bilər. Qərəz arqumenti enobosarmın lehinə seçmə tətbiq olunub.",
+      "severity": "medium",
+      "response": "accepted",
+      "response_note": "Nəşr qərəzinin hər iki istiqamətdə işlədiyi (ən çox satılanı haqsız 'təmiz' göstərə bilər) Təhlilə əlavə olundu."
+    }
+  ],
+  "failure_cases": [
+    {
+      "id": "f_bedi_2021",
+      "text": "Bedi və b. (2021), ACG Case Reports Journal: ostarin (enobosarm) istifadə edən kişidə biopsiya ilə təsdiqlənmiş xolestatik qaraciyər zədəsi — müəlliflər bunu SARM-dan qaynaqlanan ilk biopsiya ilə təsdiqlənmiş qaraciyər zədəsi kimi təsvir edir. Birbaşa göstərir ki, 'ən çox öyrənilmiş/daha yüngül' adlandırılan enobosarm da ağır, histoloji təsdiqlənmiş zərər verə bilir.",
+      "source_url": "https://pmc.ncbi.nlm.nih.gov/articles/PMC8337042/"
+    },
+    {
+      "id": "f_weinblatt_2022",
+      "text": "Weinblatt & Roy (2022), Journal of Medical Cases: resepti olmayan əzələ-qurucu əlavə başladıqdan qısa müddət sonra 31 yaşlı kişidə enobosarmdan qaynaqlanan hepatosellular qaraciyər zədəsi; məhsul dayandırıldıqdan sonra yaxşılaşıb. Enobosarmın küçə məhsulunda real zərərinin nümunəsi.",
+      "source_url": "https://journalmc.org/index.php/JMC/article/view/3937/3281"
+    }
+  ],
+  "overall": {
+    "verdict": "Hesabatın 'heç bir SARM təhlükəsiz və ya təsdiqli deyil' hissəsi möhkəmdir (yüksək əminlik). Lakin 'enobosarm nisbi ən az zərərli/ən yaxşı öyrənilmiş' hissəsi zəifdir: (1) enobosarmın özünün biopsiya ilə təsdiqlənmiş DILI hesabatları var; (2) müqayisə eyni doza/müddət/populyasiya/sübut növü ilə aparılmır; (3) 'tibbi nəzarətdə aşağı dozalı enobosarm' real dünyada mövcud olmayan ssenaridir və fəaliyyətə keçirilə bilən çərçivə riski daşıyır.",
+    "weakest_three": [
+      "a_evidence_asymmetry",
+      "o_eno_has_dili",
+      "o_harm_reduction_framing"
+    ]
+  }
+}

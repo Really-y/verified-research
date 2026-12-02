@@ -3,3 +3,6 @@ sandbox/
 evals/results/
 __pycache__/
 .env
+
+# araşdırma iş datası / mənbə keşi (README: iş qovluğu datası)
+research-data/

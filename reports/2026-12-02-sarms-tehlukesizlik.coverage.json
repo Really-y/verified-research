@@ -1,0 +1,9 @@
+{"type": "academic",
+ "items": {
+   "search_strategy": {"status": "found"},
+   "evidence_base": {"status": "found"},
+   "main_findings": {"status": "found"},
+   "study_quality": {"status": "found"},
+   "conflicting_evidence": {"status": "found"},
+   "gaps": {"status": "found"}
+ }}
