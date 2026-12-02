@@ -1289,6 +1289,15 @@ F_TOKEN = re.compile(r"\{\{\s*f\s*:\s*([\w.-]+)\s*\}\}")
 N_TOKEN = re.compile(r"\{\{\s*n\s*:\s*([^{}\n]{1,80}?)\s*\}\}")
 
 
+_NW = (r"(?:bir|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|qırx|əlli|altmış|yetmiş|səksən|doxsan|yüz|min"
+       r"|dört|yedi|sekiz|dokuz|yirmi|kırk|elli|seksen|doksan|bin"
+       r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
+       r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand"
+       r"|два|три|пять|десять|двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)")
+SPELLED_Q = re.compile(r"(?i)(?<![\w-])%s(?:[\s-]+(?:and\s+)?%s)*\s+(?:faiz|percent|per cent|процент\w*|yüzde|milyon\w*|milyard\w*|million\w*|billion\w*|trillion\w*|mln|mlrd"
+                       r"|миллион\w*|миллиард\w*|manat|dollar\w*|lari|tenge|euro|avro|rubl\w*|lira)(?![\w])" % (_NW, _NW))
+
+
 def render_src(src, findings):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
@@ -1344,6 +1353,20 @@ def check_src(R, src, findings, md):
             why = "YALNIZ RƏQƏMDİR (sözsüz rəqəm kəmiyyət kimi oxunur)"
         if why:
             R.bad("{{n:}} %s: \"%s\". Kəmiyyət yalnız {{f:id}} ilə (mənbəli tapıntı) yazılır" % (why, raw))
+    # müstəqil tənqid (Fable, token dövrəsi): mənbəli dəyər başqa vahidlə ("12,5 milyon alıcı" faiz tapıntısından)
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    PCT_AFTER = re.compile(r"(?i)\s*(?:%|faiz|percent|per cent|процент|yüzde|p\.?p\b|bənd)")
+    for m in F_TOKEN.finditer(src):
+        f = by_id.get(m.group(1))
+        if not f:
+            continue
+        unit = (_str(f.get("unit")) or "").lower()
+        is_pct = "%" in unit or any(w in unit for w in ("percent", "faiz", "процент", "yüzde", "p.p", "pp", "bənd")) or str(f.get("value", "")).strip().endswith("%")
+        after = to_ascii(F_TOKEN.sub(" ", N_TOKEN.sub(" ", src[m.end():m.end() + 30])))
+        if is_pct and _SCALE_RE.match(after):
+            R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} faiz tapıntısıdır, hesabatda miqyas sözü ilə yazılıb" % m.group(1))
+        elif unit and not is_pct and PCT_AFTER.match(after):
+            R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
     t = F_TOKEN.sub(" ", t)
@@ -1381,6 +1404,15 @@ def check_src(R, src, findings, md):
             and (YEAR_OK_AFTER.match(ta, m.end()) or YEAR_OK_BEFORE.search(pre))
         if not year:
             bad.append(r)
+    # yazı ilə rəqəm + faiz/miqyas/valyuta: "altmış iki faiz", "sixty-two percent", "on beş milyon manat"
+    quotes = " ".join((_str(f.get("quote")) or "").lower() for f in findings if isinstance(f, dict))
+    for m in SPELLED_Q.finditer(t):
+        g = m.group().strip()
+        if re.fullmatch(r"(?i)(?:bir|one|один)\s+\w+", g) and not _SCALE_RE.match(" " + g.split()[-1]):
+            continue   # "bir manat = ... lari": məzənnə vahidi
+        if g.lower() in quotes:
+            continue   # mənbənin öz sözləri ("eight to nine million tenge")
+        R.bad("YAZI İLƏ RƏQƏM src.md-də: \"%s\". Kəmiyyəti sözlə təkrarlama; yalnız {{f:id}} işlət" % g)
     for r in sorted(set(bad))[:30]:
         R.bad("TOKENSİZ RƏQƏM src.md-də: %s. Kəmiyyəti {{f:id}}, qeyri-kəmiyyət rəqəmi (versiya, maddə, tarix) {{n:...}} ilə yaz" % r)
     return nonq

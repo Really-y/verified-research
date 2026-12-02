@@ -9,7 +9,7 @@ S1 = "2025-ci ildə pərakəndə ticarət dövriyyəsi 57,4 milyard manat təşk
 S2 = "Onlayn satışın payı 12,5 faiz olub."
 P = page("/tok.html", html("<p>%s</p><p>%s</p>" % (S1, S2))); U = A + P; L = "[DSK](%s)" % U
 F1 = fact("Dövriyyə", "57,4", U, S1, id="d1")
-F2 = fact("Onlayn pay", "12,5", U, S2, id="p1", key=None)
+F2 = fact("Onlayn pay", "12,5", U, S2, id="p1", key=None, unit="%")
 E1 = {"id": "e1", "indicator": "Onlayn satış", "type": "estimate", "value": "7,18", "formula": "dövriyyə × pay", "calc": "57.4 * 0.125", "inputs": ["57,4", "12,5"]}
 BASE = [F1, F2, E1]
 def src_doc(body, rows=None):
@@ -43,4 +43,8 @@ TK("u14_list_quantity", good + "\n\n62) regionlarda satış var.\n", note="Fable
 TK("u15_heading_quantity", good + "\n\n## 62 mağaza\n\nmətn", note="Fable: heading exemption")
 TK("t04_en_year_noun", good + " The 2025 rush ended; at the 2026 pace, this 2026 duty counts as 2026 demand.", note="real session: English year before noun")
 TK("u16_total_year", good + " In total 2025 stores operate.", note="count word before year-shaped number")
+TK("u17_spelled_az", good + " Rəqibin payı altmış iki faizdir; bazar on beş milyon manat.", note="Fable: spelled-out number + unit")
+TK("u18_spelled_en", good + " Competitors hold sixty-two percent.", note="Fable: spelled-out number EN")
+TK("u19_pct_as_count", good + " Alıcı sayı {{f:p1}} milyon.", note="Fable: percent finding rendered with scale word")
+TK("t05_words_ok", good + " İki üsul və bir neçə mənbə; one source covers several million users.", note="method counts in words are fine")
 json.dump(RESULTS, open(HERE / "r6tok_results.json", "w"), ensure_ascii=False, indent=1)
