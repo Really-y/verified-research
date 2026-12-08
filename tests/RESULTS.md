@@ -469,3 +469,21 @@ Təmiz konfiqurasiya (`tests/eval/session.sh`: qlobal hook/plugin yoxdur), dondu
 | əvvəlki (köhnə memarlıq) | 3/3 | | 10,73 | 59 | 0,18 | |
 
 Nəticə: 3/3 sessiya ilk dəfə yoxlamadan tam keçdi. Fable-ın təxmin etdiyi ~20% qənaət **ölçülmədi**: orta xərc 18,87 USD, əvvəlkindən (14,34) yüksəkdir. Tapıntı başına xərc təxminən dəyişməyib (0,16–0,24): xərci tapıntı sayı (87–105) və yoxlamadan keçmək üçün düzəliş dövrələri artırır. Xərcin 95%-i Opus keş oxumasıdır (22–35 mln token). n=3, səpələnmə böyükdür (17–22 USD).
+
+## Reach + sintez raundu (2026-12-08)
+
+Dəyişikliklər: `scripts/open_data.py` (World Bank, Eurostat, ECB, UN Comtrade, SEC, OpenAlex, Crossref; açarsız), 18 yeni ölkə xəritəsi (cəmi 24), CSV/XML sitat oxunuşu, `merge_findings.py` id toqquşması və dedup, critic-də rəqabətli izahlar (ehtimal cəmi 100), `discrepancy_type`, `synthesis_warnings` (yalnız xəbərdarlıq, rədd yox).
+
+Red-team (alt-agentlər): ikinci raundda 9 tapılan problem düzəldildi (CSV mənfi dəyər, sayların `:` ilə keçməsi, merge-də işarənin iki dəfə tətbiqi, SEC rüblük dəyər illik kimi, TSV/minlik CSV səhv oxunuşu, "on million", nan ehtimal). Adversarial: 438 hal, 0 uğursuz (36 məlum məhdudiyyət).
+
+Sintez xəbərdarlıqları: ilk versiya 26/68 yalançı müsbət → dəqiqlik üçün yenidən yazıldı → red-team dəstində 0/68 yalançı müsbət, 14/22 yanlış sintez tutuldu; adversarial dəstdə 16/22 tutuldu, 0/22 yalançı.
+
+Rədd edilən ideya: DBnomics (dövr və dəyər paralel massivlərdədir — hərfi sitat mümkün deyil; IMF nüsxəsi köhnədir).
+
+Real sessiyalar (təmiz mühit):
+
+| Sessiya | Qızıl | Yoxlama | Xərc | Fakt | Qeyd |
+|---|---|---|---|---|---|
+| az_trade v1 | 1/1 (alt dəyər) | fayl yox | 0,54 | — | "tez rəqəm" yoluna düşdü, yalnız gömrük rəqəmi, hesabat yazmadı → skill düzəldildi (94f82fb) |
+| ge_market | 3/3 | ok, ilk cəhd | 17,72 | 71/71 | open_data 27 dəfə, rəqabətli izahlar 25/45/30%, 0 sintez xəbərdarlığı |
+| az_trade v2 | 1/1 | ok | 6,39 | 42/42 | tam hesabat; DSK 38 898,5 və gömrük 37 210 hər ikisi, `discrepancy_type: method`; 4 əsas rəqəm müstəqil təsdiqli |
