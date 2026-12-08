@@ -50,7 +50,7 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 
 ## Ölkələr
 
-Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylı yalnız Azərbaycan üçündür (`countries/AZ.md`). Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
+Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylları 24 ölkə üçündür (`countries/`: AZ, GE, KZ, TR, US, UZ, RU, UA, BY, AM, KG, TJ, TM, IR, MD, AE, SA, QA, DE, GB, FR, PL, CN, IN); hər URL yoxlayıcının öz yükləyicisi ilə canlı açılıb (2026-12) və statusu (işləyir, qismən, əlçatmaz) yazılıb. Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
 
 ## Tələblər
 

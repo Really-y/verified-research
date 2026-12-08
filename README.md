@@ -158,8 +158,11 @@ Each one was **tested in November 2026** and has a status: *works* (with format:
 or *unreachable*. Examples: World Bank API ✔, Eurostat API ✔, UN Comtrade preview API ✔, OpenAlex / Crossref / PubMed ✔,
 SEC EDGAR JSON ✔, IMF ✘ (blocks automated requests), Google Trends ✘ (robots.txt). `robots.txt` is respected.
 
-A ready-made country map exists for **Azerbaijan** ([`AZ.md`](skills/source-map/references/countries/AZ.md)). For any
-other country, the agent discovers the primary sources on first use (statistics office, central bank, customs,
+Ready-made country maps exist for **24 countries** in [`skills/source-map/references/countries/`](skills/source-map/references/countries/):
+AZ, GE, KZ, TR, US, UZ, RU, UA, BY, AM, KG, TJ, TM, IR, MD, AE, SA, QA, DE, GB, FR, PL, CN, IN. Every URL in them was
+fetched live with the verifier's own fetcher (December 2026) and marked *works*, *partial* or *unreachable*, with
+deep data endpoints (central bank rate APIs, PX-Web/SDMX bases, press-release PDF/XLSX patterns). XML feeds are read
+with their attributes, so currency codes and SDMX observation values are visible to the verifier. For any other country, the agent discovers the primary sources on first use (statistics office, central bank, customs,
 company registry, legal database) and saves them to `research-data/sources/<ISO2>.md` in your working directory.
 
 ## 📊 Dashboards & monitoring

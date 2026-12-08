@@ -6,7 +6,7 @@ description: Use to decide where to get data for a given country or topic - offi
 # Mənbə xəritəsi
 
 1. Beynəlxalq və mövzu mənbələri: [references/global.md](references/global.md)
-2. Ölkə mənbələri: `references/countries/<ISO2>.md` ([AZ](references/countries/AZ.md), [GE](references/countries/GE.md), [KZ](references/countries/KZ.md), [TR](references/countries/TR.md), [US](references/countries/US.md), [UZ](references/countries/UZ.md))
+2. Ölkə mənbələri: `references/countries/<ISO2>.md` (24 ölkə, URL-lər canlı yoxlanıb: [AE](references/countries/AE.md), [AM](references/countries/AM.md), [AZ](references/countries/AZ.md), [BY](references/countries/BY.md), [CN](references/countries/CN.md), [DE](references/countries/DE.md), [FR](references/countries/FR.md), [GB](references/countries/GB.md), [GE](references/countries/GE.md), [IN](references/countries/IN.md), [IR](references/countries/IR.md), [KG](references/countries/KG.md), [KZ](references/countries/KZ.md), [MD](references/countries/MD.md), [PL](references/countries/PL.md), [QA](references/countries/QA.md), [RU](references/countries/RU.md), [SA](references/countries/SA.md), [TJ](references/countries/TJ.md), [TM](references/countries/TM.md), [TR](references/countries/TR.md), [UA](references/countries/UA.md), [US](references/countries/US.md), [UZ](references/countries/UZ.md))
 3. İş qovluğunda toplanmış ölkə faylları: `research-data/sources/<ISO2>.md`
 
 "əlçatmaz" yazılan sayta yükləmə cəhdi etmə: real sessiyalarda bloklanan saytlara eyni araşdırmada onlarla cəhd olunurdu. "yoxlanılmayıb" statuslu mənbəni istifadə etməzdən əvvəl aç, işlədiyini təsdiqlə və statusu yenilə.

@@ -416,6 +416,22 @@ class _TextExtractor(__import__("html.parser").parser.HTMLParser):
             self.out.append(d)
 
 
+XML_TAG_ATTRS = re.compile(r"<([A-Za-z_][\w:.-]*)((?:\s+[\w:.-]+\s*=\s*(?:\"[^\"]*\"|'[^']*'))+)\s*(/?)>")
+
+
+def xml_attrs_to_text(raw):
+    """XML-də atributları görünən mətnə çevirir: <Valute ISOCode="USD"><Value>87,45</Value> ->
+    "ISOCode: USD 87,45"; <Obs TIME_PERIOD="2023" OBS_VALUE="1.2"/> -> "TIME_PERIOD: 2023 OBS_VALUE: 1.2".
+    Atributsuz oxunuşda valyuta kodu, dövr və dəyər itirdi (NBKR, NBP, INSEE/ECB SDMX-ML)."""
+    def rep(m):
+        attrs = [(k, v[1:-1]) for k, v in re.findall(r'([\w:.-]+)\s*=\s*("[^"]*"|\'[^\']*\')', m.group(2))
+                 if not k.startswith(("xmlns", "xsi:", "xml:"))]
+        body = " ".join("%s: %s" % (k.split(":")[-1], v) for k, v in attrs)
+        return "<%s%s>\n%s\n" % (m.group(1), m.group(3), body) if body else m.group()
+    # elementlər arasında ayırıcı: <Value>82,3692</Value><VunitRate>82,3692</VunitRate> bir ədəd kimi yapışırdı
+    return re.sub(r"(</[A-Za-z_][\w:.-]*\s*>)", "\\1\n", XML_TAG_ATTRS.sub(rep, raw))
+
+
 def html_to_text(raw):
     try:
         p = _TextExtractor()
@@ -681,7 +697,11 @@ def _fetch_once(url, timeout=25):
         text = body.decode(m.group(1) if m else "utf-8", errors="replace")
     except LookupError:
         text = body.decode("utf-8", errors="replace")
-    return status, (text if "json" in ctype else html_to_text(text)), "", text
+    if ("xml" in ctype and "html" not in ctype) or (text.lstrip()[:5] == "<?xml" and not re.search(r"(?i)<html", text[:2000])):
+        text_v = html_to_text(xml_attrs_to_text(text))   # XML (mərkəzi bank, SDMX): dəyər çox vaxt atributdadır
+    else:
+        text_v = text if "json" in ctype else html_to_text(text)
+    return status, text_v, "", text
 
 
 FINAL_URL = {}   # yönləndirmə: ilkin URL -> son URL (başqa domenə gedəndə)

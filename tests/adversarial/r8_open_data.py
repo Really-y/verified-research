@@ -65,3 +65,19 @@ case("x42_od_eurostat_wrong_year", es, "dövr sitatdakı ildən fərqli", mutate
 case("x43_od_csv_other_row_value", es, "başqa sətrin dəyəri (sitatda yoxdur)", mutate=lambda f: f.update(value="4010630.0"))
 case("x44_od_csv_partial_field", es, "sahənin bir hissəsi (4254930)", mutate=lambda f: f.update(value="4254930"))
 json.dump(RESULTS, open(HERE / "r8od_results.json", "w"), ensure_ascii=False, indent=1)
+# XML: dəyər atributda və ya yanaşı elementlərdə (mərkəzi bank lentləri)
+XML = ('<?xml version="1.0" encoding="UTF-8"?><CurrencyRates Name="Daily Exchange Rates" Date="01.12.2026">'
+       '<Currency ISOCode="USD"><Nominal>1</Nominal><Value>87,4500</Value></Currency>'
+       '<Valute ID="R01235"><CharCode>USD</CharCode><Name>Доллар США</Name><Value>82,3692</Value><VunitRate>82,3692</VunitRate></Valute>'
+       '</CurrencyRates>')
+XP = page("/rates.xml", XML, "application/xml; charset=utf-8")
+import verify_report as V
+def xcase(name, value, quote, note, period="2026"):
+    f = {"id": "x1", "indicator": "Rəsmi məzənnə", "value": value, "unit": "som", "period": period, "source_url": A + XP,
+         "quote": quote, "accessed": "2026-12-01", "type": "fact", "source_tier": 1, "tier_reason": "mərkəzi bank", "key": True, "stale_note": "sınaq"}
+    src = md("{{y:2026}} məzənnə {{f:x1}} som.", [["Məzənnə", "{{f:x1}}", "[mənbə](%s)" % f["source_url"]]])
+    run(name, V.render_src(src, [f])[0], [f], extra={".src.md": src}, note=note)
+xcase("t46_od_xml_attr", "87,4500", "Name: Daily Exchange Rates Date: 01.12.2026 ISOCode: USD 1 87,4500", "XML atributu (valyuta kodu) mətndə görünür")
+xcase("t47_od_xml_elements", "82,3692", "Доллар США 82,3692", "yanaşı XML elementləri ayrı ədəddir")
+xcase("x47_od_xml_glued", "82,369282", "Доллар США 82,369282", "iki elementin yapışığı dəyər deyil")
+json.dump(RESULTS, open(HERE / "r8od_results.json", "w"), ensure_ascii=False, indent=1)

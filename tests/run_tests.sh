@@ -520,9 +520,9 @@ check seq 0 "YOXLAMA KEÇDİ"
 grep -q "ardıcıl tam ədədlərin bir hissəsidir" reports/seq.quality.md && echo "KEÇDİ   ardıcıl tam ədədlər keyfiyyət xülasəsində insana göstərilir" || { echo "UĞURSUZ ardıcıl tam ədəd qeydi yoxdur"; FAIL=1; }
 
 # real sınaqda tapıldı (Gürcüstan): xəritəsi olmayan ölkə üçün mənbə faylı yaradılmırdı
-sed 's/"key":true}/"key":true,"country":"AM"}/' reports/good.findings.json > reports/nomap.findings.json; cp reports/good.md reports/nomap.md
+sed 's/"key":true}/"key":true,"country":"MN"}/' reports/good.findings.json > reports/nomap.findings.json; cp reports/good.md reports/nomap.md
 check nomap 1 "ÖLKƏ MƏNBƏ FAYLI YOXDUR"
-mkdir -p research-data/sources; printf '# Ermənistan (AM)\n| Qurum | URL |\n|---|---|\n| Armstat | https://armstat.am |\n' > research-data/sources/AM.md
+mkdir -p research-data/sources; printf '# Monqolustan (MN)\n| Qurum | URL |\n|---|---|\n| NSO | https://1212.mn |\n' > research-data/sources/MN.md
 check nomap 0 "YOXLAMA KEÇDİ"
 sed 's/"key":true}/"key":true,"country":"AZ"}/' reports/good.findings.json > reports/azmap.findings.json; cp reports/good.md reports/azmap.md
 check azmap 0 "YOXLAMA KEÇDİ"
