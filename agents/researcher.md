@@ -25,6 +25,15 @@ Hərfi sitatı `WebFetch`-dən götürmə: o, səhifəni xülasə edir və sitat
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar söz>" --grep "<başqa söz>"
 ```
 
+Makro göstərici, xarici ticarət (HS kodu), məzənnə, AB statistikası, ABŞ şirkət maliyyəsi və ya elmi ədəbiyyat lazımdırsa, veb axtarışdan əvvəl açarsız API-ni sına: rəqəm və yoxlamadan keçən hərfi sitat birlikdə gəlir (`--json` tapıntı skeleti verir; göstərici adını, vahidi və ölkəni özün yoxla):
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_data.py" worldbank <ISO2> <kod> --years 2019:2025
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/open_data.py" comtrade --reporter <ISO2> --hs <kod> --period <il> --flow X
+```
+
+Digər mənbələr: `wb-find`, `eurostat-find`, `eurostat`, `ecb`, `sec`, `openalex`, `crossref` (`--help`).
+
 Bir səhifədə bir neçə şey axtarırsansa, hamısını bir çağırışda ver (`--grep` bir neçə dəfə). Sayt bloklayırsa (403, boş mətn), həmin saytın başqa səhifələrini sınama; başqa mənbəyə keç.
 
 **Ən son dövr:** həmişə ən son mövcud dövrü götür. İllik rəqəm hələ dərc olunmayıbsa, rüblük və ya aylıq rəqəmlər varsa, onları tapıntı kimi ayrıca yaz (illik cəmi əsas agent təxmin kimi hesablayır); köhnə illik rəqəmi "ən son" kimi təqdim etmə.

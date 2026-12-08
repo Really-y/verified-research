@@ -10,6 +10,7 @@ Yanaşı fayllar: <ad>.findings.json, <ad>.coverage.json, <ad>.critique.json. N�
 Çıxış kodu: 0 hamısı keçdi, 1 ən azı bir problem.
 """
 import argparse
+import csv
 import gzip
 import datetime
 import html
@@ -228,10 +229,28 @@ def _sub_runs(raw):
                     yield "".join(toks[i:j])
 
 
+def csv_fields(text):
+    """Sitat CSV sətridirsə (API/SDMX ixracı: 'A,CP_MEUR,B1GQ,DE,2023,4254930.0,p,'), sahələrini qaytarır, yoxsa None.
+    Vergül burada sahə ayırıcısıdır, onluq/minlik deyil: '2023,4254930.0' iki ədəddir. Nəsr ('1,234,567' və ya
+    'a, b, c') CSV sayılmır: dırnaqdan kənarda vergüldən sonra boşluq olmamalı, ən azı 4 vergül və 2 hərfli sahə olmalıdır."""
+    t = str(text).strip()
+    bare = re.sub(r'"[^"]*"', '""', t)
+    if bare.count(",") < 4 or re.search(r",\s", bare) or "\n" in bare or re.search(r'"\s*:|[{}]', t):   # JSON CSV deyil
+        return None
+    fields = [x.strip() for x in next(csv.reader([t]))]
+    if sum(1 for x in fields if re.fullmatch(r"[^\W\d_][\w:().-]*", x)) < 2:
+        return None
+    return fields
+
+
 def value_in(value, text):
     """Dəyər mətndə ayrıca ədəd kimi keçirmi. '58 997,7 103,7' iki ədəddir."""
     if not norm_num(value):
         return False
+    fields = csv_fields(text)
+    if fields is not None and len(raw_numbers(value)) == 1:
+        v = str(value).strip()
+        return any(x == v or (re.fullmatch(r"-?[\d.]+", x) and norm_num(x) == norm_num(v)) for x in fields)
     if len(raw_numbers(value)) > 1:
         # bir neçə ədəddən ibarət dəyər (tarix: "November 8, 2029", "2032-04-30", "8 noyabr 2029"; versiya "8.4 LTS"):
         # mətndə bütöv halda, kənarlarında rəqəm olmadan keçməlidir
@@ -1662,8 +1681,12 @@ def key_table(findings, lang="az"):
 
 def render_src(src, findings):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
-    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
-    errs, out = [], []
+    by_id, errs, out = {}, [], []
+    for f in findings:
+        if isinstance(f, dict) and f.get("id") not in (None, ""):
+            if str(f.get("id")) in by_id:
+                errs.append("TAPINTI ID-Sİ TƏKRARLANIR: \"%s\" (token hansı tapıntıya aid olduğunu bilmir; merge_findings.py ilə birləşdir)" % f.get("id"))
+            by_id[str(f.get("id"))] = f
     for ln in src.split("\n"):
         est = []
         def sub_f(m):
@@ -1691,7 +1714,7 @@ def render_src(src, findings):
             v = sub_f(m)
             f = by_id.get(m.group(1))
             u = (_str(f.get("unit")) or "").strip() if f else ""
-            if stray_field_digits(u):
+            if f and [d for d in stray_field_digits(u) if not field_digit_ok(d, u, f)]:
                 errs.append("TAPINTI SAHƏSİNDƏ MƏNBƏSİZ RƏQƏM: unit \"%s\" ({{fu:%s}}). Vahiddə yalnız söz olsun" % (u, m.group(1)))
             return v + ("" if not u else ("%" if u == "%" else " " + u))
         ln2 = FU_TOKEN.sub(sub_fu, ln)
@@ -1707,6 +1730,8 @@ def render_src(src, findings):
 # {{n:}} içində sitatsız işlənə bilən rəqəmli adlar: standart kodları və bir neçə ümumi ad
 N_NAME_OK = re.compile(r"(?i)(?:ISO(?:/IEC)?|IEC|EN|RFC|IEEE|ASTM|DIN|GOST|ГОСТ|NACE|ISIC|HS|ICD|COICOP|IFRS|IAS|PCI DSS|AZS|TS|GB|UN|EC|EU)"
                        r"[\s-]?(?:Rev\.?\s?)?[A-Z]?\d+(?:[.:/-]\d+)*(?:[.:-][A-Z]\d*)?"
+                       r"|(?:maddə|madde|article|art\.|bənd|clause|section|statya|статья|ст\.|§)\s?\d+(?:[.\-]\d+)*(?:\s?\(\d+\))?"
+                       r"|\d{1,2}-(?:ci|cı|cu|cü|ci)\s+(?:səviyyə|dərəcə|nəsil|mərhələ)\w*|24/7"
                        r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]")
 
 
@@ -1730,16 +1755,19 @@ def check_src(R, src, findings, md):
     # {{y:}}: yalnız il/dövr/tarix; arxasında vahid, qabağında say sözü və ya başqa rəqəmə yapışıq ola bilməz
     for m in Y_TOKEN.finditer(plain):
         body = m.group(1).strip()
-        before = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()])))
+        before = to_ascii(Y_TOKEN.sub("\x01", N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()])))
         before = re.split(r"[.!?]\s|\n", before)[-1]   # say sözü əvvəlki cümlədə ola bilər ("Cəmi X edir.\n- {{y:2026}}-cı il")
-        after = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
+        after = to_ascii(Y_TOKEN.sub("\x01", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
         why = None
+        # "Dövr: {{y:2025}}", "Data as of: {{y:2025}}." (cümlənin sonu): iki nöqtə özü say sözü deyil
+        colon_ok = bool(re.search(r"[:=]\s*$", before)) and not Y_BAD_BEFORE.search(re.sub(r"[:=]\s*$", "", before)) \
+            and re.match(r"\s*(?:[.;,)]|\x01|$|\n|[\-\u2013\u2014]\s*\x01)", after) is not None
         if not DATE_OK.fullmatch(body):
             why = "İL VƏ YA TARİX DEYİL"
         elif QUANTITY_AFTER.match(after) or _SCALE_RE.match(after):
             why = "ARXASINDA VAHİD (il kimi yazılmış say)"
         elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before) or Y_BAD_AFTER.match(after) or \
-                (Y_BAD_BEFORE.search(before) and not YEAR_SUFFIX.match(after)):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
+                (Y_BAD_BEFORE.search(before) and not YEAR_SUFFIX.match(after) and not colon_ok):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
             why = "QABAĞINDA SAY SÖZÜ VƏ YA VAHİD"
         elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after):
             why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
@@ -1766,7 +1794,7 @@ def check_src(R, src, findings, md):
                             or (re.search(r"\d$", body) and re.match(r"(?:[\s\-\u2013\u2014]{0,2}\x00|[\-\u2013\u2014]?\d)", after))):
             why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
         if why is None and re.fullmatch(r"[\d\s.,:/\u2013-]+", body) and not re.fullmatch(
-                r"\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}\s*[/\u2013-]\s*(?:19|20)?\d{2}|\d{1,2}:\d{2}", body.strip()):
+                r"\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}\s*[/\u2013-]\s*(?:19|20)?\d{2}|\d{1,2}:\d{2}|24/7", body.strip()):
             why = "YALNIZ RƏQƏMDİR (sözsüz rəqəm kəmiyyət kimi oxunur)"
         # Fable (#1): söz siyahısı ilə kəmiyyəti ayırmaq bitməyən yarışdır ("{{n:62 outlets}}", "{{n:NPS 62}}").
         # Rəqəmli ad ya tanınmış standart/ad formasıdır, ya da hansısa tapıntının (yoxlanmış) sitatında hərfi keçir.
@@ -1782,7 +1810,7 @@ def check_src(R, src, findings, md):
         if not f:
             continue
         unit = (_str(f.get("unit")) or "").lower()
-        is_pct = "%" in unit or any(w in unit for w in ("percent", "faiz", "процент", "yüzde", "p.p", "pp", "bənd")) or str(f.get("value", "")).strip().endswith("%")
+        is_pct = "%" in unit or bool(re.search(r"(?i)(?<!\w)(?:percent\w*|per cent|faiz\w*|процент\w*|yüzde\w*|p\.\s?p\.?|pp|bənd\w*)(?!\w)", unit)) or str(f.get("value", "")).strip().endswith("%")
         after = to_ascii(F_TOKEN.sub(" ", N_TOKEN.sub(" ", src[m.end():m.end() + 30])))
         if is_pct and _SCALE_RE.match(after):
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} faiz tapıntısıdır, hesabatda miqyas sözü ilə yazılıb" % m.group(1))
@@ -1823,6 +1851,15 @@ def check_src(R, src, findings, md):
         g = m.group().strip()
         if re.fullmatch(r"(?i)(?:bir|one|один)\s+\w+", g) and not _SCALE_RE.match(" " + g.split()[-1]):
             continue   # "bir manat = ... lari": məzənnə vahidi
+        if re.fullmatch(r"(?i)on\s+\w+", g):
+            sent = max(t.rfind(c, 0, m.start()) for c in ".!?\n") + 1   # yalnız eyni cümlə
+            pre, win = t[max(sent, m.start() - 25):m.start()], t[max(sent, m.start() - 60):m.end()]
+            en_verb = re.search(r"(?i)\b(?:depend\w*|rel(?:y|ies|ied|iant)|based|focus\w*|pegged|bet\w*|spen[dt]\w*|impact|effects?|"
+                                r"exposure|levied|tax\w*|pressure|weigh\w*|lean\w*|[a-z]+(?:ing|ed|ence|ance))\s*$", pre)
+            en_text = not re.search(r"[əğıöüşçƏĞİÖÜŞÇ]", win) and len(re.findall(
+                r"(?i)\b(?:the|and|of|is|are|to|with|from|than|its|on|in|depends?)\b", t[max(sent, m.start() - 60):m.start()])) >= 2
+            if en_verb or en_text:
+                continue   # "depends on euro": ingilis sözönü, rəqəm deyil
         if g.lower() in quotes:
             continue   # mənbənin öz sözləri ("eight to nine million tenge")
         R.bad("YAZI İLƏ RƏQƏM src.md-də: \"%s\". Kəmiyyəti sözlə təkrarlama; yalnız {{f:id}} işlət" % g)
@@ -1950,6 +1987,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     if not token_mode and not legacy:
         R.bad("HESABAT MƏNBƏSİ YOXDUR: %s tapılmadı. Hesabatı token rejimində yaz (report-template): rəqəmlər {{f:id}}, "
               "illər {{y:...}}, sonra render_report.py ilə <ad>.md-ni yarat" % src_path.name)
+    ids_seen, dup_ids = set(), set()
+    for f in findings:
+        i = str(f.get("id")) if isinstance(f, dict) and f.get("id") not in (None, "") else None
+        if i is not None:
+            (dup_ids if i in ids_seen else ids_seen).add(i)
+    for i in sorted(dup_ids):   # {{f:id}} və fact-checker hökmü hansı tapıntıya aid olduğu bilinmir (birləşdirmə səssizcə birini seçirdi)
+        R.bad("TAPINTI ID-Sİ TƏKRARLANIR: \"%s\". Hər tapıntının id-si unikal olmalıdır; tapıntıları merge_findings.py ilə "
+              "birləşdir (təkrarlanan id-ləri dəyişir) və tokenləri yoxla" % i)
     scan = strip_for_scan(md)
     allowed, period_years, raw_vals = set(), set(), []
     st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
