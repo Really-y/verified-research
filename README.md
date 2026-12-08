@@ -125,6 +125,8 @@ sources. Only `report-editor` can write files.
 
 - `verify_report.py`: the verifier
 - `fetch_text.py`: shows a source exactly as the verifier sees it (HTML, PDF, JSON), so quotes match
+- `open_data.py`: keyless open-data APIs (World Bank, Eurostat, ECB, UN Comtrade, SEC EDGAR XBRL, OpenAlex with citation chaining, Crossref); prints each value with a quote the verifier accepts verbatim
+- `merge_findings.py`: merges researcher files; renames colliding ids, flags >10% conflicts for the same indicator/period/country
 - `save_findings.py`: SQLite + CSV export
 - `hook_verify.py`: PostToolUse hook
 
@@ -142,7 +144,9 @@ Standard library + `pypdf` only.
 - ✅ sources that disagree by more than 10% need an explanation, and both numbers are shown;
 - ✅ stale data is flagged, estimates are marked (`ESTIMATE`) and need a formula and inputs;
 - ✅ coverage per research type: every type (`market`, `business`, `target_markets`, `company`, `academic`, `legal`, `technical`, `policy`, `due_diligence`, or a mix such as `["market", "legal"]`) has its own mandatory checklist (12 dimensions for a market study, 6–8 for the others), and each gap names at least two places that were searched;
-- ✅ critique: at least 3 objections, a counter-case, the weakest assumption, and a written response to each objection.
+- ✅ critique: at least 3 objections, a counter-case, the weakest assumption, and a written response to each objection; optional competing hypotheses must have probabilities that sum to 100;
+- ✅ finding ids are unique, so a `{{f:id}}` token can never silently render the wrong one of two conflicting values;
+- ⚠️ **synthesis warnings** (shown in `quality.md`, never a reject): prose that says "grew" over falling values, "largest" when a bigger finding exists, "half" or "doubled" with nothing behind it, "this year" next to an old period, a scale or currency word that contradicts the finding's unit, or only one of two conflicting sources shown.
 
 It also detects JavaScript-only pages instead of silently failing, reads quotes from Next.js data blobs, and
 tolerates PDF text where extraction splits words (`pə rakəndə`).

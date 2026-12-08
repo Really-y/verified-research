@@ -26,7 +26,7 @@ Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?
 - Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`
 - Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `report-editor`
 - Hook: `reports/*.md` yazılanda `scripts/verify_report.py` işə düşür; uğursuzluq Claude-a qaytarılır
-- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV)
+- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `open_data.py` (açarsız açıq data API-ləri: World Bank, Eurostat, ECB, UN Comtrade, SEC EDGAR, OpenAlex istinad zənciri ilə, Crossref; rəqəmi yoxlamadan keçən hərfi sitatla verir), `merge_findings.py` (araşdırmaçıların tapıntılarını birləşdirir, toqquşan id-ləri dəyişir, ziddiyyətləri göstərir), `save_findings.py` (SQLite və CSV)
 
 İş datası (`reports/`, `data/research.db`, `research-data/sources/`, `.env`) plugin qovluğunda deyil, işlədiyiniz qovluqda saxlanılır. **Claude-u plugin qovluğunun içindən yox, ayrıca iş qovluğundan işə salın:** Claude Code `--plugin-dir` qovluğunun içinə yazmağı həssas fayl dəyişikliyi sayır və başsız rejimdə (`claude -p`) bloklayır.
 
@@ -41,7 +41,10 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 - 2 ildən köhnə data işarələnib;
 - hər araşdırma növünün öz məcburi əhatə siyahısı var (`market` 12 bölmə; `business`, `target_markets`, `company`, `academic`, `legal`, `technical`, `policy`, `due_diligence` 6–8 bölmə; qarışıq sualda `["market", "legal"]` kimi birlikdə); tapılmayan hər bölmə üçün ən azı iki axtarış yeri göstərilib.
 
-- ayrı `critic` subagenti nəticəni sındırmağa çalışıb: ən azı üç etiraz, əks mövqe, ən zəif fərziyyə; hər etiraza yazılı cavab verilib. Rədd edilmiş ciddi etirazlar keyfiyyət xülasəsində sizə göstərilir.
+- ayrı `critic` subagenti nəticəni sındırmağa çalışıb: ən azı üç etiraz, əks mövqe, ən zəif fərziyyə; hər etiraza yazılı cavab verilib. Rədd edilmiş ciddi etirazlar keyfiyyət xülasəsində sizə göstərilir. İstəyə bağlı: ehtimalları cəmi 100 olan ən azı üç rəqabətli izah.
+- tapıntı id-ləri unikaldır (eyni id ilə iki fərqli rəqəm rədd edilir).
+
+**Sintez xəbərdarlıqları** (rədd etmir, `quality.md`-də göstərilir): mətnin sözləri tapıntılarla ziddiyyətdə ola bilər: "artıb" deyilir, dəyərlər azalır; "ən böyük" deyilir, daha böyük tapıntı var; "yarısı", "iki dəfə" tapıntısızdır; "bu il" köhnə dövrlə; tokendən sonra başqa miqyas/valyuta; ziddiyyətli mənbədən yalnız biri göstərilir. critic və fact-checker bunları yoxlayır.
 
 `trusted_domains.txt` faylını yalnız siz dəyişirsiniz. Öz bazarınızın rəsmi qurumlarını ora əlavə edin.
 
