@@ -15,6 +15,8 @@ Mənanı (göstərici, vahid, miqyas) sən yoxlayırsan: API sahə adlarını (u
   open_data.py sec 320193 RevenueFromContractWithCustomerExcludingAssessedTax
   open_data.py openalex "claim verification" [--n 10]       # elmi ədəbiyyat (resenziyalı nəşri yoxla)
   open_data.py crossref "claim verification" [--n 10]
+  open_data.py openalex-cites <W-id və ya DOI>              # irəli zəncir: sonra kim istinad edib (təkzib, təkrar)
+  open_data.py openalex-refs <W-id və ya DOI>               # geri zəncir: ilkin mənbəyə qədər
   ... --json   # tapıntı skeletləri JSON siyahı kimi (merge_findings.py --add-a ver; göstərici adını, vahidi yoxla)
 
 Çıxış kodu: 0 uğurlu, 1 API açılmadı və ya data yoxdur, 2 istifadə xətası.
@@ -295,9 +297,11 @@ def sec(a):
 
 
 # ---------- Ədəbiyyat ----------
-def openalex(a):
-    url = ("https://api.openalex.org/works?search=%s&per-page=%d&select=id,doi,display_name,publication_year,"
-           "cited_by_count,type,is_retracted,primary_location" % (urllib.parse.quote(a.query), a.n))
+OA_SEL = "select=id,doi,display_name,publication_year,cited_by_count,type,is_retracted,primary_location"
+
+
+def openalex(a, url=None):
+    url = url or ("https://api.openalex.org/works?search=%s&per-page=%d&%s" % (urllib.parse.quote(a.query), a.n, OA_SEL))
     text = get(url)
     if text is None:
         return 1
@@ -308,6 +312,34 @@ def openalex(a):
                                                     w.get("display_name")))
     print("\nRəqəmi məqalənin özündən (DOI səhifəsi, PDF) götür; OpenAlex yalnız tapmaq üçündür.")
     return 0
+
+
+def oa_id(x):
+    m = re.search(r"W\d+", x)
+    if m:
+        return m.group()
+    doi = re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", "", x.strip())
+    text = get("https://api.openalex.org/works/doi:%s?select=id" % urllib.parse.quote(doi, safe="/"))
+    m = re.search(r"W\d+", text or "")
+    return m.group() if m else None
+
+
+def openalex_cites(a):
+    """İrəli zəncir: bu işə istinad edən sonrakı işlər (təkzib, təkrar, yeni data), ən çox istinad ediləndən."""
+    w = oa_id(a.args[0])
+    if not w:
+        print("OpenAlex işi tapılmadı: %s" % a.args[0])
+        return 1
+    return openalex(a, "https://api.openalex.org/works?filter=cites:%s&sort=cited_by_count:desc&per-page=%d&%s" % (w, a.n, OA_SEL))
+
+
+def openalex_refs(a):
+    """Geri zəncir: bu işin istinad etdiyi işlər (ilkin mənbəni tapmaq üçün)."""
+    w = oa_id(a.args[0])
+    if not w:
+        print("OpenAlex işi tapılmadı: %s" % a.args[0])
+        return 1
+    return openalex(a, "https://api.openalex.org/works?filter=cited_by:%s&sort=cited_by_count:desc&per-page=%d&%s" % (w, a.n, OA_SEL))
 
 
 def crossref(a):
@@ -328,7 +360,7 @@ def crossref(a):
 def main():
     ap = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     ap.add_argument("source", choices=["wb-find", "worldbank", "eurostat-find", "eurostat", "ecb", "comtrade", "sec",
-                                       "openalex", "crossref"])
+                                       "openalex", "openalex-cites", "openalex-refs", "crossref"])
     ap.add_argument("args", nargs="*")
     ap.add_argument("--years", help="2019:2024, 2022:, 2023")
     ap.add_argument("--n", type=int, default=20, help="maksimum sətir")
@@ -340,7 +372,8 @@ def main():
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
     a = ap.parse_args()
     V.SNAP_DIR, V.LIVE = V.snap_dir_for(Path.cwd()), a.live
-    need = {"worldbank": 2, "eurostat": 2, "ecb": 2, "sec": 2, "wb-find": 1, "eurostat-find": 1, "openalex": 1, "crossref": 1}
+    need = {"worldbank": 2, "eurostat": 2, "ecb": 2, "sec": 2, "wb-find": 1, "eurostat-find": 1, "openalex": 1, "crossref": 1,
+            "openalex-cites": 1, "openalex-refs": 1}
     if a.source in need and len(a.args) < need[a.source]:
         ap.error("%s üçün %d arqument lazımdır" % (a.source, need[a.source]))
     if a.source in ("wb-find", "eurostat-find", "openalex", "crossref"):
@@ -348,7 +381,8 @@ def main():
     if a.source == "comtrade" and not (a.reporter and a.hs and a.period):
         ap.error("comtrade: --reporter, --hs, --period lazımdır")
     fn = {"wb-find": wb_find, "worldbank": worldbank, "eurostat-find": eurostat_find, "eurostat": eurostat, "ecb": ecb,
-          "comtrade": comtrade, "sec": sec, "openalex": openalex, "crossref": crossref}[a.source]
+          "comtrade": comtrade, "sec": sec, "openalex": openalex, "crossref": crossref,
+          "openalex-cites": openalex_cites, "openalex-refs": openalex_refs}[a.source]
     try:
         return fn(a)
     except (KeyError, ValueError, TypeError) as e:

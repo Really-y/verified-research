@@ -28,6 +28,8 @@ Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagen
    {"text": "İdxal rüsumu dəyişməyəcək"}],
  "counter_case": "Bazar artıq doymuş ola bilər: artım qiymət artımından gəlir, həcm sabitdir.",
  "failure_cases": [{"text": "...", "source_url": "https://..."}],
+ "hypotheses": [{"text": "Artım qiymətdəndir, həcm sabitdir", "probability": 50, "diagnostic": ["d24", "d25"], "watch": "real dövriyyə indeksi"},
+                {"text": "Real tələb artır", "probability": 30}, {"text": "Statistika metodu dəyişib", "probability": 20}],
  "objections": [
    {"text": "Bazar həcmi tək media mənbəyinə söykənir", "severity": "high",
     "response": "accepted", "response_note": "Rəsmi mənbə ilə təsdiq əlavə olundu, hər iki rəqəm göstərilir"}]}
@@ -37,6 +39,7 @@ Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagen
 - tənqid faylı var; ən azı 3 etiraz; hər birində ciddilik, cavab və izahat;
 - əks mövqe yazılıb; ən zəif fərziyyə işarələnib;
 - hesabatda tənqid bölməsi var (başlıq: `## Tənqid və əks mövqe`, `## Critique and counter-case`, `## Критика и контраргументы` və ya `## Eleştiri ve karşı görüş`);
+- `hypotheses` (istəyə bağlı, qərar yönümlü hesabatda tövsiyə olunur) verilibsə: ən azı 3 izah, ehtimalların cəmi 100; quality.md-də göstərilir;
 - rədd edilmiş `high` etirazlar `quality.md`-də "insan baxmalıdır" bölməsində göstərilir.
 
 Skript etirazın və ya cavabın **haqlı** olduğunu yoxlamır; bunu istifadəçi qərar verir.
