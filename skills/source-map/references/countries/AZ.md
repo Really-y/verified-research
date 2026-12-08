@@ -6,7 +6,7 @@ Yoxlanılıb: 2026-11-26, `verified-research/0.4` User-Agent-i ilə; `robots.txt
 |---|---|---|---|---|
 | Dövlət Statistika Komitəsi | https://www.stat.gov.az | əhali, gəlir, ticarət, sektorlar | 1 | işləyir (2026-11-26, PDF və HTML): aylıq press-relizlər PDF-dir, `/news/source/DT_PRESS_AA_İİİİ.pdf` və `PRESS_İİİİ_AA_dt.pdf`; `verify_report.py` PDF-i birbaşa yükləyib mətnini çıxarır (sınanıb: `DT_PRESS_12_2023.pdf`). Bölmələr üzrə illik cədvəllər: `/source/<bölmə>/` (məsələn `/source/trade/`) |
 | Mərkəzi Bank | https://www.cbar.az | kredit, depozit, ödəniş, məzənnə | 1 | işləyir (HTML; rəsmi məzənnə XML: `https://www.cbar.az/currencies/GG.AA.İİİİ.xml`) |
-| Dövlət Gömrük Komitəsi | https://customs.gov.az | idxal, ixrac | 1 | işləyir (HTML): `https://customs.gov.az/az/faydali/gomruk-statistikasi/xarici-ticaretin-veziyyeti-haqqinda` |
+| Dövlət Gömrük Komitəsi | https://customs.gov.az | idxal, ixrac | 1 | işləyir (HTML): `https://customs.gov.az/az/faydali/gomruk-statistikasi/xarici-ticaretin-veziyyeti-haqqinda`; dövri PDF: `https://customs.gov.az/uploads/foreign/<İL>/<İL>_<AY>.pdf` (məs. `2026/2026_9.pdf`, yanvar-sentyabr). **Diqqət:** DSK (stat.gov.az) xarici ticarət dövriyyəsini gömrük datası üzərinə əlavə qiymətləndirmələrlə dərc edir, rəqəmlər fərqlənir (2026 yanvar-sentyabr: DSK 38 898,5 mln $, Gömrük 37 210,28 mln $). Hər ikisi rəsmidir: hər ikisini mənbəsi və fərqin səbəbi (`discrepancy_type: method`) ilə göstər |
 | İqtisadiyyat Nazirliyi | https://economy.gov.az/az | siyasət, sektor proqramları | 1 | işləyir (HTML) |
 | KOBİA | https://smb.gov.az/az | kiçik və orta biznes | 1 | işləyir (HTML) |
 | AZPROMO | https://azpromo.az/az/ | ixrac, investisiya | 1 | işləyir (HTML) |
