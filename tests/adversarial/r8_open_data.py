@@ -81,3 +81,17 @@ xcase("t46_od_xml_attr", "87,4500", "Name: Daily Exchange Rates Date: 01.12.2026
 xcase("t47_od_xml_elements", "82,3692", "Доллар США 82,3692", "yanaşı XML elementləri ayrı ədəddir")
 xcase("x47_od_xml_glued", "82,369282", "Доллар США 82,369282", "iki elementin yapışığı dəyər deyil")
 json.dump(RESULTS, open(HERE / "r8od_results.json", "w"), ensure_ascii=False, indent=1)
+
+# tənqidçi (2-ci dövrə): mənfi CSV dəyəri, minlik vergülü olan dırnaqsız sətir
+NEG = "DATAFLOW,LAST UPDATE,freq,unit,na_item,geo,TIME_PERIOD,OBS_VALUE,OBS_FLAG\nESTAT:NAMA_10_GDP(1.0),07/12/26 11:00:00,A,CLV_PCH_PRE,B1GQ,DE,2020,-4.0,,\n"
+NP = page("/neg.csv", NEG, "text/csv")
+def ccase(name, value, quote, note, url=None):
+    f = {"id": "x1", "indicator": "ÜDM-in real dəyişməsi", "value": value, "unit": "%", "period": "2020", "source_url": url or A + NP,
+         "quote": quote, "accessed": "2026-12-01", "type": "fact", "source_tier": 1, "tier_reason": "Eurostat, Avropa İttifaqının rəsmi statistika qurumu", "key": True, "stale_note": "sınaq"}
+    src = md("{{y:2020}} dəyişmə {{f:x1}}%.", [["Dəyişmə", "{{f:x1}}%", "[mənbə](%s)" % f["source_url"]]])
+    run(name, V.render_src(src, [f])[0], [f], extra={".src.md": src}, note=note)
+ccase("t48_od_csv_negative", "-4.0", "ESTAT:NAMA_10_GDP(1.0),07/12/26 11:00:00,A,CLV_PCH_PRE,B1GQ,DE,2020,-4.0,,", "mənfi dəyər CSV sahəsində")
+ccase("x48_od_csv_signflip", "4.0", "ESTAT:NAMA_10_GDP(1.0),07/12/26 11:00:00,A,CLV_PCH_PRE,B1GQ,DE,2020,-4.0,,", "işarə atılıb")
+TH = page("/th.csv", "Exports,USD,thousand,2020,1,234,567\n", "text/csv")
+ccase("x49_od_csv_thousands_tail", "234", "Exports,USD,thousand,2020,1,234,567", "dırnaqsız minlik vergülü: 234 ayrıca sahə deyil", url=A + TH)
+json.dump(RESULTS, open(HERE / "r8od_results.json", "w"), ensure_ascii=False, indent=1)

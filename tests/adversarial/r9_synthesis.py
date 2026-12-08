@@ -22,4 +22,12 @@ TK("x50_hypotheses_sum", [F1, F2], crit=dict(CRIT, hypotheses=[dict(H[0], probab
 TK("x51_hypotheses_two", [F1, F2], crit=dict(CRIT, hypotheses=[dict(H[0], probability=70), H[1]]), note="2 izah")
 TK("x52_disc_type_bad", [dict(F1, discrepancy_type="random"), F2], note="tanınmayan discrepancy_type")
 TK("x53_dup_id", [F1, dict(F2, id="d1")], note="iki tapıntı eyni id: token birmənalı deyil")
+def TB(name, body, note):
+    src = md(BODY + " " + body, [["Dövriyyə", "{{f:d1}} mlrd manat", L]])
+    run(name, V.render_src(src, [F1, F2])[0], copy.deepcopy([F1, F2]), extra={".src.md": src}, note=note)
+TB("t52_colon_period", "Dövr: {{y:2025}}. Data as of: {{y:2025}}. Dövr (illər): {{y:2023}}–{{y:2025}}.", "iki nöqtədən sonra il (etiket)")
+TB("x54_colon_count", "Mağazalar: {{y:2030}}.", "iki nöqtədən sonra say (il kimi gizlədilmiş)")
+TB("x55_on_million", "The firm spent on million manat on ads.", "'on million manat' ingilis istisnasından keçməməlidir")
+H2 = [{"text": "a", "probability": "nan"}, {"text": "b", "probability": 50}, {"text": "c", "probability": 50}]
+TK("x56_hypotheses_nan", [F1, F2], crit=dict(CRIT, hypotheses=H2), note="ehtimal nan")
 json.dump(RESULTS, open(HERE / "r9syn_results.json", "w"), ensure_ascii=False, indent=1)

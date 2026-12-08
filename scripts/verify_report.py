@@ -229,6 +229,13 @@ def _sub_runs(raw):
                     yield "".join(toks[i:j])
 
 
+def _same_float(a, b):
+    try:
+        return float(a) == float(b)
+    except ValueError:
+        return False
+
+
 def csv_fields(text):
     """Sitat CSV sətridirsə (API/SDMX ixracı: 'A,CP_MEUR,B1GQ,DE,2023,4254930.0,p,'), sahələrini qaytarır, yoxsa None.
     Vergül burada sahə ayırıcısıdır, onluq/minlik deyil: '2023,4254930.0' iki ədəddir. Nəsr ('1,234,567' və ya
@@ -237,7 +244,13 @@ def csv_fields(text):
     bare = re.sub(r'"[^"]*"', '""', t)
     if bare.count(",") < 4 or re.search(r",\s", bare) or "\n" in bare or re.search(r'"\s*:|[{}]', t):   # JSON CSV deyil
         return None
-    fields = [x.strip() for x in next(csv.reader([t]))]
+    fields = next(csv.reader([t]))
+    if "\t" in t:
+        return None   # TSV sətri (Eurostat): vergül sahə ayırıcısı deyil
+    fields = [x.strip() for x in fields]
+    for i in range(len(fields) - 1):   # "…,2023,1,234,567": dırnaqsız minlik vergülü, CSV kimi oxumaq qeyri-müəyyəndir
+        if re.fullmatch(r"\d{1,3}", fields[i]) and re.fullmatch(r"\d{3}(?:\.\d+)?", fields[i + 1]):
+            return None
     if sum(1 for x in fields if re.fullmatch(r"[^\W\d_][\w:().-]*", x)) < 2:
         return None
     return fields
@@ -250,7 +263,17 @@ def value_in(value, text):
     fields = csv_fields(text)
     if fields is not None and len(raw_numbers(value)) == 1:
         v = str(value).strip()
-        return any(x == v or (re.fullmatch(r"-?[\d.]+", x) and norm_num(x) == norm_num(v)) for x in fields)
+        v0 = v.lstrip("-−–").strip()   # işarəni check_source/classify_value ayrıca yoxlayır
+        for x in fields:
+            x0 = x.lstrip("-−–").strip()
+            if x0 == v0:
+                return True
+            # CSV sahəsi maşın formatıdır (nöqtə onluq). Minlik ayırıcılı yazılış ("54,825,411,764.7") birmənalıdırsa və
+            # rəqəmləri eynidirsə qəbul olunur; "4" ilə "4.0", "1,234" ilə "1.234" eyni sayılmır
+            c = canon(v0)
+            if re.fullmatch(r"\d+(?:\.\d+)?", x0) and len(c) == 1 and next(iter(c)) == x0 and re.search(r"[\s,.'’]", v0):
+                return True
+        return False
     if len(raw_numbers(value)) > 1:
         # bir neçə ədəddən ibarət dəyər (tarix: "November 8, 2029", "2032-04-30", "8 noyabr 2029"; versiya "8.4 LTS"):
         # mətndə bütöv halda, kənarlarında rəqəm olmadan keçməlidir
@@ -1768,16 +1791,21 @@ Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\
 # ---------- Sintez xəbərdarlıqları (yalnız quality.md; hesabatı rədd etmir) ----------
 # Rəqəmlər tapıntıdan gəlir, amma onların ətrafındakı sözlər ("artıb", "ən böyük", "yarısı", "bu il") yoxlanmırdı.
 # Bunlar semantik heuristikalardır: yanlış rədd riski olduğu üçün xəbərdarlıqdır, insan və critic baxır.
-SYN_UP = re.compile(r"(?i)\b(?:art(?:ıb|dı|ır|mışdır|araq)|yüksəl\w*|böyü(?:yüb|dü)|increas\w*|gr[eo]w\w*|rose|risen|rising|"
-                    r"climb\w*|up from|выросл?\w*|увеличил\w*|вырос|arttı|art[ıi]ş|yükseldi)")
-SYN_DOWN = re.compile(r"(?i)\b(?:azal(?:ıb|dı|ır|mışdır|araq)|düş(?:üb|dü|ür)|en(?:ib|di)\b|decreas\w*|declin\w*|fell|fallen|falling|"
-                      r"dropp?\w*|shr[ai]nk\w*|down from|снизил\w*|упал\w*|сократил\w*|azaldı|düştü|geriledi)")
-SYN_TIMES = [(re.compile(r"(?i)\b(?:iki dəfə|ikiqat|doubled|twice|two-fold|вдвое|в два раза|iki kat)"), 2.0),
-             (re.compile(r"(?i)\b(?:üç dəfə|üçqat|tripled|three-fold|втрое|в три раза|üç kat)"), 3.0)]
-SYN_SUPER = re.compile(r"(?i)(?:\bən (?:böyük|çox|yüksək|iri|sürətli)|\b(?:largest|biggest|highest|fastest|leading|market leader)\b|"
-                       r"\blider\w*|крупнейш\w*|en (?:büyük|yüksek|hızlı))")
-SYN_SHARE = re.compile(r"(?i)(?:\byarı(?:sı|dan çox)\b|\b(?:üçdə|dörddə) (?:biri|iki|üçü)\b|\bçoxu\b|\b(?:half|two[- ]thirds|"
-                       r"one[- ]third|a third|a quarter|three[- ]quarters|majority)\b|половин\w*|треть\w*|большинств\w*|yarısı)")
+SYN_UP = re.compile(r"(?i)\b(?:art(?:ıb|dı|mışdır)|yüksəl(?:ib|di|mişdir)|böyü(?:yüb|dü)|qalx(?:ıb|dı)|increased|grew|grown|rose|risen|"
+                    r"climbed|went up|up from|выросл?[аио]?|увеличил\w*|вырос|arttı|yükseldi)\b")
+SYN_DOWN = re.compile(r"(?i)\b(?:azal(?:ıb|dı|mışdır)|düş(?:üb|dü)|en(?:ib|di)|decreased|declined|fell|fallen|dropped|shrank|shrunk|"
+                      r"down from|снизил\w*|упал[аио]?|сократил\w*|azaldı|düştü|geriledi)\b")
+# sürət/temp cümlələri ("artım tempi azalıb", "growth slowed"): istiqamət dəyərin özünə yox, tempə aiddir
+SYN_RATE = re.compile(r"(?i)temp|sürət|yavaş|zəiflə|sürətlən|slow|decelerat|accelerat|rate of|growth rate|hızı|hız|замедл|ускор|темп")
+_NOT_FREQ = r"(?<!ildə )(?<!ayda )(?<!həftədə )(?<!hər )(?<!yılda )"   # "ildə iki dəfə" tezlikdir, nisbət deyil
+SYN_TIMES = [(re.compile(_NOT_FREQ + r"\b(?:iki dəfə (?:art|azal|çox|az|böyü|yüksəl)\w*|ikiqat|doubled|two-fold|вдвое|в два раза|iki kat)(?! (?:a|per|in a) (?:year|month))"), 2.0),
+             (re.compile(_NOT_FREQ + r"\b(?:üç dəfə (?:art|azal|çox|az|böyü|yüksəl)\w*|üçqat|tripled|three-fold|втрое|в три раза|üç kat)"), 3.0)]
+SYN_SUPER = re.compile(r"(?i)(?<!ikinci )(?<!üçüncü )(?<!second )(?<!third )(?<!one of the )(?<!biri )"
+                       r"(?:\bən (?:böyük|çox|yüksək|iri)\b(?!\s*(?:\d|\{\{|üç|beş|on\b))|\b(?:largest|biggest|highest)\b(?!\s*(?:\d|\{\{|three|five|ten))|"
+                       r"\bmarket leader\b|\blideridir\b|\blider (?:şirkət|oyunçu)dur\b|крупнейш(?:ий|ая|ее)\b|en büyük(?:tür|üdür)?\b(?!\s*\d))")
+SYN_SHARE = re.compile(r"(?i)(?<!ilin )(?<!birinci )(?<!ikinci )(?<!first )(?<!second )(?<!первой )(?<!второй )(?<!the )"
+                       r"(?:\byarı(?:sı\w*|dan çox)\b|\b(?:üçdə|dörddə) (?:biri|ikisi|üçü)\b|\b(?:half of|two[- ]thirds|one[- ]third of|"
+                       r"three[- ]quarters)\b|\bполовин[аы] (?!года)\w*|\bдве трети\b)")
 SYN_RECENT = re.compile(r"(?i)\b(?:bu il|ən son|hazırda|cari il|this year|latest|currently|as of today|в этом году|сейчас|bu yıl|şu anda)\b")
 
 
@@ -1815,6 +1843,12 @@ def _year(p):
     return int(m.group()) if m else None
 
 
+def _entity_rest(t):
+    """"Bravo mağaza sayı" -> "mağaza sayı": eyni göstərici, fərqli müəssisə."""
+    w = norm_text(t or "").split()
+    return " ".join(w[1:]) if len(w) >= 2 else ""
+
+
 def _words(t):
     return {w for w in re.findall(r"[^\W\d_]{4,}", norm_text(t or ""))}
 
@@ -1841,13 +1875,17 @@ def synthesis_warnings(src, findings):
                     if base:
                         nums = [(base[0], _fnum(base[0]))] + nums
                         break
-        pair = [(f, x) for f, x in nums if (_str(f.get("unit")) or "").strip().lower() == (_str(nums[0][0].get("unit")) or "").strip().lower()] if nums else []
+        key0 = lambda f: (norm_text(f.get("indicator")), norm_text(f.get("unit") or ""), norm_text(f.get("country") or ""))
+        pair = [(f, x) for f, x in nums if key0(f) == key0(nums[0][0])] if nums else []
+        rate = SYN_RATE.search(plain)
         if len(pair) >= 2:
             a, b = pair[0], pair[-1]
             ya, yb = _year(a[0].get("period")), _year(b[0].get("period"))
             if ya and yb and ya > yb:
                 a, b = b, a
             up, down = SYN_UP.search(plain), SYN_DOWN.search(plain)
+            if rate:
+                up = down = None
             if up and not down and b[1] < a[1]:
                 warn.append("\"%s\" deyilir, amma %s → %s azalmadır: \"%s\"" % (up.group(), a[0].get("value"), b[0].get("value"), short))
             if down and not up and b[1] > a[1]:
@@ -1860,20 +1898,30 @@ def synthesis_warnings(src, findings):
             f, x = nums[0]
             q = _str(f.get("quote")) or ""
             pu, pd, qu, qd = SYN_UP.search(plain), SYN_DOWN.search(plain), SYN_UP.search(q), SYN_DOWN.search(q)
+            if rate or SYN_RATE.search(_str(f.get("indicator")) or ""):
+                pu = pd = None
             if pu and not pd and qd and not qu:
                 warn.append("mətndə \"%s\", mənbə sitatında \"%s\" ({{f:%s}}): \"%s\"" % (pu.group(), qd.group(), f.get("id"), short))
             elif pd and not pu and qu and not qd:
                 warn.append("mətndə \"%s\", mənbə sitatında \"%s\" ({{f:%s}}): \"%s\"" % (pd.group(), qu.group(), f.get("id"), short))
             unit = (_str(f.get("unit")) or "").lower()
             ind = (_str(f.get("indicator")) or "").lower()
-            if not (qu or qd) and ("%" in unit or "faiz" in unit or "percent" in unit) and re.search(r"(?i)artım|dəyişmə|growth|change|прирост|рост|artış|değişim", ind):
+            if not rate and not (qu or qd) and ("%" in unit or "faiz" in unit or "percent" in unit) and re.search(r"(?i)artım|dəyişmə|growth|change|прирост|рост|artış|değişim", ind):
                 if SYN_UP.search(plain) and not SYN_DOWN.search(plain) and x < 0:
                     warn.append("artım deyilir, amma dəyişmə mənfidir (%s): \"%s\"" % (f.get("value"), short))
                 if SYN_DOWN.search(plain) and not SYN_UP.search(plain) and x > 0:
                     warn.append("azalma deyilir, amma dəyişmə müsbətdir (%s): \"%s\"" % (f.get("value"), short))
         # 2) üstünlük: eyni vahid və dövrdə, oxşar göstəricidə daha böyük dəyər varmı
         sm = SYN_SUPER.search(plain)
-        if sm and nums:
+        if sm:   # üstünlük yalnız eyni cümlə hissəsindəki (vergül/nöqtəli vergülə qədər) tokenə aiddir
+            pm = SYN_SUPER.search(sent)
+            mask = re.sub(r"\{\{[^}]*\}\}", lambda m: "#" * len(m.group()), sent)   # tokendəki ":" ayırıcı deyil
+            lo = max(mask.rfind(c, 0, pm.start()) for c in ",;") + 1 if pm else 0
+            hi = min([k for k in (mask.find(c, pm.end()) for c in ",;") if k >= 0] or [len(sent)]) if pm else len(sent)
+            clause_ids = set(re.findall(r"\{\{\s*fu?\s*:\s*([\w.-]+)\s*\}\}", sent[lo:hi]))
+            nums_sm = [(f, x) for f, x in nums if str(f.get("id")) in clause_ids]
+        if sm and nums and nums_sm:
+            nums = nums_sm
             pos = {}
             for m in re.finditer(r"\{\{\s*fu?\s*:\s*([\w.-]+)\s*\}\}", sent):
                 pos.setdefault(m.group(1), abs(m.start() - sm.start()))
@@ -1883,12 +1931,12 @@ def synthesis_warnings(src, findings):
                       and _fnum(g) is not None and _fnum(g) > x
                       and (_str(g.get("unit")) or "").strip().lower() == (_str(f.get("unit")) or "").strip().lower()
                       and _year(g.get("period")) == _year(f.get("period"))
-                      and len(_words(g.get("indicator")) & _words(f.get("indicator"))) >= 1]
+                      and _entity_rest(g.get("indicator")) == _entity_rest(f.get("indicator")) != ""
+                      and norm_text(g.get("indicator")) != norm_text(f.get("indicator"))]
             if rivals:
                 g = max(rivals, key=_fnum)
                 warn.append("\"%s\" deyilir, amma \"%s\" = %s daha böyükdür: \"%s\"" % (sm.group(), g.get("indicator"), g.get("value"), short))
-        elif sm and not toks:
-            warn.append("\"%s\" iddiası heç bir tapıntıya bağlanmayıb: \"%s\"" % (sm.group(), short))
+
         # 3) pay iddiası (yarısı, üçdə biri) tapıntısız
         sh = SYN_SHARE.search(plain)
         if sh and not toks:
@@ -1897,7 +1945,7 @@ def synthesis_warnings(src, findings):
         if tm and not toks:
             warn.append("nisbət iddiası (\"%s\") heç bir tapıntıya bağlanmayıb: \"%s\"" % (tm.group(), short))
         if len(toks) == 1 and len(ys) == 1 and ys[0] and _year(toks[0].get("period")) and ys[0] != _year(toks[0].get("period")) \
-                and not (SYN_UP.search(plain) or SYN_DOWN.search(plain) or re.search(r"(?i)bəri|since|ilə müqayisədə|compared|nisbətən|по сравнению|göre", plain)):
+                and not (SYN_UP.search(plain) or SYN_DOWN.search(plain) or re.search(r"(?i)bəri|since|il+[əa] müqayis|müqayis|compared|nisbətən|level|than|ildəki|ilinə|qəbul|adopted|по сравнению|göre|from|qədər|until|by\b|-dək|-dan|-dən|ötən|previous", plain)):
             warn.append("{{y:%d}} yazılıb, amma {{f:%s}} dövrü %s-dir: \"%s\"" % (ys[0], toks[0].get("id"), toks[0].get("period"), short))
         # vahid: tokendən sonra gələn miqyas/valyuta sözü tapıntının vahidi ilə ziddiyyətdə ("{{f:x}} billion", vahid "mln")
         for m in re.finditer(r"\{\{\s*f\s*:\s*([\w.-]+)\s*\}\}", sent):
@@ -1916,7 +1964,7 @@ def synthesis_warnings(src, findings):
         if rc:
             for f in toks:
                 y = _year(f.get("period"))
-                if y and y < today().year - 1:
+                if y and y < today().year - 1 and y not in ys:   # il açıq yazılıbsa ("ən son, 2023") oxucu görür
                     warn.append("\"%s\" deyilir, amma {{f:%s}} dövrü %s-dir: \"%s\"" % (rc.group(), f.get("id"), f.get("period"), short))
     # 5) mənbələr arası ziddiyyət: eyni göstərici/dövr/ölkə/vahid, >10% fərq, hesabatda yalnız biri
     used = set(re.findall(r"\{\{\s*fu?\s*:\s*([\w.-]+)\s*\}\}", src))
@@ -1955,7 +2003,8 @@ def check_src(R, src, findings, md):
         after = to_ascii(Y_TOKEN.sub("\x01", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
         why = None
         # "Dövr: {{y:2025}}", "Data as of: {{y:2025}}." (cümlənin sonu): iki nöqtə özü say sözü deyil
-        colon_ok = bool(re.search(r"[:=]\s*$", before)) and not Y_BAD_BEFORE.search(re.sub(r"[:=]\s*$", "", before)) \
+        colon_ok = bool(re.search(r"(?i)\b(?:dövr|dovr|dövr \(illər\)|il|ili|illər|tarix|tarixi|period|years?|dates?|as of|сроки|data as of|reference period|dönem|yıl|tarih|"
+                                  r"период|год|дата|срок|по состоянию на|vəziyyət|veziyyet|hesabat dövrü|hesabat dovru)\s*[:=]\s*$", before)) \
             and re.match(r"\s*(?:[.;,)]|\x01|$|\n|[\-\u2013\u2014]\s*\x01)", after) is not None
         if not DATE_OK.fullmatch(body):
             why = "İL VƏ YA TARİX DEYİL"
@@ -2046,7 +2095,7 @@ def check_src(R, src, findings, md):
         g = m.group().strip()
         if re.fullmatch(r"(?i)(?:bir|one|один)\s+\w+", g) and not _SCALE_RE.match(" " + g.split()[-1]):
             continue   # "bir manat = ... lari": məzənnə vahidi
-        if re.fullmatch(r"(?i)on\s+\w+", g):
+        if re.fullmatch(r"(?i)on\s+\w+", g) and not _SCALE_RE.match(" " + g.split()[-1]):   # "on million" heç vaxt istisna deyil
             sent = max(t.rfind(c, 0, m.start()) for c in ".!?\n") + 1   # yalnız eyni cümlə
             pre, win = t[max(sent, m.start() - 25):m.start()], t[max(sent, m.start() - 60):m.end()]
             en_verb = re.search(r"(?i)\b(?:depend\w*|rel(?:y|ies|ied|iant)|based|focus\w*|pegged|bet\w*|spen[dt]\w*|impact|effects?|"
@@ -2550,7 +2599,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if hyps is not None:   # istəyə bağlı; verilibsə ehtimallar tam olmalıdır (cəmi 100)
             hs = [h for h in hyps if isinstance(h, dict)] if isinstance(hyps, list) else []
             try:
-                tot = sum(float(str(h.get("probability")).replace(",", ".").rstrip("%")) for h in hs)
+                ps = [float(str(h.get("probability")).replace(",", ".").rstrip("%")) for h in hs]
+                tot = sum(ps) if all(0 <= p <= 100 for p in ps) else None   # nan, mənfi, >100: etibarsız
             except (TypeError, ValueError):
                 tot = None
             if len(hs) < 3 or tot is None or abs(tot - 100) > 1:

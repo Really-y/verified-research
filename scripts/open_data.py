@@ -283,13 +283,15 @@ def sec(a):
     rows = []
     for unit, obs in (d.get("units") or {}).items():
         for o in obs:
-            if o.get("fp") != "FY" or not str(o.get("form", "")).startswith("10-K") or not o.get("frame"):
-                continue   # yalnız illik, 10-K, təkrarsız (frame) müşahidə
+            if o.get("fp") != "FY" or not str(o.get("form", "")).startswith("10-K") \
+                    or not re.fullmatch(r"CY\d{4}I?", str(o.get("frame") or "")):
+                continue   # yalnız illik (CY2024; rüblük CY2024Q3 deyil), 10-K, təkrarsız (frame) müşahidə
             if not in_years(str(o.get("end", ""))[:4], a.years):
                 continue   # "fy" hesabatın (sonrakı ilin) maliyyə ilidir, dövr deyil; dövrü "end" verir
             frag = json.dumps(o, separators=(",", ":"), ensure_ascii=False)[1:-1]
             frag = frag[:frag.find('"accn"')].rstrip(",") if '"accn"' in frag else frag
-            rows.append({"period": str(o.get("end", ""))[:10], "value": json.dumps(o["val"]), "quote": located(text, frag),
+            per = ("%s/%s" % (o["start"], o["end"])) if o.get("start") else str(o.get("end", ""))[:10]   # illik axın: start–end
+            rows.append({"period": per, "value": json.dumps(o["val"]), "quote": located(text, frag),
                          "url": url, "note": "%s, fy %s, %s, frame %s" % (unit, o.get("fy"), o.get("form"), o.get("frame"))})
     rows = sorted([r for r in rows if r["quote"]], key=lambda r: r["period"])[-a.n:]
     return emit(rows, a, {"indicator": d.get("label", tag), "unit": ",".join((d.get("units") or {}).keys()),

@@ -27,6 +27,8 @@ def load(p):
         d = json.loads(t)
     except FileNotFoundError:
         return []
+    except IsADirectoryError:
+        sys.exit("✘ %s: qovluqdur, tapıntı faylı (JSON) ver: %s/*.json" % (p, p))
     except ValueError as e:   # boş və ya yarımçıq yazılmış araşdırmaçı faylı
         sys.exit("✘ %s: JSON oxunmadı (%s). Faylı düzəlt və ya araşdırmaçını yenidən işə sal" % (p, e))
     if not isinstance(d, list) or not all(isinstance(x, dict) for x in d):
@@ -41,7 +43,8 @@ def _norm(t):
 
 def _num(v):
     """'57,4' / '57.4' / ' 57,4' -> 57.4 (birmənalı yazılış); başqa hallarda None."""
-    c = V.canon(str(v).strip()) if V.raw_numbers(str(v)) and len(V.raw_numbers(str(v))) == 1 else set()
+    r = V.raw_numbers(str(v))
+    c = V.canon(r[0]) if len(r) == 1 else set()   # raw_numbers işarəsizdir; işarə aşağıda bir dəfə tətbiq olunur
     if len(c) != 1:
         return None
     try:
@@ -51,10 +54,14 @@ def _num(v):
     return -x if re.match(r"\s*[-−–]", str(v)) else x
 
 
+def _unit(u):
+    return re.sub(r"[.\s]+", " ", _norm(u)).strip()   # "mln. manat" = "mln manat"
+
+
 def dedup_key(f):
     n = _num(f.get("value"))
     return (str(f.get("source_url") or "").strip(), n if n is not None else _norm(f.get("value")),
-            _norm(f.get("indicator")), _norm(f.get("period")), _norm(f.get("country")))
+            _norm(f.get("indicator")), _norm(f.get("period")), _norm(f.get("country")), _unit(f.get("unit")))
 
 
 def conflicts(findings):
@@ -66,7 +73,7 @@ def conflicts(findings):
         n = _num(f.get("value"))
         if n is None:
             continue
-        groups.setdefault((_norm(f.get("indicator")), _norm(f.get("period")), _norm(f.get("country")), _norm(f.get("unit"))), []).append((n, f))
+        groups.setdefault((_norm(f.get("indicator")), _norm(f.get("period")), _norm(f.get("country")), _unit(f.get("unit"))), []).append((n, f))
     msgs = []
     for (ind, per, c, u), fs in groups.items():
         vals = [n for n, _ in fs]
@@ -118,7 +125,7 @@ def main():
             i = str(f.get("id")) if f.get("id") not in (None, "") else None
             if i is not None and not re.fullmatch(r"[\w.-]+", i):   # {{f:id}} tokeni yalnız hərf, rəqəm, _ . - qəbul edir
                 f["id"] = re.sub(r"[^\w.-]+", "_", i.strip()).strip("_") or None
-                renamed.append((p, i, f["id"] or "(avtomatik)"))
+                print("! id dəyişdirildi: %s-də \"%s\" tokendə işlənə bilmir (yalnız hərf, rəqəm, _ . -) -> \"%s\"" % (p, i, f["id"] or "(avtomatik)"))
                 i = f["id"]
             if i is not None and i in ids:   # başqa fayldakı fərqli tapıntı eyni id ilə: {{f:id}} birmənalı olmalıdır
                 n = 2
