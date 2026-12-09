@@ -1697,6 +1697,21 @@ def stray_field_digits(text):
 CODE_BEFORE = re.compile(r"(?:\b(?:m|maddə|madde|art|article|статья|ст|HS|NACE|ISIC|KVED|OKVED|SITC|CN|TN VED|ТН ВЭД|bənd|§)\.?\s*)$", re.I)
 
 
+REPRINT_HOSTS = ("api.worldbank.org", "data.worldbank.org", "tradingeconomics.com", "ceicdata.com", "knoema.com",
+                 "theglobaleconomy.com", "countryeconomy.com", "macrotrends.net", "statista.com", "data.imf.org")
+
+
+def is_reprint(url):
+    """Ölkənin öz statistikasını yenidən yayan mənbə. Comtrade yalnız partner=dünya (0) və ya partner yoxdursa:
+    güzgü datası (başqa ölkənin hesabatı, partner=bu ölkə) müstəqil ölçmədir."""
+    u = str(url or "")
+    h = host_of(u).lower()
+    if "comtrade" in h:
+        m = re.search(r"(?i)[?&]partnerCode=([^&]*)", u)
+        return not m or m.group(1) in ("", "0")
+    return any(h == x or h.endswith("." + x) for x in REPRINT_HOSTS)
+
+
 def field_digit_ok(d, text, f):
     """Sahədəki rəqəm iddia deyil: maddə/kod nömrəsidir ("m. 98", "HS 0901") və ya tapıntının öz sitatında var ("1 iş günü")."""
     t = str(text or "")
@@ -2389,7 +2404,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
               "birləşdir (təkrarlanan id-ləri dəyişir) və tokenləri yoxla" % i)
     scan = strip_for_scan(md)
     allowed, period_years, raw_vals = set(), set(), []
-    st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
+    st = {"reprint": [], "key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
           "key_primary": 0, "key_corroborated": 0, "stale": [], "discrepancies": []}
 
     # Tip normallaşdırması: mətn sahələri mətn olmalıdır (siyahı və ya rəqəm skripti çökdürürdü)
@@ -2476,7 +2491,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 st["stale"].append("%s (%s): %s" % (name, f.get("period"), f.get("stale_note")))
 
         # çarpaz təsdiq
-        good_corr, corr_tiers = 0, []
+        good_corr, corr_tiers, reprint_n, reprint_tiers = 0, [], 0, []
         base = registrable(origin_host(f.get("source_url", "")))
         corr = f.get("corroboration") or []
         if not isinstance(corr, list):
@@ -2537,6 +2552,13 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 else:
                     st["discrepancies"].append("%s: %s və %s (%.0f%%). %s" % (name, f.get("value"), c.get("value"), diff * 100, note))
                 continue
+            if is_reprint(c.get("source_url", "")):
+                # ölkənin öz rəqəmini təkrar dərc edən baza (Comtrade reporter=ölkə, partner=dünya; WB/IMF/agregatorlar):
+                # transkripsiyanı təsdiqləyir, müstəqil ölçmə deyil. Rədd yox, yalnız sayılmır və quality.md-də göstərilir.
+                st["reprint"].append("%s: %s (%s)" % (name, host_of(c.get("source_url", "")), c.get("value")))
+                reprint_n += 1
+                reprint_tiers.append(c_tier)
+                continue
             good_corr += 1
             corr_tiers.append(c_tier)
         if isinstance(f.get("value_num"), (int, float)) and sig_digits(f["value_num"]) != sig_digits(word_number(f.get("value"))):
@@ -2551,9 +2573,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     st["key_corroborated"] += 1
                 else:
                     st["key_single"].append("%s = %s (%s)" % (name, f.get("value"), host_of(f.get("source_url", ""))))
-            elif tier and good_corr and (tier <= 4 or min(corr_tiers) <= 3):
-                st["key_corroborated"] += 1
-            elif tier and tier >= 5 and good_corr:
+            elif tier and (good_corr or reprint_n) and (tier <= 4 or min(corr_tiers + reprint_tiers) <= 3):
+                if good_corr:   # təkrar nəşr qəbul üçün kifayətdir (əvvəlki kimi), amma "müstəqil təsdiq" sayılmır
+                    st["key_corroborated"] += 1
+            elif tier and tier >= 5 and (good_corr or reprint_n):
                 R.bad("ƏSAS RƏQƏM ZƏİF MƏNBƏLƏRƏ SÖYKƏNİR: %s, %d səviyyəli mənbə yalnız 1–3 səviyyəli "
                       "mənbə ilə təsdiqlənə bilər" % (name, tier))
             elif tier:
@@ -2860,6 +2883,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("Cavabsız kritik məchullar və onları bağlamaq üçün ilkin araşdırma planı", cov.get("plans", [])),
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
+                       ("Təkrar nəşr, müstəqil təsdiq sayılmadı (ölkənin öz rəqəmini yayan baza: Comtrade reporter datası, WB, agregatorlar)", st["reprint"][:40]),
                        ("İnsan baxmalıdır: {{n:}} ilə kəmiyyət olmayan kimi işarələnmiş rəqəmlər", nonq[:60]),
                        ("İnsan baxmalıdır: sintez xəbərdarlıqları (mətnin sözləri tapıntılarla uyğun gəlməyə bilər; "
                         "critic və fact-checker bunları yoxlasın)", st.get("synthesis", [])[:40]),

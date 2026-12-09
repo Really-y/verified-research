@@ -499,3 +499,9 @@ Hər raundda kodu və əvvəlki testləri görməyən agent yeni sahədə düzg�
 | 3 | turizm/aviasiya | 3/76 | 7/42 | "ölkədə ən böyük" başqa ölkə ilə müqayisə; "five/ten times", "fewer ... than", "-dan ... çox olub" |
 
 Dürüst qiymət (son raund): yalançı xəbərdarlıq ~4%, aşkarlama ~83%. Növbəti kor raundda bu rəqəmlər yenidən ölçülməlidir. Eyni zamanda: dövr sahəsində "2025-ci ilin 9 ayı", Q3, "2-ci rüb" artıq yanlış rədd edilmir.
+
+## Real sessiya: ge_coffee (2026-12-09)
+
+Qızıl 2/2 (56 880,4 min USD, 7 787,8 ton), yoxlama ilk cəhddə keçdi, 7/7 fakt, 1,67 USD, 5,6 dəq, 0 sintez xəbərdarlığı. Bütün təxminlər əl ilə yoxlandı (artım 44,7% / 7,0%, vahid dəyər 7,30 / 5,40 USD/kq, cəm 94 494,5) — düzgündür. Critic iki tapıntısız iddianı ("birja qiyməti ilə uyğundur", "həcm bərpa olunub") sildirdi; tərif fərqi (HS 0901 vs həll olunan qəhvə) hər iki rəqəmlə göstərildi.
+
+Tapılan problem: quality.md 4 əsas rəqəmi "müstəqil təsdiqlənib" sayırdı, halbuki təsdiq Gürcüstanın öz Comtrade hesabatı idi (Geostat datasının təkrar nəşri; hesabat özü bunu düzgün qeyd etmişdi). Düzəliş: `is_reprint` — Comtrade partner=dünya, World Bank, agregatorlar müstəqil təsdiq sayılmır, quality.md-də "Təkrar nəşr" bölməsində göstərilir; qəbul qaydası dəyişmədi (yeni rədd yoxdur). Güzgü datası (partner ölkənin hesabatı) müstəqil sayılır.

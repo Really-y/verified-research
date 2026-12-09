@@ -74,6 +74,13 @@ for t, d, e in [("2025-ci ilin 9 ayı", "9", True), ("2025 Q3", "3", True), ("20
                 ("за 9 месяцев 2025", "9", True), ("2025, 15 ay", "15", False), ("2025, 300 mağaza", "300", False), ("Q7 2025", "7", False)]:
     if V.period_part_ok(d, t) != e:
         bad.append("DÖVR SAHƏSİ: %r -> %s" % (t, not e))
+# təkrar nəşr: ölkənin öz Comtrade hesabatı və WB müstəqil təsdiq sayılmır, güzgü datası sayılır
+for u, e in [("https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=268&cmdCode=0901&flowCode=M&partnerCode=0", True),
+             ("https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=76&cmdCode=0901&flowCode=X&partnerCode=268", False),
+             ("https://api.worldbank.org/v2/country/GE/indicator/NY.GDP.MKTP.CD", True), ("https://geostat.ge/media/1.pdf", False),
+             ("https://www.imf.org/en/Publications/WEO", False)]:
+    if V.is_reprint(u) != e:
+        bad.append("TƏKRAR NƏŞR: %s -> %s" % (u, not e))
 for b in bad:
     print("✘ " + b)
 print("sintez xəbərdarlıqları: %s (%d xəbərdarlıq halı, %d düzgün hal)" % ("UĞURSUZ" if bad else "OK", len(WARN), len(OK)))
