@@ -12,6 +12,12 @@ F = [
  {"id": "g", "indicator": "Dövriyyənin dəyişməsi", "value": "3,2", "unit": "%", "period": "2025", "quote": "dövriyyə 3,2% azalıb"},
  {"id": "old", "indicator": "Əhali", "value": "10 180,8", "unit": "min nəfər", "period": "2021", "quote": "əhali 10 180,8 min nəfər"},
  {"id": "inv", "indicator": "İnvestisiya", "value": "850", "unit": "mln manat", "period": "2025", "quote": "investisiya 850 mln manat"},
+ {"id": "d20", "indicator": "Pərakəndə ticarət dövriyyəsi", "value": "28,7", "unit": "mlrd manat", "period": "2020", "country": "AZ", "quote": "dövriyyə 28,7 mlrd manat"},
+ {"id": "inv24", "indicator": "İnvestisiya", "value": "800", "unit": "mln manat", "period": "2024", "quote": "investisiya 800 mln manat"},
+ {"id": "t24", "indicator": "Real ÜDM artım tempi", "value": "5,1", "unit": "%", "period": "2024", "country": "AZ", "quote": "artım 5,1% olub"},
+ {"id": "t25", "indicator": "Real ÜDM artım tempi", "value": "2,3", "unit": "%", "period": "2025", "country": "AZ", "quote": "artım 2,3% olub"},
+ {"id": "tq", "indicator": "Kredit portfelinin artım tempi", "value": "8,0", "unit": "%", "period": "2025", "quote": "kredit portfelinin artımı 8,0%-ə qədər yavaşlayıb"},
+ {"id": "rq", "indicator": "Uçot dərəcəsi", "value": "7,25", "unit": "%", "period": "2025", "quote": "Mərkəzi Bank uçot dərəcəsini 7,25%-ə endirib"},
  {"id": "x1", "indicator": "Bazar həcmi", "value": "120", "unit": "mln manat", "period": "2025", "country": "AZ", "quote": "həcm 120"},
  {"id": "x2", "indicator": "Bazar həcmi", "value": "95", "unit": "mln manat", "period": "2025", "country": "AZ", "quote": "həcm 95"},
 ]
@@ -28,6 +34,13 @@ WARN = {
  "miqyas": "İnvestisiyalar {{f:inv}} milyard manat olub.",
  "valyuta": "İnvestisiyalar {{f:inv}} mln dollar olub.",
  "ziddiyyət": "Bazar həcmi {{f:x1}} mln manatdır.",
+ "qaldırıb": "Mərkəzi Bank uçot dərəcəsini {{f:rq}}%-ə qaldırıb.",
+ "iki dəfə tək token": "İnvestisiyalar iki dəfə artaraq {{f:inv}} mln manata çatıb.",
+ "sürətlənib (iki token)": "Real ÜDM artım tempi {{f:t24}}%-dən {{f:t25}}%-ə sürətlənib.",
+ "sürətlənib (sitat)": "Kredit portfelinin artım tempi {{f:tq}}%-ə qədər sürətlənib.",
+ "daha böyük": "Bravo ({{f:ca}} mağaza) Arazdan ({{f:cb}}) daha böyükdür.",
+ "larger than": "Bravo ({{f:ca}} stores) is larger than Araz ({{f:cb}}).",
+ "daha az": "Arazın ({{f:cb}}) mağazası Bravodan ({{f:ca}}) daha azdır.",
 }
 OK = {
  "düz azalma": "Dövriyyə {{y:2024}}-cü ildəki {{f:d24}}-dən {{y:2025}}-ci ildə {{f:d25}} mlrd manata azalıb.",
@@ -37,6 +50,15 @@ OK = {
  "düz vahid": "İnvestisiyalar {{f:inv}} mln manat olub; {{fu:inv}}.",
  "hər iki mənbə": "Bazar həcmi {{f:x1}} və {{f:x2}} mln manat arasında qiymətləndirilir.",
  "neytral": "Bu bölmədə əsas risklər və boşluqlar göstərilir.",
+ "düz endirib": "Mərkəzi Bank uçot dərəcəsini {{f:rq}}%-ə endirib.",
+ "düz iki dəfə": "Dövriyyə {{f:d25}} mlrd manata çatıb, beş il əvvəlkindən iki dəfə artıb.",
+ "düz yavaşlayıb": "Real ÜDM artım tempi {{f:t24}}%-dən {{f:t25}}%-ə yavaşlayıb.",
+ "düz sitat temp": "Kredit portfelinin artım tempi {{f:tq}}%-ə qədər yavaşlayıb.",
+ "düz daha böyük": "Araz ({{f:cb}} mağaza) Bravodan ({{f:ca}}) daha böyükdür.",
+ "düz larger than": "Araz ({{f:cb}} stores) is larger than Bravo ({{f:ca}}).",
+ "düz daha az": "Bravonun ({{f:ca}}) mağazası Arazdan ({{f:cb}}) daha azdır.",
+ "ildə iki dəfə": "Bravo ({{f:ca}} mağaza) ildə iki dəfə endirim edir.",
+ "müxtəlif göstərici": "İnvestisiya ({{f:inv}} mln manat) dövriyyədən ({{f:d25}}) daha azdır.",
 }
 bad = []
 for k, t in WARN.items():
@@ -47,6 +69,11 @@ for k, t in OK.items():
     w = V.synthesis_warnings(t, [f for f in F if not (k != "hər iki mənbə" and f["id"] in ("x1", "x2"))])
     if w:
         bad.append("YANLIŞ XƏBƏRDARLIQ: %s: %s" % (k, w))
+# dövr sahəsində ay/rüb sayı iddia deyil ("2025-ci ilin 9 ayı"), amma başqa rəqəm iddiadır
+for t, d, e in [("2025-ci ilin 9 ayı", "9", True), ("2025 Q3", "3", True), ("2025 yılının 3. çeyreği", "3", True),
+                ("за 9 месяцев 2025", "9", True), ("2025, 15 ay", "15", False), ("2025, 300 mağaza", "300", False), ("Q7 2025", "7", False)]:
+    if V.period_part_ok(d, t) != e:
+        bad.append("DÖVR SAHƏSİ: %r -> %s" % (t, not e))
 for b in bad:
     print("✘ " + b)
 print("sintez xəbərdarlıqları: %s (%d xəbərdarlıq halı, %d düzgün hal)" % ("UĞURSUZ" if bad else "OK", len(WARN), len(OK)))
