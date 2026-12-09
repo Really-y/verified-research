@@ -632,6 +632,8 @@ def _fetch_once(url, timeout=25):
             final = r.geturl()
         if final and host_of(final) and registrable(host_of(final)) != registrable(host_of(url)):
             FINAL_URL[url] = final
+        if final:
+            RESOLVED[url] = final
     except urllib.error.HTTPError as e:
         return e.code, "", "HTTP %s" % e.code, ""
     except Exception as e:
@@ -665,6 +667,7 @@ def _fetch_once(url, timeout=25):
     return status, (text if "json" in ctype else html_to_text(text)), "", text
 
 
+RESOLVED = {}    # hər yönləndirmənin son URL-i (Wayback "2026id_" -> dəqiq tarixli nüsxə)
 FINAL_URL = {}   # yönləndirmə: ilkin URL -> son URL (başqa domenə gedəndə)
 
 # Səhifə arxivi (müstəqil Fable tənqidi, memarlıq): hər yoxlama canlı internetə gedirdi; bu gün keçən hesabat
@@ -716,6 +719,27 @@ def fetch_snap(url):
         except OSError:
             pass
     return r
+
+
+ARCHIVE_STATUSES = (0, 404, 410, 500, 502, 503, 504, 522, 523, 524)   # silinib/cavab vermir; 401/403/429/202 bloklamadır, arxivlə yan keçilmir
+
+
+def wayback_snapshot(url):
+    """Silinmiş və ya cavab verməyən səhifənin Internet Archive nüsxəsi: (dəqiq arxiv URL-i, status, mətn, qeyd, xam) və ya None.
+    "id_" forması arxivin öz panelini yox, orijinal səhifəni qaytarır; yönləndirmədən sonrakı URL nüsxənin tarixini daşıyır."""
+    alias = "https://web.archive.org/web/%did_/%s" % (today().year, url)
+    st, text, note, raw = fetch_snap(alias)
+    if st != 200 or note or not text.strip():
+        return None
+    exact = RESOLVED.get(alias, alias)
+    if not re.search(r"/web/\d{14}id_/", exact):
+        return None   # nüsxə yoxdur (arxiv başqa səhifəyə yönləndirdi)
+    return exact, st, text, note, raw
+
+
+def wayback_date(url):
+    m = re.search(r"/web/(\d{4})(\d{2})(\d{2})\d{6}", url or "")
+    return "%s-%s-%s" % m.groups() if m else ""
 
 
 # ---------- mənbə keyfiyyəti ----------
@@ -1616,6 +1640,35 @@ def check_factcheck(R, stem, findings):
     return ok, len(keyf)
 
 
+GAPS_TOKEN = re.compile(r"\{\{\s*gaps(?:\s*:\s*(\w+))?\s*\}\}")   # boşluqlar cədvəli coverage.json-dan
+GAPS_HEAD = {"az": ("Bölmə", "Status", "Harada axtarıldı", "Dillər", "qismən", "tapılmadı", "Bütün bölmələr üzrə data tapıldı."),
+             "en": ("Section", "Status", "Where searched", "Languages", "partial", "not found", "Data was found for all sections."),
+             "ru": ("Раздел", "Статус", "Где искали", "Языки", "частично", "не найдено", "Данные найдены по всем разделам."),
+             "tr": ("Bölüm", "Durum", "Nerede arandı", "Diller", "kısmi", "bulunamadı", "Tüm bölümler için veri bulundu.")}
+
+
+def gap_items(coverage):
+    items = (coverage or {}).get("items") if isinstance(coverage, dict) else None
+    return [(k, v) for k, v in (items or {}).items() if isinstance(v, dict) and v.get("status") in ("partial", "not_found")]
+
+
+def gaps_table(coverage, lang="az"):
+    """Tapılmayan və qismən tapılan bölmələr: hesabatda əl ilə yox, coverage.json-dan yaranır (heç biri gizlənə bilməz)."""
+    h = GAPS_HEAD.get(lang, GAPS_HEAD["en"])
+    gi = gap_items(coverage)
+    if not gi:
+        return h[6]
+    cell = lambda x: re.sub(r"\s+", " ", str(x or "")).replace("|", "/").strip()
+    rows = ["| %s |" % " | ".join(h[:4]), "|---|---|---|---|"]
+    for k, v in gi:
+        langs = ", ".join(cell(x) for x in _lst(v.get("languages")))
+        if str(v.get("languages_note", "")).strip():
+            langs = (langs + "; " if langs else "") + cell(v["languages_note"])
+        rows.append("| %s | %s | %s | %s |" % (cell(k), h[4] if v["status"] == "partial" else h[5],
+                                               "; ".join(cell(x) for x in _lst(v.get("searched"))), langs))
+    return "\n".join(rows)
+
+
 KT_EST = {"az": "TƏXMİN", "en": "ESTIMATE", "ru": "ОЦЕНКА", "tr": "TAHMİN"}
 
 
@@ -1660,7 +1713,7 @@ def key_table(findings, lang="az"):
     return "\n".join(rows)
 
 
-def render_src(src, findings):
+def render_src(src, findings, coverage=None):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     errs, out = [], []
@@ -1674,6 +1727,19 @@ def render_src(src, findings):
             if f.get("type") == "estimate":
                 est.append(1)
             return str(f.get("value", ""))
+        gt = GAPS_TOKEN.search(ln)
+        if gt:
+            if GAPS_TOKEN.sub("", ln).strip():
+                errs.append("{{gaps}} AYRICA SƏTİRDƏ OLMALIDIR: \"%s\"" % ln.strip()[:80])
+            for k, v in gap_items(coverage):
+                txt = " ".join(map(str, _lst(v.get("searched")) + [v.get("languages_note") or ""]))
+                txt = re.sub(r"https?://\S+|\bwww\.\S+", " ", txt)
+                bad = [d for d in stray_field_digits(txt) if not field_digit_ok(d, txt, {})]
+                if bad:
+                    errs.append("BOŞLUQ MƏTNİNDƏ MƏNBƏSİZ RƏQƏM: %s (%s). searched-də yalnız harada axtardığını və nəticəni sözlə yaz; "
+                                "rəqəm tapıntıdır" % (k, ", ".join(bad)))
+            out.append(gaps_table(coverage, gt.group(1) or "az"))
+            continue
         kt = KT_TOKEN.search(ln)
         if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
             if KT_TOKEN.sub("", ln).strip():
@@ -1717,9 +1783,12 @@ Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TR
 Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro|bal\b|xal\b|points?\b|баллов|балла?\b|puan)")   # "In 2025 customers..." il ola bilər
 
 
-def check_src(R, src, findings, md):
+def check_src(R, src, findings, md, coverage=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
-    rendered, errs = render_src(src, findings)
+    rendered, errs = render_src(src, findings, coverage)
+    if gap_items(coverage) and not GAPS_TOKEN.search(src):
+        R.bad("BOŞLUQLAR BÖLMƏSİ YOXDUR: coverage.json-da %d bölmə tapılmayıb və ya qismən tapılıb. src.md-də boşluqlar başlığının "
+              "altına ayrıca sətirdə {{gaps}} yaz (cədvəl coverage.json-dan yaranır)" % len(gap_items(coverage)))
     for e in errs:
         R.bad(e)
     if normalize_report(rendered).strip() != md.strip():
@@ -1790,7 +1859,7 @@ def check_src(R, src, findings, md):
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))
+    t = GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t))))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = Y_TOKEN.sub(" ", t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
@@ -2168,7 +2237,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     nonq = []
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
-        nonq = check_src(R, src_path.read_text(encoding="utf-8"), findings, md)
+        try:
+            cov_json = json.loads(coverage_path.read_text(encoding="utf-8"))
+        except (OSError, ValueError):
+            cov_json = None
+        nonq = check_src(R, src_path.read_text(encoding="utf-8"), findings, md, cov_json)
     for n in stray:
         R.bad("MƏNBƏSİZ RƏQƏM hesabatda (findings.json-da yoxdur): %s" % n)
     # Miqyas: mənbədə "57,4 milyard", hesabatda "57,4 trilyon" (müstəqil tənqid a01)
@@ -2267,6 +2340,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             cov[s] += 1
             if s != "found":
                 searched = [x for x in _lst(v.get("searched")) if str(x).strip()]
+                langs = {str(x).strip().lower() for x in _lst(v.get("languages")) if str(x).strip()}
+                if len(langs) < 2 and not str(v.get("languages_note", "")).strip():
+                    R.bad("AXTARIŞ DİLLƏRİ GÖSTƏRİLMƏYİB: %s tapılmayıb və ya natamamdır; ən azı 2 dildə axtar (yerli dil, ingilis, "
+                          "regionun ortaq dili) və \"languages\" siyahısına yaz; ikinci dil mənasızdırsa, languages_note-da səbəbini yaz" % k)
                 if len(searched) < 2:
                     R.bad("AXTARIŞ YERİ GÖSTƏRİLMƏYİB: %s tapılmayıb və ya natamamdır; ən azı 2 axtarış yeri yaz (searched)" % k)
                 else:

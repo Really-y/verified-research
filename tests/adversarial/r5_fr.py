@@ -72,7 +72,7 @@ mk = [f("İdxal", "14 250", "Azərbaycana 14 250 ton çay idxal olunub", key=Tru
       f("Əhali", "10 224,6", "Əhalinin sayı 10 224,6 min nəfərdir"), f("Adambaşına", "1,3", "adambaşına illik çay istehlakı 1,3 kiloqramdır"),
       {"indicator": "Görünən istehlak", "value": "13 060", "type": "estimate", "formula": "istehsal + idxal - ixrac", "calc": "1120 + 14250 - 2310", "inputs": ["1 120", "14 250", "2 310"]},
       {"indicator": "Aşağıdan-yuxarı", "value": "13 292", "type": "estimate", "formula": "əhali × adambaşına", "calc": "10224.6e3 * 1.3 / 1000", "inputs": ["10 224,6", "1,3"]}]
-covm = {"type": "market", "items": dict({d: {"status": "partial", "searched": ["stat.gov.az", "customs.gov.az"]} for d in DIMS},
+covm = {"type": "market", "items": dict({d: {"status": "partial", "searched": ["stat.gov.az", "customs.gov.az"], "languages": ["az", "ru"]} for d in DIMS},
         market_size={"status": "found", "methods": [{"method": "apparent_consumption", "value": "13 060"}, {"method": "bottom_up", "value": "13 292"}],
                      "reconciliation": "İki üsul arasında fərq 2%-dən azdır; gömrük datasına söykənən görünən istehlak əsas götürülür."})}
 body9 = ("2025-ci ildə idxal 14 250 ton, yerli istehsal 1 120 ton, ixrac 2 310 ton olub.\n\nBazar həcmi (TƏXMİN), iki üsul:\n\n| Üsul | Həcm, ton |\n|---|---|\n| Görünən istehlak | 13 060 |\n| Əhali (10 224,6 min) × adambaşına 1,3 kq | 13 292 |")

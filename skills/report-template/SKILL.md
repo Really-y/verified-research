@@ -31,6 +31,6 @@ Qaydalar:
 - Hesabat mətnindəki hər rəqəm tapıntıdan gəlir; kod blokunda və ya `inline code`-da olan rəqəmlər də yoxlanılır. Kəmiyyət kimi işlənən tək rəqəm də ("8 dəfə", "3 milyard", "9%") tapıntı tələb edir. Metodoloji saylar ("3 ssenari", "12 bölmə") və illər sərbəstdir.
 - Tənqid bölməsində `critique.json`-dakı ən zəif fərziyyəni, əks mövqeyi və etirazları öz sözlərinlə yaz; hesabatı tənqiddən **sonra** yenidən yaz (skript köhnə hesabatı rədd edir).
 - Faktları, təhlili və tövsiyələri ayrı bölmələrdə saxla.
-- Tapılmayan data boşluqlar bölməsində yazılır; `coverage.json`-dakı hər `partial` və `not_found` bölmə orada görünməlidir.
+- Tapılmayan data boşluqlar bölməsində yazılır: başlığın altına ayrıca sətirdə `{{gaps}}` (və ya `{{gaps:en}}`, `ru`, `tr`) yaz. Cədvəl `coverage.json`-dan yaranır: hər `partial`/`not_found` bölmə, harada və hansı dillərdə axtarıldığı. Tapılmayan bölmə varsa və `{{gaps}}` yoxdursa, yoxlama skripti hesabatı rədd edir. Cədvəlin altında öz sözlərinlə nəyin qərara təsir etdiyini yaz.
 - Əsas rəqəm iki mənbədə fərqlidirsə, hər ikisini göstər.
 - Hesabatın sonunda skriptin yaratdığı `<ad>.quality.md` faylına keçid ver.

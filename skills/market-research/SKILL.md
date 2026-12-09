@@ -31,8 +31,8 @@ Bazar araşdırması on iki bölmənin hamısını əhatə etməlidir. Araşdır
    "market_size": {"status": "found",
      "methods": [{"method": "top_down", "value": "212,5"}, {"method": "bottom_up", "value": "186"}],
      "reconciliation": "Yuxarıdan-aşağı rəsmi dövriyyədən, aşağıdan-yuxarı mağaza sayı × orta satışdan; 13% fərq qeyri-rəsmi satışdan gəlir, baza kimi aşağıdan-yuxarını götürürük"},
-   "pricing": {"status": "partial", "searched": ["rəqib saytları (5-dən 3-ü qiymət göstərir)", "elan saytları"]},
-   "segments": {"status": "not_found", "searched": ["milli statistika: seqment bölgüsü yoxdur", "sahə assosiasiyası: hesabat pulludur"]}
+   "pricing": {"status": "partial", "searched": ["rəqib saytları: çoxu qiymət göstərmir", "elan saytları"], "languages": ["az", "ru", "en"]},
+   "segments": {"status": "not_found", "searched": ["milli statistika: seqment bölgüsü yoxdur", "sahə assosiasiyası: hesabat pulludur"], "languages": ["az", "en"]}
  }}
 ```
 
@@ -49,7 +49,8 @@ Bazar araşdırması on iki bölmənin hamısını əhatə etməlidir. Araşdır
 
 ## Qaydalar
 - `found`: bölmədə ən azı bir təsdiqlənmiş tapıntı var. `partial`: bəzi suallar cavabsızdır. `not_found`: mənbəli cavab yoxdur.
-- `partial` və `not_found` üçün `searched`-də ən azı iki konkret axtarış yeri və nəticəsi yaz. "Axtardım, tapmadım" yetərli deyil.
+- `partial` və `not_found` üçün `searched`-də ən azı iki konkret axtarış yeri və nəticəsi yaz. "Axtardım, tapmadım" yetərli deyil. `searched`-də rəqəm yazma (rəqəm tapıntıdır).
+- `languages`: həmin bölmə üçün axtardığın dillər, ən azı iki (yerli dil, ingilis, regionun ortaq dili: MDB üçün rus, ərəb ölkələri üçün ərəb, Latın Amerikası üçün ispan). İkinci dil mənasızdırsa, `languages_note`-da səbəbini yaz.
 - Tapılmayan bölməni təxminlə doldurma. Hesabatın boşluqlar bölməsində yaz və onu doldurmaq üçün nə lazım olduğunu göstər (ödənişli hesabat, sorğu, müsahibə, yerli ekspert).
 - Heç bir bölməni "uyğun deyil" deyə atma; uyğun deyilsə, `not_found` yaz və səbəbini `searched`-də izah et.
 - Bölmələri subagentlərə paylaya bilərsən; yekunda `fact-checker` hər əsas rəqəmi yenidən yoxlayır.

@@ -44,7 +44,7 @@ Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarış
 
 Format (bütün növlər üçün eyni): `{"type": "company", "items": {"identity": {"status": "found"}, "management": {"status": "not_found", "searched": ["yer 1: nəticə", "yer 2: nəticə"]}}}`. `status` yalnız `found`, `partial` və ya `not_found` ola bilər (`covered`, `done` kimi başqa sözləri skript rədd edir).
 
-Bölmə uyğun deyilsə (məsələn, xidmət şirkətində `trade`), onu atma: `not_found` yaz və `searched`-də iki yer göstər. Növ adını səhv yazsan, skript rədd edir.
+Bölmə uyğun deyilsə (məsələn, xidmət şirkətində `trade`), onu atma: `not_found` yaz və `searched`-də iki yer göstər. `partial`/`not_found` bölmədə `"languages": ["<dil>", "<dil>"]` da yaz (ən azı iki axtarış dili). Növ adını səhv yazsan, skript rədd edir.
 
 ## 3. Sübut standartı
 

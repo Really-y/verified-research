@@ -12,7 +12,7 @@ import json
 dims = ["market_size", "growth", "segments", "customers", "competitors", "pricing",
         "channels", "regulation", "trade", "entry_barriers", "trends", "risks"]
 items = {d: {"status": "found"} for d in dims}
-items["market_size"] = {"status": "partial", "searched": ["sınaq: rəsmi statistika", "sınaq: sahə assosiasiyası"]}
+items["market_size"] = {"status": "partial", "searched": ["sınaq: rəsmi statistika", "sınaq: sahə assosiasiyası"], "languages": ["az", "en"]}
 json.dump({"type": "market", "items": items}, open("default.coverage.json", "w"), ensure_ascii=False)
 json.dump({"decision": "Sınaq şirkəti bu bazara girib-girməyəcəyinə qərar verir",
            "criteria": ["bazar həcmi", "artım"],
@@ -185,6 +185,7 @@ python3 "$ROOT/tests/test_merge.py" || FAIL=1
 python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 python3 "$ROOT/tests/test_fields.py" || FAIL=1
+python3 "$ROOT/tests/test_wayback.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
@@ -357,10 +358,10 @@ from verify_report import TYPE_DIMENSIONS as T
 def w(name, typ, items):
     json.dump({"type": typ, "items": items}, open("reports/cov_%s.coverage.json" % name, "w", encoding="utf-8"), ensure_ascii=False)
 for t in ["company", "academic", "legal", "technical", "policy", "due_diligence", "business", "target_markets", "global_market", "marketing", "tech_recommendation"]:
-    full = {d: ({"status": "partial", "searched": ["a", "b"]} if d == "market_size" else {"status": "found"}) for d in T[t]}
+    full = {d: ({"status": "partial", "searched": ["a", "b"], "languages": ["az", "en"]} if d == "market_size" else {"status": "found"}) for d in T[t]}
     w(t, t, full)                                     # tam: keçir
     del full[T[t][-1]]; w(t + "_miss", t, full)       # sonuncu bölmə çatmır: rədd
-both = {d: ({"status": "partial", "searched": ["a", "b"]} if d == "market_size" else {"status": "found"}) for d in T["market"] + T["legal"]}
+both = {d: ({"status": "partial", "searched": ["a", "b"], "languages": ["az", "en"]} if d == "market_size" else {"status": "found"}) for d in T["market"] + T["legal"]}
 w("mixed", ["market", "legal"], both)
 both.pop("penalties"); w("mixed_miss", ["market", "legal"], both)
 w("badtype", "markt", {"a": {"status": "found"}, "b": {"status": "found"}, "c": {"status": "found"}})
