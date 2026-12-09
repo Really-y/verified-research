@@ -70,7 +70,8 @@ def main():
         found = sorted(leads.page_emails(text, raw))
         print("%d e-poçt: %s" % (len(found), ", ".join(found) or "yoxdur"))
         links = sorted({urllib.parse.urljoin(a.url, h) for h in re.findall(r'(?i)href=["\']([^"\'#]+)["\']', raw or "")
-                        if re.search(r"(?i)contact|kontakt|elaqe|əlaqə|iletisim|about|haqq|контакт|o-nas|about-us|impressum", h)})
+                        if re.search(r"(?i)contact|kontakt|elaqe|əlaqə|iletisim|about|haqq|контакт|o-nas|about-us|impressum", h)
+                        and not re.search(r"(?i)\.(?:css|js|png|jpe?g|svg|ico|woff2?)(?:\?|$)|/wp-json/|/feed/?$|oembed", h)})
         if links:
             print("əlaqə/haqqımızda linkləri: " + ", ".join(links[:12]))
         return 0

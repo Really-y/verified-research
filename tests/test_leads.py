@@ -15,11 +15,20 @@ for e in ("info@kofe.az", "sales@kofe.az", "export@kofe.az", "office@kofe.az"):
 if LD.page_emails("şəkil: logo@2x.png, versiya 1.2@3", "") & {"logo@2x.png"}:
     bad.append("fayl adı e-poçt sayıldı")
 for a, b, same in [("https://kofe.az/", "https://www.kofe.az", True), ("https://facebook.com/alfa", "https://facebook.com/beta", False),
-                   ("https://kofe.az/index.html", "https://kofe.az", True)]:
+                   ("https://kofe.az/index.html", "https://kofe.az", True),
+                   ("https://www.diplomat-global.com/georgia/about-us", "https://diplomat-global.com/georgia", True)]:
     if (LD.site_key(V, a) == LD.site_key(V, b)) != same:
         bad.append("SAYT AÇARI: %s ~ %s" % (a, b))
 if not LD.on_site(V, "https://www.kofe.az/elaqe", "https://kofe.az") or LD.on_site(V, "https://facebook.com/beta/about", "https://facebook.com/alfa"):
     bad.append("on_site yanlışdır")
+if "emailinfo@kofe.az" in LD.page_emails("Email" + "info@kofe.az", "") or "info@kofe.az" not in LD.page_emails("Emailinfo@kofe.az info@kofe.az", ""):
+    bad.append("etiket yapışığı (emailinfo@) atılmadı")
+if "mailroom@kofe.az" not in LD.page_emails("mailroom@kofe.az", ""):
+    bad.append("mailroom@ yanlış kəsildi")
+for a, p in [("nino.beridze@x.ge", True), ("j.smith@x.com", True), ("filicorizecchinigeorgia@gmail.com", False),
+             ("info@x.ge", False), ("sales.ge@x.ge", False), ("export_dept@x.ge", False), ("hello@x.ge", False)]:
+    if LD.is_personal(a) != p:
+        bad.append("is_personal: %s -> %s" % (a, not p))
 for local, personal in [("info", False), ("sales2", False), ("export.dept", False), ("nino.beridze", True), ("j.smith", True)]:
     is_p = not LD.ROLE_LOCAL.match(local) and bool(__import__("re").search(r"[a-z]{2,}[._-][a-z]{2,}|^[a-z][._-]?[a-z]{3,}$", local))
     if local == "export.dept":

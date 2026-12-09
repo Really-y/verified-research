@@ -56,7 +56,25 @@ def page_emails(text, raw):
             found.add(e)
     for m in EMAIL_RE.finditer(html.unescape(raw)):   # JSON-LD, atributlar
         found.add(m.group().lower().rstrip("."))
+    # "<span>Email</span>info@x.ge" mətndə "emailinfo@x.ge" kimi yapışır: etiketi atılmış ünvan da varsa, yapışığı at
+    label = re.compile(r"^(?:e-?mail|mail|e-?poçt|eposta|e-posta|почта|эл\.?почта|email:)[:._-]?")
+    for e in list(found):
+        m = label.match(e)
+        rest = e[m.end():] if m else ""
+        if m and (rest in found or ROLE_LOCAL.match(rest.split("@", 1)[0])):   # "mailroom@" toxunulmur: "room" rol deyil
+            found.discard(e)
+            found.add(rest)
     return found
+
+
+def is_personal(addr):
+    """Ad.soyad@, a.soyad@, ad_soyad@: şəxsə bağlı ünvan; rol ünvanı (sales@) və tək söz (brendgeorgia@) deyil."""
+    local = addr.split("@", 1)[0].lower()
+    if ROLE_LOCAL.match(local):
+        return False
+    parts = [p for p in re.split(r"[._-]", local) if p]
+    return len(parts) == 2 and all(p.isalpha() for p in parts) and len(parts[1]) >= 2 and \
+        not any(ROLE_LOCAL.match(p) for p in parts)
 
 
 def _s(x):
@@ -76,6 +94,9 @@ def site_key(V, web):
     """Saytın açarı: domen + yol prefiksi (facebook.com/alfa və facebook.com/beta fərqli şirkətlərdir)."""
     u = urllib.parse.urlsplit(web)
     path = re.sub(r"/(?:index\.\w+)?$", "", u.path or "").rstrip("/")
+    # sayt kimi haqqımızda/əlaqə səhifəsi verilibsə ("/georgia/about-us"), şirkətin bölməsi onun valideynidir
+    path = re.sub(r"(?i)/(?:about(?:-us)?|contacts?(?:-us)?|home|main|haqqimizda|haqqımızda|elaqe|əlaqə|o-nas|kontakty?|"
+                  r"iletisim|hakkimizda|company|ka|en|ru|az|tr)(?:\.\w+)?$", "", path).rstrip("/")
     return V.registrable(V.host_of(web)) + path.lower()
 
 
@@ -215,7 +236,7 @@ def check_leads(R, V, doc, csv_path):
             official = V.known_tier(V.host_of(url), R.trusted if hasattr(R, "trusted") else {}) == 1
             edom = addr.split("@", 1)[1]
             local = addr.split("@", 1)[0]
-            personal = not ROLE_LOCAL.match(local) and bool(re.search(r"[a-z]{2,}[._-][a-z]{2,}|^[a-z][._-]?[a-z]{3,}$", local))
+            personal = is_personal(addr)
             if not own_page and not official and name and not _name_on_page(name, text):
                 R.bad("E-POÇT BAŞQA ŞİRKƏTƏ AİDDİR: %s, %s səhifəsində \"%s\" adı yoxdur" % (el, url, name))
                 continue

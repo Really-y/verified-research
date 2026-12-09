@@ -505,3 +505,11 @@ Dürüst qiymət (son raund): yalançı xəbərdarlıq ~4%, aşkarlama ~83%. Nö
 Qızıl 2/2 (56 880,4 min USD, 7 787,8 ton), yoxlama ilk cəhddə keçdi, 7/7 fakt, 1,67 USD, 5,6 dəq, 0 sintez xəbərdarlığı. Bütün təxminlər əl ilə yoxlandı (artım 44,7% / 7,0%, vahid dəyər 7,30 / 5,40 USD/kq, cəm 94 494,5) — düzgündür. Critic iki tapıntısız iddianı ("birja qiyməti ilə uyğundur", "həcm bərpa olunub") sildirdi; tərif fərqi (HS 0901 vs həll olunan qəhvə) hər iki rəqəmlə göstərildi.
 
 Tapılan problem: quality.md 4 əsas rəqəmi "müstəqil təsdiqlənib" sayırdı, halbuki təsdiq Gürcüstanın öz Comtrade hesabatı idi (Geostat datasının təkrar nəşri; hesabat özü bunu düzgün qeyd etmişdi). Düzəliş: `is_reprint` — Comtrade partner=dünya, World Bank, agregatorlar müstəqil təsdiq sayılmır, quality.md-də "Təkrar nəşr" bölməsində göstərilir; qəbul qaydası dəyişmədi (yeni rədd yoxdur). Güzgü datası (partner ölkənin hesabatı) müstəqil sayılır.
+
+## Real sessiya: tərəfdaş/lead siyahısı, ge_leads (2026-12-09)
+
+Sual: "Gürcüstanda qəhvə idxalçıları və distribyutorları: Bakıdan bir qəhvə şəbəkəsi üçün potensial tərəfdaş siyahısı, şirkətlərin e-poçtları ilə." Nəticə: yoxlama keçdi, 17 şirkət (hamısında e-poçt, 18 ünvan, 11-i şirkətin öz domenində), 25 şirkət səbəbi ilə kənarlaşdırıldı (sayt yoxdur, 403, franşiz kafe və s.), 5 meyar (1 məcburi), 14 fakt təsdiqləndi, 14,13 USD.
+
+Müstəqil yoxlama: 6 şirkətin əlaqə səhifəsi canlı (`--live`) yenidən açıldı, 6/6 ünvan səhifədə var. Şirkətlər uyğundur: illy/Julius Meinl/Filicori Zecchini/JDE distribyutorları, qovuranlar (Mondo, Shavi, GRANT, ICE N1), FMCG distribyutorları (Diplomat, Mziuri), HoReCa platforması.
+
+Tapılan və düzəldilən: (1) "Email" etiketi ünvana yapışanda saxta `emailinfo@...` ünvanı yaranırdı (yoxlamadan keçərdi); (2) tək sözlü ünvan (`brendgeorgia@gmail.com`) "şəxsə bağlı" sayılırdı; (3) sayt "about-us" səhifəsi kimi verilibsə öz əlaqə səhifəsi "üçüncü tərəf" sayılırdı; (4) `--emails` linklərinə css/wp-json düşürdü.
