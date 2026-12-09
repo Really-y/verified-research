@@ -23,7 +23,7 @@ Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?
 
 ## Tərkibi
 
-- Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`
+- Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `lead-list`, `report-template`
 - Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `report-editor`
 - Hook: `reports/*.md` yazılanda `scripts/verify_report.py` işə düşür; uğursuzluq Claude-a qaytarılır
 - Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `open_data.py` (açarsız açıq data API-ləri: World Bank, Eurostat, ECB, UN Comtrade, SEC EDGAR, OpenAlex istinad zənciri ilə, Crossref; rəqəmi yoxlamadan keçən hərfi sitatla verir), `merge_findings.py` (araşdırmaçıların tapıntılarını birləşdirir, toqquşan id-ləri dəyişir, ziddiyyətləri göstərir), `save_findings.py` (SQLite və CSV)
@@ -51,6 +51,10 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 ## Ölkələr
 
 Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylları 24 ölkə üçündür (`countries/`: AZ, GE, KZ, TR, US, UZ, RU, UA, BY, AM, KG, TJ, TM, IR, MD, AE, SA, QA, DE, GB, FR, PL, CN, IN); hər URL yoxlayıcının öz yükləyicisi ilə canlı açılıb (2026-12) və statusu (işləyir, qismən, əlçatmaz) yazılıb. Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
+
+## Tərəfdaş və lead siyahısı
+
+`lead-list` skill-i əlaqə saxlamaq üçün şirkət siyahısı qurur (idxalçı, distribyutor, təchizatçı, B2B müştəri): `reports/<ad>.leads.json`. Hər uyğunluq meyarı səhifədən hərfi sitatla, hər e-poçt mənbə səhifəsində hərfi (mətn, `mailto:` və ya gizlədilmiş) tapılmalıdır; təxmin edilmiş ünvan (`info@` + domen) rədd olunur. Şəxsə bağlı iş ünvanı yalnız şirkətin öz saytından qəbul olunur və insan baxışına çıxır. Hesabatda `{{lead_table}}` cədvəli, CRM üçün `reports/<ad>.leads.csv` yaranır. `fetch_text.py <url> --emails` səhifədəki ünvanları göstərir.
 
 ## Tələblər
 

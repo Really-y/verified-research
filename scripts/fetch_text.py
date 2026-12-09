@@ -9,6 +9,7 @@ Səhifə mətnini research-data/pages/ arxivinə yazır (yoxlama skripti oradan 
 """
 import argparse
 import re
+import urllib.parse
 import sys
 from pathlib import Path
 
@@ -55,6 +56,7 @@ def main():
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
+    ap.add_argument("--emails", action="store_true", help="səhifədəki e-poçt ünvanları (mətn, mailto:, gizlədilmiş) və əlaqə linkləri")
     a = ap.parse_args()
     V.SNAP_DIR, V.LIVE = V.snap_dir_for(Path.cwd()), a.live   # yoxlama skripti eyni arxivdən oxuyur
     status, text, note, raw = V.fetch_snap(a.url)
@@ -63,6 +65,15 @@ def main():
     if status != 200 or note:
         print("AÇILMADI: %s %s" % (status, note))
         return 1
+    if a.emails:   # lead siyahısı: verify_report eyni funksiya ilə yoxlayır, ona görə burada görünən ünvan qəbul olunacaq
+        import leads
+        found = sorted(leads.page_emails(text, raw))
+        print("%d e-poçt: %s" % (len(found), ", ".join(found) or "yoxdur"))
+        links = sorted({urllib.parse.urljoin(a.url, h) for h in re.findall(r'(?i)href=["\']([^"\'#]+)["\']', raw or "")
+                        if re.search(r"(?i)contact|kontakt|elaqe|əlaqə|iletisim|about|haqq|контакт|o-nas|about-us|impressum", h)})
+        if links:
+            print("əlaqə/haqqımızda linkləri: " + ", ".join(links[:12]))
+        return 0
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
     if looks_js_only(raw, text):

@@ -93,7 +93,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (14)</th><th>Agents (12)</th><th>Scripts</th></tr>
+<tr><th>Skills (15)</th><th>Agents (12)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research-method` (entry point)
@@ -110,6 +110,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `global-regional-research`
 - `marketing-research`
 - `tech-recommendation`
+- `lead-list` (partners/leads with verified emails)
 
 </td><td>
 
@@ -164,6 +165,15 @@ fetched live with the verifier's own fetcher (December 2026) and marked *works*,
 deep data endpoints (central bank rate APIs, PX-Web/SDMX bases, press-release PDF/XLSX patterns). XML feeds are read
 with their attributes, so currency codes and SDMX observation values are visible to the verifier. For any other country, the agent discovers the primary sources on first use (statistics office, central bank, customs,
 company registry, legal database) and saves them to `research-data/sources/<ISO2>.md` in your working directory.
+
+### Partner and lead lists
+
+`lead-list` builds a list of companies to contact (importers, distributors, suppliers, B2B customers) in
+`reports/<name>.leads.json`. Every fit criterion needs a verbatim quote from a fetched page, and every email must appear
+on its source page (text, `mailto:` or Cloudflare-protected), so guessed addresses (`info@` + domain) are rejected.
+Personal work addresses are accepted only from the company's own site and are flagged for review. The report gets a
+`{{lead_table}}` and the verifier writes `reports/<name>.leads.csv` for a CRM. `fetch_text.py <url> --emails` lists the
+addresses a page publishes.
 
 ## 📊 Dashboards & monitoring
 

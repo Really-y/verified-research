@@ -47,7 +47,7 @@ def is_workspace(report):
     (müstəqil Opus tənqidi: hook əlaqəsiz layihədə Bash-dan sonra işə düşüb .attempts faylı yazırdı və "dayan" deyirdi)."""
     r = Path(report)
     stem = r.name[:-len(r.suffix)] if r.suffix else r.name
-    if any(r.with_name(stem + sc).exists() for sc in verify_report.SIDECARS):
+    if any(r.with_name(stem + sc).exists() for sc in verify_report.SIDECARS + verify_report.OPTIONAL_SIDECARS):
         return True
     for d in [r.parent] + list(r.parents)[:4]:
         if d.name.lower() == "reports":
@@ -65,7 +65,7 @@ def report_for(p):
     low = name.lower()
     if not in_reports(p) or low.endswith(".quality.md"):
         return None
-    for sc in verify_report.SIDECARS:
+    for sc in verify_report.SIDECARS + verify_report.OPTIONAL_SIDECARS:
         if low.endswith(sc):
             # Xərc (Fable xərc təhlili): src.md/findings.json-un hər Edit-i tam şəbəkə yoxlaması işə salırdı (ge_market-də 26 dəfə).
             # Yan fayllar hesabatın hash-ına daxildir: növbəti render_report/verify (Bash) hesabatı köhnə görüb yoxlayır.

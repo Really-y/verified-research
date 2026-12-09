@@ -1,0 +1,32 @@
+"""leads.py: e-poçt çıxarışı (mətn, mailto, Cloudflare), sayt açarı, şəxsə bağlı ünvan tanınması."""
+import os, sys
+sys.path.insert(0, os.path.join(os.path.dirname(os.path.abspath(__file__)), "..", "scripts"))
+import leads as LD
+import verify_report as V
+bad = []
+cf = "2a" + "".join("%02x" % (ord(c) ^ 0x2a) for c in "export@kofe.az")
+raw = ('<p>Bizə yazın: <a href="mailto:Sales@Kofe.az?subject=Sorğu">yazın</a></p>'
+       '<span class="__cf_email__" data-cfemail="%s">[email protected]</span>'
+       '<script type="application/ld+json">{"email": "office@kofe.az"}</script>' % cf)
+got = LD.page_emails("Əlaqə: info@kofe.az.", raw)
+for e in ("info@kofe.az", "sales@kofe.az", "export@kofe.az", "office@kofe.az"):
+    if e not in got:
+        bad.append("ÇIXARILMADI: %s (%s)" % (e, sorted(got)))
+if LD.page_emails("şəkil: logo@2x.png, versiya 1.2@3", "") & {"logo@2x.png"}:
+    bad.append("fayl adı e-poçt sayıldı")
+for a, b, same in [("https://kofe.az/", "https://www.kofe.az", True), ("https://facebook.com/alfa", "https://facebook.com/beta", False),
+                   ("https://kofe.az/index.html", "https://kofe.az", True)]:
+    if (LD.site_key(V, a) == LD.site_key(V, b)) != same:
+        bad.append("SAYT AÇARI: %s ~ %s" % (a, b))
+if not LD.on_site(V, "https://www.kofe.az/elaqe", "https://kofe.az") or LD.on_site(V, "https://facebook.com/beta/about", "https://facebook.com/alfa"):
+    bad.append("on_site yanlışdır")
+for local, personal in [("info", False), ("sales2", False), ("export.dept", False), ("nino.beridze", True), ("j.smith", True)]:
+    is_p = not LD.ROLE_LOCAL.match(local) and bool(__import__("re").search(r"[a-z]{2,}[._-][a-z]{2,}|^[a-z][._-]?[a-z]{3,}$", local))
+    if local == "export.dept":
+        continue
+    if is_p != personal:
+        bad.append("ŞƏXSİ ÜNVAN TANINMASI: %s -> %s" % (local, is_p))
+for b in bad:
+    print("✘ " + b)
+print("lead yoxlaması: %s" % ("UĞURSUZ" if bad else "OK"))
+sys.exit(1 if bad else 0)

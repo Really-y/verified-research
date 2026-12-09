@@ -24,6 +24,13 @@ def main():
     except (OSError, ValueError) as e:
         print("✘ findings.json oxunmadı: %s" % e)
         return 1
+    lp = src.with_name(stem + ".leads.json")
+    if lp.exists():
+        try:
+            v.LEADS_DOC = json.loads(lp.read_text(encoding="utf-8"))
+        except ValueError as e:
+            print("✘ leads.json oxunmadı: %s" % e)
+            return 1
     out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [])
     for e in errs:
         print("✘ " + e)

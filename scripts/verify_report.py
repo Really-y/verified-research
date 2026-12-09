@@ -71,6 +71,7 @@ TYPE_DIMENSIONS = {
                   "channels", "cost_benchmarks", "positioning", "pricing_perception", "regulation", "measurement"],
     "tech_recommendation": ["requirements", "candidates", "versions_support", "fit_comparison", "security", "performance",
                             "ecosystem_maturity", "cost_tco", "licensing_lockin", "risks", "decision"],
+    "leads": ["criteria", "sources_searched", "shortlist", "contacts", "exclusions"],
     "other": [],
 }
 STATUSES = {"found", "partial", "not_found"}
@@ -1561,6 +1562,7 @@ def check_estimate(R, name, f, md, findings, st):
 
 
 SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json")
+OPTIONAL_SIDECARS = (".leads.json",)
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -1569,6 +1571,15 @@ F_TOKEN = re.compile(r"\{\{\s*f\s*:\s*([\w.-]+)\s*\}\}")
 N_TOKEN = re.compile(r"\{\{\s*n\s*:\s*([^{}\n]{1,80}?)\s*\}\}")
 FU_TOKEN = re.compile(r"\{\{\s*fu\s*:\s*([\w.-]+)\s*\}\}")          # dəyər + vahid tapıntıdan
 Y_TOKEN = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")       # il, dövr, tarix
+LT_TOKEN = re.compile(r"\{\{\s*lead_table(?:\s*:\s*(\w+))?\s*\}\}")   # lead/tərəfdaş cədvəli leads.json-dan
+def _leads_mod():
+    if str(Path(__file__).resolve().parent) not in sys.path:
+        sys.path.insert(0, str(Path(__file__).resolve().parent))
+    import leads
+    return leads
+
+
+LEADS_DOC = None   # render_src üçün: render_report.py və verify() leads.json-u buraya yükləyir
 KT_TOKEN = re.compile(r"\{\{\s*key_table(?:\s*:\s*(\w+))?\s*\}\}")   # əsas rəqəmlər cədvəli tapıntılardan
 _MON = (r"yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|"
         r"august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|январ\w*|феврал\w*|"
@@ -1778,6 +1789,17 @@ def render_src(src, findings):
             if f.get("type") == "estimate":
                 est.append(1)
             return str(f.get("value", ""))
+        lt = LT_TOKEN.search(ln)
+        if lt:
+            LEADS = _leads_mod()
+            if LT_TOKEN.sub("", ln).strip():
+                errs.append("{{lead_table}} AYRICA SƏTİRDƏ OLMALIDIR: \"%s\"" % ln.strip()[:80])
+            if not isinstance(LEADS_DOC, dict):
+                errs.append("{{lead_table}} VAR, AMMA <ad>.leads.json YOXDUR VƏ YA OXUNMADI")
+                out.append(ln)
+            else:
+                out.append(LEADS.lead_table(LEADS_DOC, lt.group(1) or "az"))
+            continue
         kt = KT_TOKEN.search(ln)
         if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
             if KT_TOKEN.sub("", ln).strip():
@@ -2283,6 +2305,11 @@ def report_hash(report_path):
             h.update(b"%s:%d:" % (f.name.encode(), len(b)) + b)   # ad və uzunluq: baytları fayllar arasında sürüşdürmək hash-ı saxlamasın
         except OSError:
             h.update(b"%s:-:" % f.name.encode())
+    for s in OPTIONAL_SIDECARS:   # yalnız varsa: köhnə hesabatların hash-ı dəyişməsin
+        f = rp.with_name(rp.name[:-len(rp.suffix)] + s)
+        if f.exists():
+            b = f.read_bytes()
+            h.update(b"%s:%d:" % (f.name.encode(), len(b)) + b)
     return h.hexdigest()[:16]
 
 
@@ -2384,6 +2411,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     R = Run(delay)
     src_path = Path(str(stem) + ".src.md")
     token_mode = src_path.exists()
+    global LEADS_DOC
+    leads_path = Path(str(stem) + ".leads.json")
+    LEADS_DOC, leads_err = None, None
+    if leads_path.exists():
+        try:
+            LEADS_DOC = json.loads(leads_path.read_text(encoding="utf-8"))
+        except Exception as e:
+            leads_err = str(e)
     # müstəqil tənqid (#4): iki yol (token və köhnə mətn skanı) agentə tokensiz yazmağa imkan verirdi; token rejimi məcburidir.
     # VERIFY_LEGACY_MD=1 yalnız köhnə mətn yoxlamalarının regressiya sınaqları üçündür: belə nəticə "ok" sayılmır (marker "test").
     legacy = not token_mode and os.environ.get("VERIFY_LEGACY_MD") == "1"
@@ -2741,6 +2776,18 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             R.ok("əhatə siyahısı tamdır: %d tapıldı, %d qismən, %d tapılmadı" % (cov["found"], cov["partial"], cov["not_found"]))
         check_sizing(R, types, items, findings)
         check_brief(R, stem, types, items, cov)
+        if "leads" in types and not leads_path.exists():
+            R.bad("LEAD FAYLI YOXDUR: %s. Tərəfdaş/lead araşdırmasında şirkətlər, sübutlar və e-poçtlar leads.json-da olmalıdır"
+                  % leads_path.name)
+    lead_st = None
+    if leads_err:
+        R.bad("leads.json oxunmadı: %s" % leads_err)
+    elif LEADS_DOC is not None:
+        LEADS = _leads_mod()
+        lead_st = LEADS.check_leads(R, sys.modules[__name__], LEADS_DOC, Path(str(stem) + ".leads.csv"))
+        if not any(str(p).startswith(("LEAD", "SÜBUT", "E-POÇT", "MƏCBURİ", "ŞƏXSƏ")) for p in R.problems):
+            R.ok("lead siyahısı: %d şirkət, %d-də e-poçt (%d ünvan), hamısı mənbədə hərfi tapıldı"
+                 % (lead_st["leads"], lead_st["with_email"], lead_st["emails"]))
 
     # tənqid
     R.lines.append("[tənqid]")
@@ -2847,6 +2894,12 @@ def verify(report_path, delay=1.0, out=sys.stdout):
              "  **ZƏİF ƏHATƏ: bölmələrin yarıdan çoxu cavabsız və ya qismən qalıb; nəticələri ehtiyatla oxu**"
              if (cov["partial"] + cov["not_found"]) > cov["found"] else ""),
          "- Tənqid: %d etiraz; %d qəbul, %d qismən, %d rədd" % (crit["n"], crit["accepted"], crit["partially"], crit["rejected"]), ""]
+    if lead_st:
+        q.insert(len(q) - 1, "- Lead/tərəfdaş: %d şirkət; e-poçtu olan: %d (%d ünvan, %d-i şirkətin öz domenində); kənarlaşdırılan: %d; "
+                 "CSV: %s.leads.csv" % (lead_st["leads"], lead_st["with_email"], lead_st["emails"], lead_st["own_domain"],
+                                         lead_st["excluded"], stem.name))
+        if lead_st["flags"]:
+            q += ["## İnsan baxmalıdır: e-poçt qeydləri"] + ["- " + x for x in lead_st["flags"][:60]] + [""]
     if crit["weakest"]:
         q += ["## Ən zəif fərziyyə", crit["weakest"], ""]
     if crit["counter"]:

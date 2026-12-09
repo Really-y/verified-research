@@ -24,6 +24,7 @@ Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarış
 | `global_market` | dünya və ya region üzrə bazar, ölkələr arası sıralama | `global-regional-research` | market, policy |
 | `marketing` | auditoriya, mövqeləndirmə, kanallar, reklam, kampaniya planı | `marketing-research` | customer, competitor, marketing |
 | `tech_recommendation` | hansı texnologiya, alət, satıcı və ya avadanlıq seçilsin | `tech-recommendation` | technical |
+| `leads` | tərəfdaş, distribyutor, idxalçı, təchizatçı, B2B müştəri siyahısı e-poçtları ilə | `lead-list` | company, market |
 | `other` | heç biri uyğun deyil | | uyğun olan |
 
 ## 2. Əhatə siyahısı (`coverage.json`, skript məcbur edir)
@@ -38,6 +39,7 @@ Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarış
 | `legal` | `applicable_law` (akt adı, nömrəsi), `requirements` (maddə-maddə), `current_version` (qüvvədə olan redaksiyanın tarixi), `authority` (səlahiyyətli qurum), `procedure` (müraciət, müddət, rüsum), `penalties`, `upcoming_changes` (qəbul edilmiş, amma qüvvəyə minməmiş dəyişikliklər) |
 | `technical` | `versions` (versiya və buraxılış tarixi), `specifications`, `standards`, `alternatives`, `known_issues` (məlum xətalar, təhlükəsizlik bildirişləri), `performance` (ölçmə üsulu ilə), `cost_licensing` |
 | `policy` | `definitions` (göstəricinin rəsmi tərifi), `data_trend`, `comparison` (eyni tərifli ölkə və ya qrup), `methodology` (nümunə, sorğu, düzəlişlər), `stakeholders` (mövqelər mənbəsi ilə), `evidence_of_effects` (səbəb-nəticə sübutu, korrelyasiya deyil), `limitations` |
+| `leads` | `criteria` (yoxlana bilən meyarlar, məcburilər işarəli), `sources_searched` (reyestr, assosiasiya, sərgi kataloqu və s.), `shortlist` (leads.json, hər meyar sübutla), `contacts` (e-poçtlar mənbədə hərfi), `exclusions` (kənarlaşdırılanlar səbəbi ilə) |
 | `due_diligence` | `registration`, `ownership`, `financials`, `litigation`, `sanctions` (OFAC, AB, BMT, Böyük Britaniya siyahıları), `licenses`, `media` (iddia ilə sübut ayrı), `claims_vs_evidence` (təşkilatın öz iddiaları və onları təsdiq edən sənəd) |
 | `global_market`, `marketing`, `tech_recommendation` | öz skill-lərindəki siyahılar (11–12 bölmə) |
 | `other` | sənin alt sualların, ən azı üç |
