@@ -487,3 +487,15 @@ Real sessiyalar (təmiz mühit):
 | az_trade v1 | 1/1 (alt dəyər) | fayl yox | 0,54 | — | "tez rəqəm" yoluna düşdü, yalnız gömrük rəqəmi, hesabat yazmadı → skill düzəldildi (94f82fb) |
 | ge_market | 3/3 | ok, ilk cəhd | 17,72 | 71/71 | open_data 27 dəfə, rəqabətli izahlar 25/45/30%, 0 sintez xəbərdarlığı |
 | az_trade v2 | 1/1 | ok | 6,39 | 42/42 | tam hesabat; DSK 38 898,5 və gömrük 37 210 hər ikisi, `discrepancy_type: method`; 4 əsas rəqəm müstəqil təsdiqli |
+
+## Sintez xəbərdarlıqları: kor (held-out) ölçmə (2026-12-09)
+
+Hər raundda kodu və əvvəlki testləri görməyən agent yeni sahədə düzgün və səhv cümlələr yazıb. Rəqəmlər düzəlişdən **əvvəlki** vəziyyətdir — yəni o raund üçün dürüst ölçüdür; düzəlişdən sonra hər dəst regressiya testi kimi `tests/test_synthesis_heldout*.py`-ə əlavə edilib (indi hamısı 0/0).
+
+| Raund | Sahə | Yalançı xəbərdarlıq | Qaçırma | Əsas boşluqlar (düzəldildi) |
+|---|---|---|---|---|
+| 1 | AZ/GE/TR/DE pərakəndə | 0/54 | 14/32 | temp istiqaməti, ingilis/rus istiqamət sözləri, çoxsözlü müəssisə adı, "exceeds", "milyar" |
+| 2 | UZ bank sektoru | 1/67 | 10/35 | "X versus Y" sırası, "twice as", vergüllə ayrılmış üstünlük, mötərizədə mənbə adı |
+| 3 | turizm/aviasiya | 3/76 | 7/42 | "ölkədə ən böyük" başqa ölkə ilə müqayisə; "five/ten times", "fewer ... than", "-dan ... çox olub" |
+
+Dürüst qiymət (son raund): yalançı xəbərdarlıq ~4%, aşkarlama ~83%. Növbəti kor raundda bu rəqəmlər yenidən ölçülməlidir. Eyni zamanda: dövr sahəsində "2025-ci ilin 9 ayı", Q3, "2-ci rüb" artıq yanlış rədd edilmir.

@@ -185,6 +185,7 @@ python3 "$ROOT/tests/test_merge.py" || FAIL=1
 python3 "$ROOT/tests/test_synthesis.py" || FAIL=1
 python3 "$ROOT/tests/test_synthesis_heldout.py" > /dev/null || { echo "✘ kor sintez dəsti uğursuz (python3 tests/test_synthesis_heldout.py)"; FAIL=1; }
 python3 "$ROOT/tests/test_synthesis_heldout2.py" > /dev/null || { echo "✘ kor sintez dəsti 2 uğursuz (python3 tests/test_synthesis_heldout2.py)"; FAIL=1; }
+python3 "$ROOT/tests/test_synthesis_heldout3.py" > /dev/null || { echo "✘ kor sintez dəsti 3 uğursuz (python3 tests/test_synthesis_heldout3.py)"; FAIL=1; }
 python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 python3 "$ROOT/tests/test_fields.py" || FAIL=1

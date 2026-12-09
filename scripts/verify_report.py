@@ -1813,24 +1813,30 @@ Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\
 # Rəqəmlər tapıntıdan gəlir, amma onların ətrafındakı sözlər ("artıb", "ən böyük", "yarısı", "bu il") yoxlanmırdı.
 # Bunlar semantik heuristikalardır: yanlış rədd riski olduğu üçün xəbərdarlıqdır, insan və critic baxır.
 SYN_UP = re.compile(r"(?i)\b(?:art(?:ıb|dı|mışdır)|artır(?:ıb|dı|mışdır)|yüksəl(?:ib|di|mişdir)|böyü(?:yüb|dü)|qalx(?:ıb|dı)|qaldır(?:ıb|dı|mışdır)|increased|grew|grown|rose|risen|raised|"
-                    r"climbed|went up|yükseltti|yükseltmiş|artırdı|повысил\w*|up from|up(?= [+]?\d)|выросл?[аио]?|увеличил\w*|вырос|arttı|yükseldi)\b")
+                    r"climbed|went up|saw (?:an? )?(?:rise|increase|jump)|yükseltti|yükseltmiş|artırdı|повысил\w*|up from|up(?= [+]?\d)|выросл?[аио]?|увеличил\w*|вырос|arttı|yükseldi)\b")
 SYN_DOWN = re.compile(r"(?i)\b(?:azal(?:ıb|dı|mışdır)|azalt(?:ıb|dı|mışdır)|düş(?:üb|dü)|en(?:ib|di)|endir(?:ib|di|mişdir)|decreased|declined|fell|fallen|dropped|shrank|shrunk|lowered|"
-                      r"down from|düşürdü|indirdi|azalttı|понизил\w*|down(?= [-−]?\d)|снизил\w*|упал[аио]?|сократил\w*|azaldı|düştü|geriledi)\b")
+                      r"down from|saw (?:an? )?(?:drop|decline|fall)|düşürdü|indirdi|azalttı|понизил\w*|down(?= [-−]?\d)|снизил\w*|упал[аио]?|сократил\w*|azaldı|düştü|geriledi)\b")
 # sürət/temp cümlələri ("artım tempi azalıb", "growth slowed"): istiqamət dəyərin özünə yox, tempə aiddir
 SYN_RATE = re.compile(r"(?i)temp|sürət|yavaş|zəiflə|sürətlən|slow|decelerat|accelerat|rate of|growth rate|hızı|hız|замедл|ускор|темп")
 # temp istiqaməti: "sürətlənib" vs "yavaşlayıb" — dəyər yox, tempin özü müqayisə olunur
 SYN_ACC = re.compile(r"(?i)\b(?:sürətlən\w*|accelerat\w*|picked up|sped up|ускорил\w*|hızlandı\w*)")
 SYN_DEC = re.compile(r"(?i)\b(?:yavaşla\w*|zəiflə\w*|slow(?:ed|s|ing|down)\b|decelerat\w*|замедлил\w*|yavaşladı\w*)")
 # müqayisə: "A ({{f:a}}) B-dən ({{f:b}}) daha böyükdür" / "A is larger than B"
-SYN_MORE = re.compile(r"(?i)\bdaha (?:böyük|çox|yüksək|iri)\w*|\b(?:more|larger|bigger|higher|greater) than\b|\bexceed(?:s|ed|ing)?\b|\bsurpass(?:es|ed)?\b|\boutnumber(?:s|ed)?\b|\büstələ(?:yir|yib|di)\w*|\b(?:больше|выше|превышает|превысил\w*)\b|\bdaha fazla\b|\baş(?:ıyor|tı)\b")
-SYN_LESS = re.compile(r"(?i)\bdaha (?:kiçik|az|aşağı)\w*|\b(?:less|fewer|smaller|lower) than\b|\bgeri qalır\w*|\b(?:меньше|ниже)\b")
+SYN_MORE = re.compile(r"(?i)\bdaha (?:böyük|çox|yüksək|iri)\w*|\b(?:more|larger|bigger|higher|greater)(?: [^\W\d_]+){0,2} than\b|\bçox(?:dur|dir|du| ?olub| idi)\b|\bexceed(?:s|ed|ing)?\b|\bsurpass(?:es|ed)?\b|\boutnumber(?:s|ed)?\b|\büstələ(?:yir|yib|di)\w*|\b(?:больше|выше|превышает|превысил\w*)\b|\bdaha fazla\b|\baş(?:ıyor|tı)\b")
+SYN_LESS = re.compile(r"(?i)\bdaha (?:kiçik|az|aşağı)\w*|\b(?:less|fewer|smaller|lower)(?: [^\W\d_]+){0,2} than\b|\baz(?:dır|dir|dı| ?olub| idi)\b|\bgeri qalır\w*|\b(?:меньше|ниже)\b")
 _ABL = re.compile(r"(?i)(?:\w+(?:dan|dən|tan|tən)|\b(?:than|чем)(?:\W+[^\W\d_]+){0,3})\W{0,4}$")
 _NOT_FREQ = r"(?<!ildə )(?<!ayda )(?<!həftədə )(?<!hər )(?<!yılda )"   # "ildə iki dəfə" tezlikdir, nisbət deyil
 SYN_TIMES = [(re.compile(_NOT_FREQ + r"\b(?:iki dəfə (?:art|azal|çox|az|böyü|yüksəl)\w*|ikiqat|doubled|two-fold|twice (?:as|the|that|their|its)|two times|2 times|вдвое|в два раза|в 2 раза|iki kat|2 kat)(?! (?:a|per|in a) (?:year|month))"), 2.0),
              (re.compile(_NOT_FREQ + r"\b(?:üç dəfə (?:art|azal|çox|az|böyü|yüksəl)\w*|üçqat|tripled|three-fold|three times|3 times|втрое|в три раза|в 3 раза|üç kat|3 kat)(?! (?:a|per|in a) (?:year|month))"), 3.0)]
+# 4..10 dəfə: "five times as many", "в десять раз", "beş dəfə çox", "on kat"
+for _k, (_en, _az, _ru, _tr) in {4: ("four", "dörd", "четыре", "dört"), 5: ("five", "beş", "пять", "beş"), 6: ("six", "altı", "шесть", "altı"),
+                                 7: ("seven", "yeddi", "семь", "yedi"), 8: ("eight", "səkkiz", "восемь", "sekiz"), 9: ("nine", "doqquz", "девять", "dokuz"),
+                                 10: ("ten", "on", "десять", "on")}.items():
+    SYN_TIMES.append((re.compile(r"(?i)" + _NOT_FREQ + r"\b(?:(?:%s|%d)[- ](?:times|fold)(?! (?:a|per|in a) (?:day|week|year|month))|%s dəfə (?:art|azal|çox|az|böyü|yüksəl|üstə)\w*|в %s раз\b|в %d раз\b|%s kat\w*|%d kat\w*)"
+                                 % (_en, _k, _az, _ru, _k, _tr, _k)), float(_k)))
 SYN_SUPER = re.compile(r"(?i)(?<!ikinci )(?<!üçüncü )(?<!second )(?<!third )(?<!second-)(?<!third-)(?<!one of the )(?<!biri )(?<!одним из )(?<!одной из )(?<!одна из )(?<!один из )"
                        r"(?:\bən (?:böyük|çox|yüksək|iri)\b(?!\s*(?:\d|\{\{|üç|beş|on\b|özəl|dövlət|xarici|yerli|regional|onlayn))|\b(?:largest|biggest|highest)\b(?!\s*(?:\d|\{\{|three|five|ten|private|state|foreign|local|regional|domestic|online|independent))|"
-                       r"\bmarket leader\b|\blideridir\b|\blider (?:şirkət|oyunçu)dur\b|крупнейш\w*|en büyük(?:tür|üdür)?\b(?!\s*\d))")
+                       r"\bmarket leader\b|\bpazar lideri\w*|\bлидер(?:ом)? рынка\b|\blideridir\b|\blider (?:şirkət|oyunçu)dur\b|крупнейш\w*|en büyük(?:tür|üdür)?\b(?!\s*\d))")
 SYN_SHARE = re.compile(r"(?i)(?<!ilin )(?<!birinci )(?<!ikinci )(?<!first )(?<!second )(?<!первой )(?<!второй )(?<!the )"
                        r"(?:\byarı(?:sı\w*|dan çox)\b|\b(?:üçdə|dörddə) (?:biri|ikisi|üçü)\b|\b(?:half of|two[- ]thirds|one[- ]third of|"
                        r"three[- ]quarters|the majority of|a majority of)\b|\bполовин[аы] (?!года)\w*|\bдве трети\b|\bбольшинств[оа]\b|\bəksəriyyəti\b|\bçoğunluğu\b)")
@@ -2017,7 +2023,10 @@ def synthesis_warnings(src, findings):
                 pos.setdefault(m.group(1), abs(m.start() - sm.start()))
             # plain-dəki mövqe sent-dəki mövqeyə yaxındır (tokenlər eyni uzunluqda boşluqla əvəz olunmayıb, təxmini kifayətdir)
             f, x = min(nums, key=lambda t: pos.get(str(t[0].get("id")), 10 ** 6))
+            # "in the region / among the cities covered": ölkələrarası; əks halda yalnız eyni ölkə ("largest airline in Kazakhstan")
+            cross = bool(re.search(r"(?i)\bin the region\b|\bregionda\b|\bbölgede\b|\bв регионе\b|\bamong (?:the )?\w+ covered\b|\bcovered\b|\bсреди рассмотренных\b|\bnəzərdən keçirilən\b|\bincelenen\b", plain))
             rivals = [g for g in findings if isinstance(g, dict) and g is not f and g.get("type") != "estimate"
+                      and (cross or norm_text(g.get("country") or "") == norm_text(f.get("country") or ""))
                       and _fnum(g) is not None and _fnum(g) > x
                       and (_str(g.get("unit")) or "").strip().lower() == (_str(f.get("unit")) or "").strip().lower()
                       and _year(g.get("period")) == _year(f.get("period"))
