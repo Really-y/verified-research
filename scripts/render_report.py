@@ -24,7 +24,11 @@ def main():
     except (OSError, ValueError) as e:
         print("✘ findings.json oxunmadı: %s" % e)
         return 1
-    out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [])
+    try:
+        coverage = json.loads(src.with_name(stem + ".coverage.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        coverage = None   # yoxlama skripti çatışmayan coverage.json-u ayrıca bildirir
+    out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [], coverage)
     for e in errs:
         print("✘ " + e)
     if errs:

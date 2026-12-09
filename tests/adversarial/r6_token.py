@@ -15,12 +15,12 @@ BASE = [F1, F2, E1]
 def src_doc(body, rows=None):
     rows = rows or [["Dövriyyə", "{{f:d1}} mlrd manat", L]]
     return md(body, rows)
-def TK(name, body, findings=BASE, rows=None, md_edit=None, note=""):
+def TK(name, body, findings=BASE, rows=None, md_edit=None, note="", cov=COV):
     src = src_doc(body, rows)
-    out, errs = V.render_src(src, findings)
+    out, errs = V.render_src(src, findings, cov)
     if md_edit:
         out = md_edit(out)
-    run(name, out, findings, extra={".src.md": src}, note=note)
+    run(name, out, findings, cov=cov, extra={".src.md": src}, note=note)
 good = "{{y:2025}}-ci ildə dövriyyə {{f:d1}} mlrd manat olub; onlayn pay {{f:p1}}%. Onlayn satış {{f:e1}} mlrd manat."
 TK("t00_token_ok", good, note="token report: facts + estimate (TƏXMİN added by renderer)")
 TK("t01_years_names", good + " {{y:2024}}-cü ildən bəri {{n:ISO 9001}} və {{n:G20}} qaydaları tətbiq olunur; {{y:15 mart 2025}} qərarı.", note="years via {{y:}}, names via {{n:}}")
@@ -65,4 +65,13 @@ TK("u30_field_smuggle_fu", good.replace("{{f:d1}} mlrd manat", "{{fu:d1}}"), fin
 TK("u31_kt_line_text", good + "\n\nVacib qeyd {{key_table}} və bu da.\n", note="Fable #11: key_table line with other text")
 TK("t09_real_session_prose", good + " Bu ictimai iaşə dövriyyəsidir: {{y:2025}}-ci ildə artıb. Cəmi {{f:d1}} mlrd manat edir.\n- {{y:2026}}-cı ilin II rübü.\n- yerli şəbəkə ilə B2B təchizat.", note="real ge_market session: colon before year, count word in previous sentence, B2B")
 TK("u32_y_score", good + " Reytinq {{y:2025}} bal.", note="Fable n23: score in {{y:}}")
+def GC(**pricing):
+    gap = dict({"status": "not_found", "searched": ["stat.gov.az: qiymət cədvəli yoxdur", "rəqib saytları qiymət göstərmir"], "languages": ["az", "ru"]}, **pricing)
+    return {"type": "other", "items": {"market_size": {"status": "found"}, "growth": {"status": "found"}, "pricing": {k: v for k, v in gap.items() if v is not None}}}
+GAPS = good + "\n\n## Boşluqlar\n\n{{gaps}}\n"
+TK("t10_gaps_table", GAPS, cov=GC(), note="not-found section rendered from coverage.json")
+TK("t11_gaps_lang_note", GAPS, cov=GC(languages=["en"], languages_note="ABŞ: rəsmi data yalnız ingiliscədir"), note="one language with reason")
+TK("u33_gaps_missing", good, cov=GC(), note="not-found section hidden: no {{gaps}}")
+TK("u34_gaps_no_langs", GAPS, cov=GC(languages=None), note="gap without search languages")
+TK("u35_gaps_digit", GAPS, cov=GC(searched=["stat.gov.az: yoxdur", "bazar təxminən 500 mln manat ola bilər"]), note="unsourced number smuggled into gap text")
 json.dump(RESULTS, open(HERE / "r6tok_results.json", "w"), ensure_ascii=False, indent=1)

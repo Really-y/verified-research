@@ -60,8 +60,21 @@ def main():
     status, text, note, raw = V.fetch_snap(a.url)
     if a.url in V.SNAP_USED:
         print("(arxivdən: %s; təzə yükləmək üçün --live)" % V.SNAP_USED[a.url])
+    if (status != 200 or note) and status in V.ARCHIVE_STATUSES and "web.archive.org" not in a.url:
+        print("ORİJİNAL AÇILMADI: %s %s. Internet Archive nüsxəsi axtarılır..." % (status, note))
+        snap = V.wayback_snapshot(a.url)
+        if snap:
+            arch, status, text, note, raw = snap
+            print("ARXİV NÜSXƏSİ (%s): %s\nBu nüsxədən sitat götürürsənsə, source_url kimi BU arxiv URL-ini yaz; hesabatda "
+                  "arxiv nüsxəsi olduğunu və tarixini qeyd et. Arxiv nüsxəsi orijinalın surətidir, müstəqil təsdiq sayılmır."
+                  % (V.wayback_date(arch), arch))
+        else:
+            print("Arxiv nüsxəsi tapılmadı və ya arxiv cavab vermədi.")
     if status != 200 or note:
         print("AÇILMADI: %s %s" % (status, note))
+        if status in (401, 403, 429, 202):
+            print("Sayt avtomatik oxumanı bloklayır; yan keçmə. Eyni rəqəmi başqa mənbədən axtar (rəsmi API, PDF, beynəlxalq təşkilat, "
+                  "başqa dildə dərc olunmuş versiya); tapmasan, coverage.json-da not_found/partial kimi yaz.")
         return 1
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()

@@ -129,7 +129,7 @@ mk = [f("İdxal", "6 420", "Azərbaycana 6 420 ton qəhvə idxal olunub", key=Tr
       {"indicator": "Görünən istehlak", "value": "6 110", "type": "estimate", "formula": "idxal - təkrar ixrac", "calc": "6420 - 310", "inputs": ["6 420", "310"]},
       {"indicator": "Aşağıdan-yuxarı", "value": "6 339", "type": "estimate", "formula": "əhali × adambaşına istehlak", "calc": "10224.6e3 * 0.62 / 1000", "inputs": ["10 224,6", "0,62"]},
       {"indicator": "Bazar dəyəri", "value": "235,2", "type": "estimate", "formula": "görünən istehlak × qiymət", "calc": "6110 * 1000 * 38.5 / 1e6", "inputs": ["6 110", "38,5"]}]
-covm = {"type": "market", "items": dict({d: {"status": "partial", "searched": ["stat.gov.az", "customs.gov.az"]} for d in DIMS},
+covm = {"type": "market", "items": dict({d: {"status": "partial", "searched": ["stat.gov.az", "customs.gov.az"], "languages": ["az", "ru"]} for d in DIMS},
         market_size={"status": "found", "methods": [{"method": "apparent_consumption", "value": "6 110"}, {"method": "bottom_up", "value": "6 339"}],
                      "reconciliation": "İki üsul arasında fərq 4%-dən azdır; görünən istehlaka daha çox etibar edilir, çünki gömrük datasına söykənir."})}
 mbody = ("2025-ci ildə Azərbaycana 6 420 ton qəhvə idxal olunub (48,3 milyon ABŞ dolları), təkrar ixrac 310 ton olub. Bazar həcmi iki üsulla qiymətləndirilib: görünən istehlak TƏXMİN 6 110 ton; "
