@@ -230,6 +230,53 @@ def _name_concats(name, extra=()):
     return {x for x in out if len(x) >= 2}
 
 
+def _lev(a, b):
+    if abs(len(a) - len(b)) > 2:
+        return 9
+    prev = list(range(len(b) + 1))
+    for i, ca in enumerate(a, 1):
+        cur = [i]
+        for j, cb in enumerate(b, 1):
+            cur.append(min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (ca != cb)))
+        prev = cur
+    return prev[-1]
+
+
+def pos_near_name(pn, pos, text, win=60):
+    """Vəzifə səhifədə adın dərhal yanında yazılıbmı (sitat şəxsi telefonu daxil etməmək üçün yalnız ad ola bilər)."""
+    t, n = norm(text), norm(pn).strip()
+    pw = [w for w in norm(pos).split() if len(w) >= 3]
+    if not n or not pw:
+        return False
+    for m in re.finditer(re.escape(" %s " % n), t):
+        ctx = t[max(0, m.start() - win):m.end() + win]
+        if all(" %s " % w in ctx for w in pw):
+            return True
+    return False
+
+
+def typo_of(label, name, web, V, extra=()):
+    """E-poçt domeni şirkətin adının/saytının 1-2 hərflik yanlış yazılışıdırsa düzgün formanı qaytarır
+    (real AZ sessiyası: coffee@sensmbyamapola.az, şirkət "SENSUM by Amapola")."""
+    lab = re.sub(r"[-\d]", "", (label or "").lower())
+    if len(lab) < 6:
+        return ""
+    plain = set()
+    for v, _ in name_variants(name, extra):
+        ws = norm(v).split()
+        plain |= {"".join(ws[:k]) for k in range(1, len(ws) + 1)}
+    if lab in plain or lab in _name_concats(name, extra):
+        return ""   # ünvan şirkətin adının özüdür (Cofferica: sayt coffeerica.az, ünvan cofferica.com)
+    base = {x for x in plain if len(x) >= 6}
+    sl = re.sub(r"[-\d]", "", site_label(V, web)) if V else ""
+    if sl:
+        base.add(sl)
+    for b in sorted(base):
+        if b != lab and 0 < _lev(lab, b) <= (1 if len(b) < 9 else 2):
+            return b
+    return ""
+
+
 def site_label(V, web):
     host = V.registrable(V.host_of(web)) if web else ""
     return "" if (not host or re.fullmatch(r"[\d.]+", host) or "." not in host) else host.split(".")[0]
@@ -628,6 +675,9 @@ def check_leads(R, V, doc, csv_path):
             flags = []
             if personal:
                 flags.append("şəxsə bağlı ünvan (şirkətin öz saytında dərc olunub)")
+            typo = typo_of(V.registrable(edom).split(".")[0], name, web, V, alt) if V.registrable(edom) != dom else ""
+            if typo:
+                flags.append("ehtimal ki yazı xətası (\"%s\" yerinə?) — göndərməzdən əvvəl yoxla" % typo)
             if edom in FREEMAIL:
                 flags.append("pulsuz poçt domeni")
             elif dom and V.registrable(edom) != dom:
@@ -675,6 +725,12 @@ def check_leads(R, V, doc, csv_path):
             if not V.quote_in_text(q, text):
                 R.bad("ƏLAQƏ ŞƏXSİ SİTATI SƏHİFƏDƏ YOXDUR: %s, \"%s\" (%s)" % (el, q[:80], url))
                 continue
+            rest = norm(q).replace(norm(pn), " ") if norm(pn).strip() else norm(q)
+            near = pos_near_name(pn, pos, text)
+            if norm(pn).strip() and phrase_in(pn, q) and not re.search(r"[^\W\d_]{3,}", rest) and not near:
+                R.bad("ƏLAQƏ ŞƏXSİNİN VƏZİFƏSİ SİTATDA YOXDUR: %s (sitat yalnız addır: \"%s\"). Ad ilə vəzifəni birlikdə göstərən "
+                      "sətri hərfi götür" % (el, q[:60]))
+                continue
             if not norm(pn).strip() or not phrase_in(pn, q) or not phrase_in(pn, text):
                 R.bad("ƏLAQƏ ŞƏXSİNİN ADI SİTATDA YOXDUR: %s (\"%s\"; ad sitatda və səhifədə bütöv yazılmalıdır)" % (el, pn))
                 continue
@@ -684,7 +740,7 @@ def check_leads(R, V, doc, csv_path):
                 R.bad("ƏLAQƏ ŞƏXSİ BAŞQA ŞİRKƏTƏ AİDDİR: %s, rəsmi %s səhifəsində \"%s\" adı yoxdur (reyestrdəki hüquqi adı "
                       "legal_name-ə yaz)" % (el, url, name))
                 continue
-            if not any(" %s " % w in norm(q) for w in norm(pos).split() if len(w) >= 3):
+            if not near and not any(" %s " % w in norm(q) for w in norm(pos).split() if len(w) >= 3):
                 st["flags"].append("%s: əlaqə şəxsi %s — vəzifə (\"%s\") sitatda hərfi yoxdur (tərcümədirsə yoxla)" % (name or lab, pn, pos))
             if not (own_page or official):
                 R.bad("ƏLAQƏ ŞƏXSİ ŞİRKƏTİN ÖZ SAYTINDAN VƏ YA RƏSMİ REYESTRDƏN DEYİL: %s (%s). Fiziki şəxs haqqında yalnız "

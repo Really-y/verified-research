@@ -2248,6 +2248,11 @@ def check_src(R, src, findings, md):
     t = KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = Y_TOKEN.sub(" ", t)
+    if isinstance(LEADS_DOC, dict):   # lead hesabatı: meyar id-ləri (c1) və şirkət adları ("42 Coffee Roasters") leads.json-da yoxlanır
+        for nm in sorted({str(x.get("name") or "") for k in ("leads", "excluded") for x in LEADS_DOC.get(k) or [] if isinstance(x, dict)}
+                         | {str(c.get("id") or "") for c in LEADS_DOC.get("criteria") or [] if isinstance(c, dict)}, key=len, reverse=True):
+            if re.search(r"\d", nm) and len(nm) >= 2:
+                t = re.sub(r"(?<![\w])%s(?![\w])" % re.escape(nm), lambda m: re.sub(r"\d", " ", m.group()), t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
     t = re.sub(r"https?://\S+|\bwww\.\S+", " ", t)
     t = re.sub(r"\b(?:19|20)\d{2}-\d{2}-\d{2}\b", " ", t)                     # ISO tarix

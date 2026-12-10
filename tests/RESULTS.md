@@ -527,3 +527,11 @@ Hər raundda ayrıca agent `scripts/leads.py`-ni oxuyub əvvəlki raundları tə
 Hər düzəlişdən sonra iki real ge_leads hesabatı yenidən yoxlandı. Yeni sərt qaydaların sındırdığı 5 real hal tapılıb düzəldildi və geriləmə testinə çevrildi: HTML-də yapışıq "BeridzeFounder", meama.com ikinci domeni, karmen-company.ge-də @grantcoffee.ge, EBRD-də "coffee roaster Mondo" və kənarlaşdırılan şirkətin ofis telefonu.
 
 **Reyestr.** Gürcüstan reyestrinin axtarışı (enreg.reestri.gov.ge) GET ilə işləyir və arxivlənir: kod, ad, forma və status verir. Direktor və təsisçilər isə captcha arxasındadır; plugin bu qorumanı keçmir. `legal_name`, `legal_name_source` (şirkətin öz saytı) və `registry` (dövlət saytı) sahələri əlavə olundu. Kod uyğunluğu ad uyğunluğundan üstündür, eyni adlı sətirlər kodsuz bağlanmır, aktiv olmayan şirkət rədd olunur.
+
+## Real sessiya: Azərbaycan qəhvə tərəfdaşları (2026-12-10)
+
+`az_leads`: 12 şirkət, 11-də e-poçt, 25 kənarlaşdırılan; 7.5 dəq, 12.44 USD; yekun canlı yoxlama keçdi. Sessiya bu boşluqları üzə çıxardı (r14 geriləmə halları):
+- Lead mətnində meyar id-ləri (`c1`, `c2`) və "42 Coffee Roasters" kimi şirkət adları tokensiz rəqəm sayılırdı (yanlış rədd). Artıq leads.json-dakı adlar və id-lər istisnadır; başqa tokensiz rəqəm yenə rədd olunur.
+- Əlaqə şəxsinin sitatı yalnız ad ola bilirdi, vəzifə isə sübutsuz qalırdı. İndi vəzifə ya sitatda, ya da səhifədə adın dərhal yanında olmalıdır. Agent sitatı yalnız adla götürmüşdü ki, şəxsi mobil sitata düşməsin; vəzifə həqiqətən adın yanında yazıldığı üçün bu hal keçir.
+- Saytdakı yazı xətalı ünvan (`coffee@sensmbyamapola.az`, şirkət "SENSUM by Amapola") indi "ehtimal ki yazı xətası" kimi insan baxışına çıxır.
+- Qərar verən şəxs yalnız 1 şirkətdə (satış təmsilçiləri), şöbə ünvanı 2 şirkətdə tapıldı. Azərbaycanın kiçik qovurucu saytları komanda səhifəsi demək olar ki dərc etmir.
