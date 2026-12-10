@@ -36,7 +36,7 @@ for local, personal in [("info", False), ("sales2", False), ("export.dept", Fals
     if is_p != personal:
         bad.append("ŞƏXSİ ÜNVAN TANINMASI: %s -> %s" % (local, is_p))
 from leads import email_kind, best_email
-for addr, want in [("info@a.ge", "generic"), ("office@a.ge", "generic"), ("sales@a.ge", "department"),
+for addr, want in [("info@a.ge", "generic"), ("info_dgl@a.ge", "generic"), ("office.tbilisi@a.ge", "generic"), ("office@a.ge", "generic"), ("sales@a.ge", "department"),
                    ("export@a.ge", "department"), ("b2b@a.ge", "department"), ("nino.beridze@a.ge", "personal")]:
     if email_kind(addr) != want:
         bad.append("E-POÇT NÖVÜ: %s -> %s (gözlənilən %s)" % (addr, email_kind(addr), want))

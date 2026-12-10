@@ -30,7 +30,7 @@ ROLE_LOCAL = re.compile(r"(?i)^(?:info|sales?|office|contact|contacts|export|imp
                         r"ceo|director|management|board|secretariat|noreply|no-reply|webmaster)(?:[._-]?[a-z]{0,3}\d*)?$")
 # ümumi qutu: qərar verən şəxsə çatmaya bilər (şöbə ünvanı və ya adlı əlaqə şəxsi daha dəyərlidir)
 GENERIC_LOCAL = re.compile(r"(?i)^(?:info|office|hello|hi|mail|contacts?|general|post|mailbox|admin|support|reception|secretary|"
-                           r"kontakt|elaqe|əlaqə|team|help|webmaster|noreply|no-reply|ofis|welcome|company|main)\d*$")
+                           r"kontakt|elaqe|əlaqə|team|help|webmaster|noreply|no-reply|ofis|welcome|company|main)\d*(?:[._-][a-z0-9]{1,8})?$")
 
 
 def email_kind(addr):
@@ -338,7 +338,7 @@ def check_leads(R, V, doc, csv_path):
             st["contact_email"] += 1
         if "department" in kinds:
             st["department"] += 1
-        if good and set(kinds) == {"generic"}:
+        if good and set(kinds) == {"generic"} and not people:
             st["generic_only"].append("%s: %s" % (name or lab, ", ".join(a for a, _ in good)))
         if good or any(p[2] for p in people):
             st["with_email"] += 1
