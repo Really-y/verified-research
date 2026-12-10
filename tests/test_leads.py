@@ -21,7 +21,7 @@ for a, b, same in [("https://kofe.az/", "https://www.kofe.az", True), ("https://
         bad.append("SAYT AÇARI: %s ~ %s" % (a, b))
 if not LD.on_site(V, "https://www.kofe.az/elaqe", "https://kofe.az") or LD.on_site(V, "https://facebook.com/beta/about", "https://facebook.com/alfa"):
     bad.append("on_site yanlışdır")
-if "emailinfo@kofe.az" in LD.page_emails("Email" + "info@kofe.az", "") or "info@kofe.az" not in LD.page_emails("Emailinfo@kofe.az info@kofe.az", ""):
+if "emailinfo@kofe.az" in LD.page_emails("Email" + "info@kofe.az", "<span>Email</span>info@kofe.az") or "info@kofe.az" not in LD.page_emails("Emailinfo@kofe.az info@kofe.az", ""):
     bad.append("etiket yapışığı (emailinfo@) atılmadı")
 if "mailroom@kofe.az" not in LD.page_emails("mailroom@kofe.az", ""):
     bad.append("mailroom@ yanlış kəsildi")
@@ -35,6 +35,18 @@ for local, personal in [("info", False), ("sales2", False), ("export.dept", Fals
         continue
     if is_p != personal:
         bad.append("ŞƏXSİ ÜNVAN TANINMASI: %s -> %s" % (local, is_p))
+pe = LD.page_emails("mailorders@x.ge", "<p>mailorders@x.ge</p>")
+if "orders@x.ge" in pe or "mailorders@x.ge" not in pe:
+    bad.append("mailorders@ -> orders@ uydurma ünvan: %s" % pe)
+if LD.page_emails("", "<p>x</p><!-- secret@x.ge --><script>var e='js@x.ge'</script>"):
+    bad.append("şərh/skript içindəki ünvan qəbul olundu")
+if "ld@x.ge" not in LD.page_emails("", '<script type="application/ld+json">{"email":"ld@x.ge"}</script>'):
+    bad.append("JSON-LD ünvanı tapılmadı")
+for a, b, want in [("Əliyev Qəhvə MMC", "ƏLİYEV QƏHVƏ MMC", True), ("Coffee Co", "best coffee in town", False),
+                   ("BK Group", "BK Group Tbilisi", True), ("Alfa Coffee LLC", "Alfacoffee", False),
+                   ("Mziuri (სადისტრიბუციო კომპანია „მზიური“)", "შპს „მზიური“", True)]:
+    if LD._name_on_page(a, b) != want:
+        bad.append("AD UYĞUNLUĞU: %r ~ %r -> %s" % (a, b, not want))
 from leads import email_kind, best_email
 for addr, want in [("info@a.ge", "generic"), ("info_dgl@a.ge", "generic"), ("office.tbilisi@a.ge", "generic"), ("office@a.ge", "generic"), ("sales@a.ge", "department"),
                    ("export@a.ge", "department"), ("b2b@a.ge", "department"), ("nino.beridze@a.ge", "personal")]:

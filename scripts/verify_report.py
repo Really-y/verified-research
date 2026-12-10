@@ -119,7 +119,8 @@ SECOND_LEVEL = {"co", "com", "gov", "org", "net", "edu", "ac", "gob", "gouv", "g
                 "ltd", "plc", "sch", "mil", "nic", "int", "res", "biz", "info", "gv", "govt", "nom", "web",
                 "k12", "police", "med", "mod", "nhs"}
 # Paylaşılan hostinq: hər alt domen ayrı sahibdir (a.blogspot.com və b.blogspot.com müstəqildir)
-SHARED_HOSTS = ("blogspot.com", "github.io", "gitlab.io", "wordpress.com", "substack.com", "medium.com",
+SHARED_HOSTS = ("tilda.ws", "business.site", "myshopify.com", "webflow.io", "jimdosite.com", "jimdo.com", "ucoz.ru",
+                "ucoz.net", "squarespace.com", "site123.me", "carrd.co", "notion.site", "blogspot.com", "github.io", "gitlab.io", "wordpress.com", "substack.com", "medium.com",
                 "tumblr.com", "netlify.app", "vercel.app", "pages.dev", "herokuapp.com", "azurewebsites.net",
                 "web.app", "firebaseapp.com", "appspot.com", "wixsite.com", "weebly.com", "livejournal.com")
 # Sağdan-sola yazı istiqaməti işarələri; sitat və ədəd müqayisəsində atılır

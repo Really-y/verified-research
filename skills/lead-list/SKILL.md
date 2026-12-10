@@ -16,6 +16,7 @@ Növ: `"type": "leads"` (və ya qarışıq: `["leads", "market"]`). Əhatə böl
 4. **Əlaqə (info@ son çarədir):** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" <səhifə> --emails` səhifədəki ünvanları (mətn, `mailto:`, gizlədilmiş) və əlaqə/haqqımızda linklərini göstərir; skript eyni üsulla yoxlayır. info@/office@ çox vaxt qərar verən adama çatmır, ona görə bu ardıcıllıqla axtar:
    - (a) **Şöbə ünvanı:** sales@, export@, b2b@, purchasing@, procurement@, partners@, horeca@, wholesale@, dealer@. Yerləri: Əlaqə səhifəsinin bütün blokları, "Topdan satış / B2B / Partnyorlar / HoReCa / Dilerlər / Vakansiyalar" səhifələri, kataloq və qiymət siyahısı PDF-ləri, footer, Impressum.
    - (b) **Adlı əlaqə şəxsi** (`contacts`): satınalma/satış/ixrac meneceri, direktor, təsisçi. Ad və vəzifə **şirkətin öz saytında** (Komanda, Rəhbərlik, Haqqımızda, mətbuat bölməsi) və ya **rəsmi reyestrdə** (məs. direktor adı) hərfi yazılmalıdır; sitatda ad olmalıdır. Şəxsin e-poçtunu yalnız şirkət onu öz saytında dərc edibsə əlavə et; yoxdursa `email` boş qalsın (ad + vəzifə + şirkətin şöbə ünvanı yenə də dəyərlidir).
+   - (b2) **Rəsmi reyestr** (`legal_name`, `legal_name_source`, `registry`): əvvəl şirkətin öz saytında hüquqi adı və kodu tap (şərtlər, rekvizitlər, footer, JSON-LD `legalName`): `legal_name_source` = həmin səhifə və sitat. Sonra dövlət reyestrində yoxla və nəticəni `registry`-yə yaz (`source_url` + sitat: kod, ad, forma, status). Gürcüstan: `https://enreg.reestri.gov.ge/main.php?c=search&m=find_legal_persons&s_legal_person_idnumber=<kod>&s_legal_person_name=` (kod yoxdursa `s_legal_person_name=<gürcü dilində ad>`). Ad üzrə axtarışda bir neçə eyni adlı şirkət çıxa bilər: kod saytda yoxdursa reyestr sətrini şirkətə bağlama. Reyestrin şirkət səhifəsi (direktor, təsisçilər) captcha ilə qorunur: **captcha-nı keçməyə cəhd etmə**, `contact_note`-da "direktor: reyestrdə əl ilə yoxla" yaz. Aqreqator saytlar (companyinfo, opencorporates və s.) reyestr sayılmır.
    - (c) **Ümumi ünvan** (info@, office@, contact@) yalnız (a) və (b) tapılmayanda. Belə şirkətlər quality.md-də "Yalnız ümumi ünvanı olan şirkətlər" bölməsində ayrıca sadalanır.
    - **Ünvanı heç vaxt təxmin etmə** (info@ + domen, ad.soyad@ nümunəsi): səhifədə hərfi yoxdursa skript rədd edir.
    - Fiziki şəxs haqqında üçüncü tərəf mənbəsi (LinkedIn, xəbər saytı, kataloq, sızdırılmış baza) **qəbul edilmir**; skript rədd edir. Şəxsi telefon, şəxsi sosial media hesabı toplama.
@@ -26,6 +27,9 @@ Növ: `"type": "leads"` (və ya qarışıq: `["leads", "market"]`). Əhatə böl
  "leads": [{"id": "alfa", "name": "Alfa Coffee LLC", "country": "GE", "website": "https://alfa.ge", "role": "idxalçı",
             "evidence": [{"criterion": "c1", "source_url": "https://alfa.ge/about", "quote": "<səhifədən hərfi>"}],
             "emails": [{"email": "sales@alfa.ge", "source_url": "https://alfa.ge/contact"}],
+            "legal_name": "შპს ალფა ყავა", "legal_name_source": {"source_url": "https://alfa.ge/terms", "quote": "<hüquqi ad və kod, hərfi>"},
+            "registry": {"source_url": "https://enreg.reestri.gov.ge/main.php?c=search&m=find_legal_persons&s_legal_person_idnumber=<kod>&s_legal_person_name=",
+                         "quote": "<kod> შპს ალფა ყავა შეზღუდული პასუხისმგებლობის საზოგადოება აქტიური"},
             "contacts": [{"name": "Nino Beridze", "position": "satınalma meneceri", "source_url": "https://alfa.ge/team",
                           "quote": "<səhifədən hərfi, adı ilə>", "email": "<yalnız səhifədə dərc olunubsa, yoxsa boş>"}],
             "contact_note": ""}],
@@ -34,7 +38,7 @@ Növ: `"type": "leads"` (və ya qarışıq: `["leads", "market"]`). Əhatə böl
 6. **Hesabat:** `src.md`-də ayrıca sətirdə `{{lead_table}}` (və ya `{{lead_table:en}}`): cədvəl leads.json-dan avtomatik yaranır, əl ilə yazma. Mətndə siyahının necə yığıldığını, meyarları, kanalları, kənarlaşdırılanları və boşluqları yaz. Bazar rəqəmləri varsa adi tapıntılardır (`{{f:id}}`).
 
 ## Skript nəyi rədd edir
-- e-poçt səhifədə hərfi tapılmır (təxmin); e-poçt başqa şirkətin səhifəsindəndir (şirkətin adı səhifədə yoxdur); şəxsə bağlı ünvan üçüncü tərəf saytındandır; əlaqə şəxsi şirkətin öz saytından və ya rəsmi reyestrdən deyil; əlaqə şəxsinin adı sitatda yoxdur;
+- e-poçt səhifədə hərfi tapılmır (təxmin); e-poçt başqa şirkətin səhifəsindəndir (şirkətin adı səhifədə yoxdur); şəxsə bağlı ünvan üçüncü tərəf saytındandır; əlaqə şəxsi şirkətin öz saytından və ya rəsmi reyestrdən deyil; əlaqə şəxsinin adı sitatda və ya səhifədə bütöv söz kimi yoxdur; əlaqə şəxsində name/position/source_url/quote/email xaricində sahə (telefon, sosial hesab); `contact_note`-da telefon və ya fiziki şəxsin sosial hesabı; üçüncü tərəf səhifəsindəki ünvanın domeni şirkətin saytı/adı ilə uyğun gəlmir və ya ünvan ad kimidir (giorgi@, nberidze@); HTML şərhi/skript içindəki ünvan; şirkət adı yalnız ümumi sözlə ("Coffee") uyğun gəlir; eyni ad və ölkə ilə iki lead; legal_name şirkətin öz saytında göstərilməyib; reyestr qeydi rəsmi (dövlət) saytda deyil, sitat səhifədə yoxdur və ya başqa şirkətindir;
 - sübut sitatı səhifədə yoxdur və ya başqa şirkətə aiddir; meyar id-si tanınmır; məcburi meyar təsdiqlənməyib;
 - eyni sayt iki dəfə; saytı olmayan şirkət; nə e-poçt, nə `contact_note`.
 
