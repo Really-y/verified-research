@@ -10,6 +10,7 @@ import json, os, subprocess, sys, tempfile
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KNOWN = {
+    "u224_same_label_other_tld": "alfa.ge şirkətinin alfa.com-dakı səhifəsi 'ikinci domen' sayılır: meama.ge/meama.com kimi həqiqi halla eyni görünür",
     "x160_common_adjective_name": "tək fərqləndirici sözlü ad ('Royal Coffee') eyni sözlü başqa şirkətin ('Royal Tea Company') səhifəsində də tapılır: sərt ifadə tələbi real sübutu ('coffee roaster Mondo') rədd edirdi",
     "x103_position_not_on_page": "vəzifə sitatda hərfi olmayanda rədd edilmir, insan baxışına çıxır: real sessiyada vəzifələr tərcümə olunur",
     "x104_partner_person_on_own_site": "öz saytda başqa şirkətin rəhbəri: şəxsin hansı şirkətə aid olduğu semantikdir",
@@ -56,11 +57,11 @@ KNOWN = {
 out = Path(tempfile.mkdtemp(prefix="adv-"))
 env = dict(os.environ, ADV_OUT=str(out))
 res = {}
-for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py", "r8_open_data.py", "r9_synthesis.py", "r10_leads.py", "r11_leads_redteam.py", "r12_leads_redteam2.py"):
+for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py", "r8_open_data.py", "r9_synthesis.py", "r10_leads.py", "r11_leads_redteam.py", "r12_leads_redteam2.py", "r13_leads_redteam3.py"):
     r = subprocess.run([sys.executable, str(HERE / f)], env=env, capture_output=True, text=True, timeout=3000)
     if r.returncode:
         print("GENERATOR XƏTASI", f, r.stderr[-500:]); sys.exit(1)
-for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json", "r7sem_results.json", "r8od_results.json", "r9syn_results.json", "r10leads_results.json", "r11leads_results.json", "r12leads_results.json"):
+for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json", "r7sem_results.json", "r8od_results.json", "r9syn_results.json", "r10leads_results.json", "r11leads_results.json", "r12leads_results.json", "r13leads_results.json"):
     for name, result, note, probs in json.load(open(out / f, encoding="utf-8")):
         res[name] = (result, note, probs)
 bad, known = [], []

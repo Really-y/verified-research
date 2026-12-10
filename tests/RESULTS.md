@@ -513,3 +513,17 @@ Sual: "Gürcüstanda qəhvə idxalçıları və distribyutorları: Bakıdan bir 
 Müstəqil yoxlama: 6 şirkətin əlaqə səhifəsi canlı (`--live`) yenidən açıldı, 6/6 ünvan səhifədə var. Şirkətlər uyğundur: illy/Julius Meinl/Filicori Zecchini/JDE distribyutorları, qovuranlar (Mondo, Shavi, GRANT, ICE N1), FMCG distribyutorları (Diplomat, Mziuri), HoReCa platforması.
 
 Tapılan və düzəldilən: (1) "Email" etiketi ünvana yapışanda saxta `emailinfo@...` ünvanı yaranırdı (yoxlamadan keçərdi); (2) tək sözlü ünvan (`brendgeorgia@gmail.com`) "şəxsə bağlı" sayılırdı; (3) sayt "about-us" səhifəsi kimi verilibsə öz əlaqə səhifəsi "üçüncü tərəf" sayılırdı; (4) `--emails` linklərinə css/wp-json düşürdü.
+
+## Lead yoxlayıcısı: üç kor red-team raundu və reyestr (2026-12-10)
+
+Hər raundda ayrıca agent `scripts/leads.py`-ni oxuyub əvvəlki raundları təkrarlamadan yeni hallar yazdı; düzəlişdən sonra növbəti raund düzəldilmiş kodu sındırmağa çalışdı.
+
+| Raund | Hallar | Səhv nəticə | Əsas tapıntılar |
+|---|---|---|---|
+| r11 | 61 | 33 → 0 (+5 semantik KNOWN) | HTML şərhindəki ünvan qəbul olunurdu; "mailorders@" -> "orders@" uydurulurdu; kataloqda başqa şirkətin ünvanı; ad kimi ünvanlar üçüncü tərəfdən; "Coffee" ilə ad uyğunluğu; `..` yol qaçışı; reyestrdə başqa şirkətin direktoru; tilda.ws |
+| r12 | 38 | 37 → 0 (+1 KNOWN) | "alfa" ~ "alfabank" alt sətir uyğunluğu ilə başqa şirkətin şəxsi ünvanı "öz sayt" sayılırdı; contact_note ilə şəxsi e-poçt; ı/İ, NFD, yumşaq defis; reyestr kodu yoxlanmırdı |
+| r13 | 46 | 37 → 0 (+1 KNOWN) | tarix/saat/məbləğ telefon sayılırdı; sifaris@, muhasibat@, tbilisi@ rədd olunurdu; შ.პ.ს., L.L.C., "Məhdud Məsuliyyətli Cəmiyyəti" tanınmırdı; alfa-bank.ge; eyni adlı reyestr sətirləri; "გაუქმებული", "Tasfiye Halinde" |
+
+Hər düzəlişdən sonra iki real ge_leads hesabatı yenidən yoxlandı. Yeni sərt qaydaların sındırdığı 5 real hal tapılıb düzəldildi və geriləmə testinə çevrildi: HTML-də yapışıq "BeridzeFounder", meama.com ikinci domeni, karmen-company.ge-də @grantcoffee.ge, EBRD-də "coffee roaster Mondo" və kənarlaşdırılan şirkətin ofis telefonu.
+
+**Reyestr.** Gürcüstan reyestrinin axtarışı (enreg.reestri.gov.ge) GET ilə işləyir və arxivlənir: kod, ad, forma və status verir. Direktor və təsisçilər isə captcha arxasındadır; plugin bu qorumanı keçmir. `legal_name`, `legal_name_source` (şirkətin öz saytı) və `registry` (dövlət saytı) sahələri əlavə olundu. Kod uyğunluğu ad uyğunluğundan üstündür, eyni adlı sətirlər kodsuz bağlanmır, aktiv olmayan şirkət rədd olunur.
