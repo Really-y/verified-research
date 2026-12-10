@@ -21,6 +21,7 @@ leads.json:
 import csv
 import html
 import re
+import unicodedata
 import urllib.parse
 
 EMAIL_RE = re.compile(r"(?i)(?<![\w.+-])[a-z0-9][a-z0-9._%+-]{0,63}@(?:[a-z0-9-]+\.)+"
@@ -84,9 +85,13 @@ def page_emails(text, raw):
             e = e[lm.end():]
         found.add(e)
     for m in re.finditer(r"(?i)mailto:([^\"'?>\s]+)", raw):
-        e = urllib.parse.unquote(html.unescape(m.group(1))).strip().lower()
-        if EMAIL_RE.fullmatch(e):
-            found.add(e)
+        for e in re.split(r"[,;]", urllib.parse.unquote(html.unescape(m.group(1)))):   # mailto:a@x,b@x
+            e = e.strip().lower()
+            if EMAIL_RE.fullmatch(e):
+                found.add(e)
+    # HTML-də ayrıca yazılan ünvan mətndə hərfə yapışıbsa ("Почтаsales@x.ge", "x.geთბილისი"): görünən mətndə varsa qəbul
+    low = (text or "").lower()
+    found.update(e for e in in_raw if e in low)
     for m in re.finditer(r"(?i)data-cfemail=[\"']([0-9a-f]+)[\"']|/cdn-cgi/l/email-protection#([0-9a-f]+)", raw):
         e = cf_decode(m.group(1) or m.group(2)).lower()
         if EMAIL_RE.fullmatch(e):
@@ -110,60 +115,73 @@ def _s(x):
     return x.strip() if isinstance(x, str) else ""
 
 
-def norm(t):
-    """Müqayisə üçün: casefold, türk İ-nin nöqtəsi (U+0307) və apostroflar atılır, durğu boşluğa çevrilir."""
-    t = re.sub(r"(?<=[A-ZÀ-ÞƏĞİŞÇÖÜА-Я])(?=[A-ZÀ-ÞƏĞİŞÇÖÜА-Я][a-zà-ÿəğışçöüа-я])", " ", t or "")   # HTML yapışığı: "BeridzeFounder"
-    t = re.sub(r"(?<=[a-zà-ÿəğışçöüа-я])(?=[A-ZÀ-ÞƏĞİŞÇÖÜА-Я])", " ", t)
-    t = t.casefold().replace("\u0307", "")
+_INVIS = dict.fromkeys(map(ord, "­​‌‍⁠﻿"))   # yumşaq defis, sıfır enli simvollar
+
+
+def norm(t, camel=True):
+    """Müqayisə üçün: NFKC, casefold, türk İ/ı -> i, apostroflar və görünməz simvollar atılır, durğu boşluğa çevrilir.
+    camel=True: HTML yapışığı "BeridzeFounder" -> "beridze founder" (ad "AzerSun" kimi yazılıbsa camel=False ilə də yoxlanır)."""
+    t = unicodedata.normalize("NFKC", (t or "").translate(_INVIS)).replace("⁣", " ")
+    if camel:
+        t = re.sub(r"(?<=[A-ZÀ-ÞƏĞİŞÇÖÜА-Я])(?=[A-ZÀ-ÞƏĞİŞÇÖÜА-Я][a-zà-ÿəğışçöüа-я])", " ", t)
+        t = re.sub(r"(?<=[a-zà-ÿəğışçöüа-я])(?=[A-ZÀ-ÞƏĞİŞÇÖÜА-Я])", " ", t)
+    t = t.replace("I", "ı") if re.search(r"[əğışçöüƏĞİŞÇÖÜ]", t) else t   # türkcə: QIZIL ~ Qızıl
+    t = t.casefold().replace("̇", "").replace("ı", "i")
     t = re.sub(r"[’'`ʼ]", "", t)
     return " " + re.sub(r"[\W_]+", " ", t).strip() + " "
 
 
+def phrase_in(p, t):
+    """Ad/ifadə mətndə bütöv sözlərlə varmı; camel yapışığı ilə və onsuz."""
+    return any(norm(p, c).strip() and norm(p, c) in norm(t, c) for c in (True, False))
+
+
 NAME_STOP = {"llc", "ltd", "inc", "mmc", "jsc", "ojsc", "cjsc", "gmbh", "ag", "sa", "srl", "ooo", "ооо", "зао", "оао", "ао",
              "ip", "ип", "aş", "as", "co", "company", "şti", "sti", "the", "group", "qsc", "asc", "llp", "plc", "შპს", "სს",
-             "of", "and", "və", "и", "ve", "n1", "no"}
-# ad yalnız bu sözlərdən ibarətdirsə ("Coffee Co"), tək söz yox, bütöv ad axtarılır
+             "of", "and", "və", "и", "ve", "n1", "no", "san", "tic", "sanayi", "тоо", "тов", "пао", "пат", "ат", "kft", "sp",
+             "zoo", "oy", "ab", "bv", "nv", "spa", "sarl", "sas", "pvt", "pte", "sdn", "bhd", "kg", "corp", "corporation",
+             "limited", "geo", "eng", "a", "s", "ş", "mtk", "ltd şti"}
 NAME_GENERIC = {"coffee", "tea", "cafe", "café", "trade", "trading", "import", "imports", "export", "exports", "distribution",
                 "distributor", "georgia", "gürcüstan", "azerbaijan", "azərbaycan", "international", "global", "holding",
                 "service", "services", "food", "foods", "products", "market", "shop", "store", "roasters", "roastery",
                 "ყავა", "ყავის", "საქართველო", "кофе", "торг", "трейд", "грузия", "kahve", "qəhvə", "ticaret", "ticarət",
                 "enterprise", "industrial", "partners", "solutions", "systems", "company", "sales", "კომპანია", "სადისტრიბუციო",
-                "компания", "дистрибуция", "şirkət", "şirket", "firma", "distribusiya", "dağıtım"}
+                "компания", "дистрибуция", "şirkət", "şirket", "firma", "distribusiya", "dağıtım", "gida", "gıda", "qida"}
+LEGAL_FORM = re.compile(r"(?i)(?:^|[\s,.(«„\"])(?:შპს|სს|ი/მ|llc|ltd|inc|mmc|jsc|ojsc|cjsc|qsc|asc|gmbh|ag|s\.?a\.?|srl|ooo|ооо|"
+                        r"зао|оао|ао|пао|тоо|тов|ип|a\.?ş\.?|şti|plc|llp|corp|limited|kft|sp\. z o\.o\.|b\.?v\.?|"
+                        r"n\.?v\.?|s\.?p\.?a\.?|sarl|sas|pvt|pte)(?=$|[\s,.)»“\"])")
 
 
 def name_variants(name, extra=()):
-    """"Mziuri (სადისტრიბუციო კომპანია „მზიური“)" -> iki variant; legal_name da variantdır."""
+    """[(variant, bütöv_ad)]: "Mziuri (სადისტრიბუციო კომპანია „მზიური“)" -> bütöv ad + mötərizədəki variant; legal_name da."""
     out = []
     for n in (name,) + tuple(extra):
-        out += [v for v in re.split(r"[()/|]", n or "") if v.strip()]
+        parts = [v for v in re.split(r"[()/|]", n or "") if v.strip()]
+        out += [(v, len(parts) == 1) for v in parts]
     return out
 
 
-def _name_on_page(name, text, extra=()):
-    """Şirkətin adı səhifədə bütöv söz kimi varmı (hüquqi forma sözləri atılır: LLC, MMC, შპს ...)."""
-    t = norm(text)
-    for v in name_variants(name, extra):
-        words = norm(v).split()
+def _variant_on_page(v, whole, text):
+    for camel in (True, False):
+        t = norm(text, camel)
+        words = norm(v, camel).split()
         core = [w for w in words if w not in NAME_STOP and len(w) >= 2]
         key = [w for w in core if w not in NAME_GENERIC][:3]
+        gen = [w for w in core if w in NAME_GENERIC]
         if key:
-            # 4+ hərfli sözə 2 hərfə qədər hal şəkilçisi ("აიდ გრუპი" ~ "გრუპ", "Alfanın" yox, "Alfa-nın" -> "alfa nın")
-            if all(re.search(r" %s%s " % (re.escape(w), r"[^\W\d_]{0,2}" if len(w) >= 4 else ""), t) for w in key):
+            # gürcü sözünə 2 hərfə qədər hal şəkilçisi ("აიდ გრუპი" ~ "გრუპ"); latın/kiril sözləri bütöv ("Gold" ≠ "Golden")
+            pat = lambda w: r" %s%s " % (re.escape(w), r"[ა-ჿ]{0,2}" if re.search(r"[ა-ჿ]", w) and len(w) >= 4 else "")
+            if all(re.search(pat(w), t) for w in key) and (len(key) > 1 or not gen or not whole or any(" %s " % g in t for g in gen)):
                 return True
-        elif words and " %s " % " ".join(words) in t:
+        elif whole and words and " %s " % " ".join(words) in t:   # "Coffee Co": yalnız bütöv ad
             return True
     return False
 
 
-def brand_words(name, web, V, extra=()):
-    """E-poçt ünvanı/domeni şirkətə aiddirmi: saytın domen adı və addakı fərqləndirici sözlər (alfa-coffee.ge -> alfa)."""
-    ws = set()
-    for v in name_variants(name, extra):
-        ws.update(w for w in norm(v).split() if len(w) >= 2 and w not in NAME_STOP and w not in NAME_GENERIC)
-    host = V.registrable(V.host_of(web)) if web else ""
-    if host and "." in host and not re.fullmatch(r"[\d.]+", host):
-        ws.update(w for w in re.split(r"[-.]", host.split(".")[0]) if len(w) >= 3 and w not in NAME_GENERIC)
-    return ws
+def _name_on_page(name, text, extra=()):
+    """Şirkətin adı səhifədə bütöv söz kimi varmı (hüquqi forma sözləri atılır: LLC, MMC, შპს ...).
+    Tək fərqləndirici sözlü adda ("Royal Coffee") addakı ümumi sözlərdən biri də səhifədə olmalıdır."""
+    return any(_variant_on_page(v, whole, text) for v, whole in name_variants(name, extra))
 
 
 _TR = str.maketrans({"ə": "a", "ı": "i", "ş": "s", "ç": "c", "ğ": "g", "ö": "o", "ü": "u", "ა": "a", "ბ": "b", "გ": "g",
@@ -175,21 +193,89 @@ _TR = str.maketrans({"ə": "a", "ı": "i", "ş": "s", "ç": "c", "ğ": "g", "ö"
                      "ф": "f", "х": "kh", "ц": "ts", "ч": "ch", "ш": "sh", "щ": "sch", "ы": "y", "э": "e", "ю": "yu", "я": "ya"})
 
 
-def brand_in(words, s):
-    """Şirkət sözü ünvanda/domendə varmı (transliterasiya ilə: Əliyev ~ aliyev, ალფა ~ alfa); 2 hərfli söz yalnız bütöv hissə."""
+def _translits(w):
+    b = w.translate(_TR)
+    return {w, b, b.replace("kh", "x"), b.replace("f", "p"), w.replace("ə", "e").translate(_TR)}
+
+
+def brand_words(name, web, V, extra=()):
+    """Şirkətin fərqləndirici sözləri (adından) və saytın domen adı (alfa-coffee.ge -> "alfa-coffee")."""
+    ws = set()
+    for v, _ in name_variants(name, extra):
+        ws.update(w for w in norm(v).split() if len(w) >= 2 and w not in NAME_STOP and w not in NAME_GENERIC)
+    return ws
+
+
+def _name_concats(name, extra=()):
+    """"Alfa Coffee LLC" -> {"alfa", "alfacoffee", "alfacoffeellc"}: domen/ünvan çox vaxt adın birləşdirilmiş formasıdır."""
+    out = set()
+    for v, _ in name_variants(name, extra):
+        ws = norm(v).split()
+        for k in range(1, len(ws) + 1):
+            if all(w in NAME_GENERIC or w in NAME_STOP for w in ws[:k]):   # "Coffee Lab" -> "coffee" brend deyil
+                continue
+            for x in _translits("".join(ws[:k])):
+                out.add(x)
+    return {x for x in out if len(x) >= 2}
+
+
+def site_label(V, web):
+    host = V.registrable(V.host_of(web)) if web else ""
+    return "" if (not host or re.fullmatch(r"[\d.]+", host) or "." not in host) else host.split(".")[0]
+
+
+def brand_in(words, s, name="", web="", V=None, extra=()):
+    """Domen adı və ya ünvanın yerli hissəsi şirkətə aiddirmi: hissələrdən biri şirkətin fərqləndirici sözü (transliterasiya
+    ilə: Əliyev ~ aliyev/eliyev, ალფა ~ alfa), bütöv etiket adın birləşmiş forması və ya saytın domen adıdır.
+    Alt sətir uyğunluğu YOXDUR: "alfa" ≠ "alfabank"."""
     s = (s or "").lower()
-    parts = set(re.split(r"[-._+]", s))
+    parts = [p for p in re.split(r"[-._+]", s) if p]
+    flat = re.sub(r"[-._+\d]", "", s)
+    cands = set()
     for w in words:
-        for v in {w, w.translate(_TR), w.translate(_TR).replace("kh", "x"), w.translate(_TR).replace("f", "p")}:
-            if v in parts or (len(v) >= 4 and v in s):
-                return True
-    return False
+        cands |= _translits(w)
+    if any(p in cands for p in parts):
+        return True
+    if name and any(p in _name_concats(name, extra) for p in parts):   # instagram.com/alfacoffee.ge
+        return True
+    if name and flat in _name_concats(name, extra):
+        return True
+    lab = site_label(V, web) if V else ""
+    return bool(lab) and flat == re.sub(r"[-\d]", "", lab)
 
 
-def role_like(local):
-    return bool(ROLE_LOCAL.match(local) or GENERIC_LOCAL.match(local) or re.search(
-        r"(?i)sales|export|import|b2b|horeca|wholesale|purchas|procure|partner|order|dealer|distrib|trade|commercial|"
-        r"marketing|tender|supply|office|info|contact", local))
+ROLE_WORDS = {"info", "sale", "sales", "office", "contact", "contacts", "export", "import", "hello", "hi", "mail", "admin",
+              "support", "order", "orders", "purchase", "purchasing", "purchases", "procurement", "marketing", "partner",
+              "partners", "partnership", "b2b", "b2c", "trade", "service", "reception", "secretary", "hr", "career", "careers",
+              "jobs", "pr", "press", "media", "ofis", "satis", "satish", "elaqe", "biz", "business", "enquiry", "enquiries",
+              "inquiry", "inquiries", "general", "team", "kontakt", "zakaz", "post", "mailbox", "dealer", "dealers",
+              "distribution", "distributor", "wholesale", "commercial", "customer", "customers", "client", "clients", "help",
+              "desk", "tender", "tenders", "logistics", "supply", "finance", "accounting", "legal", "management", "board",
+              "secretariat", "noreply", "webmaster", "horeca", "retail", "production", "producer", "factory", "shop", "store",
+              "booking", "events", "event", "manager", "department", "dept", "export", "corporate", "corp", "welcome",
+              "company", "main", "feedback", "service", "services", "sklad", "opt", "optom", "torg", "hq", "headoffice"}
+PLACE_WORDS = {"tbilisi", "batumi", "kutaisi", "rustavi", "georgia", "geo", "ge", "baku", "baki", "ganja", "gence", "az",
+               "aze", "azerbaijan", "yerevan", "am", "tr", "istanbul", "ankara", "kz", "almaty", "astana", "ua", "kyiv", "ru",
+               "moscow", "eu", "us", "uk", "int", "global", "intl", "en", "ka", "office"}
+
+
+def role_like(local, name="", web="", V=None, extra=()):
+    """Rol/şöbə ünvanı: bütün hissələr rol sözü, yer adı, rəqəm və ya şirkətin brendidir, ən azı biri rol sözüdür.
+    "nino.sales@", "info.giorgi@", "hrant@" rol deyil (tanınmayan hissə ad ola bilər)."""
+    parts = [re.sub(r"\d+$", "", p) for p in re.split(r"[._+-]", (local or "").lower()) if p]
+    parts = [p for p in parts if p]
+    if not parts:
+        return False
+    bw = brand_words(name, web, V, extra) if name else set()
+    has_role, ok = False, True
+    for p in parts:
+        if p in ROLE_WORDS or any(p == a + b for a in ROLE_WORDS for b in ROLE_WORDS if len(a + b) == len(p)):
+            has_role = True
+        elif p in PLACE_WORDS or (name and brand_in(bw, p, name, web, V, extra)):
+            continue
+        else:
+            ok = False
+    return has_role and ok
 
 
 def site_key(V, web):
@@ -263,9 +349,47 @@ def best_email(good, people, kind=False):
 
 
 CONTACT_KEYS = {"name", "position", "source_url", "quote", "email", "email_source_url"}
-PHONE_RE = re.compile(r"(?<![\w/=.-])\+?\d[\d ()-]{6,}\d(?![\w/])")
-SOCIAL_URL = re.compile(r"(?i)instagram\.com|facebook\.com/(?!.*(?:page|pg)/)|fb\.com|t\.me/|wa\.me/|whatsapp|linkedin\.com/in/|tiktok\.com|vk\.com")
-SOCIAL_RE = re.compile(r"(?i)(?<![\w.])@[a-z0-9_.]{3,}\b|instagram|whatsapp|telegram|t\.me/|wa\.me/|linkedin\.com/in/|tiktok|viber")
+PERSONAL_KEY = re.compile(r"(?i)phone|mobile|tel\b|telefon|cell|whatsapp|viber|telegram|skype|signal|instagram|facebook|linkedin|"
+                          r"tiktok|twitter|social|home_?address|birth|passport|personal")
+PHONE_RE = re.compile(r"(?<![\w/=.-])\+?\d[\d\s.()\u00a0\u2009\u202f-]{6,}\d(?![\w/])")
+SOCIAL_LINK = re.compile(r"(?i)(?:https?://)?(?:www\.|m\.)?(facebook|fb|instagram|tiktok|vk|twitter|x|linkedin)\.(?:com|me)/((?:in/|company/)?[\w.%-]+)")
+MESSENGER = re.compile(r"(?i)\b(?:whatsapp|wa\.me|viber|telegram|t\.me|skype|signal|imo)\b")
+HANDLE = re.compile(r"(?<![\w.@])@([a-z0-9_.]{3,})\b", re.I)
+
+
+def codes_of(s):
+    """Şirkət kodları (ს/კ, VÖEN, ИНН): 9-12 rəqəmli bütöv ədədlər."""
+    return set(re.findall(r"(?<!\d)\d{9,12}(?!\d)", s or ""))
+
+
+def personal_in_text(txt, name, web, V, alt, bw):
+    """Sərbəst mətndə fiziki şəxsin telefonu, sosial hesabı və ya şəxsi e-poçtu (şirkətin öz səhifəsi/rol ünvanı olar)."""
+    if not txt:
+        return ""
+    for m in EMAIL_RE.finditer(txt):
+        loc, dm = m.group().lower().split("@", 1)
+        if not (role_like(loc, name, web, V, alt) or re.sub(r"[._+\d-]", "", loc) in _name_concats(name, alt)):
+            return "şəxsi ola biləcək e-poçt %s" % m.group()
+    t = EMAIL_RE.sub(" ", txt)
+    for m in SOCIAL_LINK.finditer(t):
+        net, h = m.group(1).lower(), m.group(2).lower()
+        if h.startswith("in/") or not (h.startswith("company/") or brand_in(bw, h.split("/")[-1], name, web, V, alt)):
+            return "sosial hesab %s" % m.group()
+    t = SOCIAL_LINK.sub(" ", re.sub(r"(?i)https?://\S+", " ", t))
+    if MESSENGER.search(t):
+        return "messencer (%s)" % MESSENGER.search(t).group()
+    for m in HANDLE.finditer(t):
+        if not brand_in(bw, m.group(1), name, web, V, alt):
+            return "sosial hesab @%s" % m.group(1)
+    for m in PHONE_RE.finditer(t):
+        g = m.group().strip()
+        digits = re.sub(r"\D", "", g)
+        if len(digits) < 7 or re.fullmatch(r"\d{4}\s*[-–]\s*\d{4}", g):   # il aralığı
+            continue
+        if not g.startswith("+") and len(re.findall(r"[\s.()\u00a0\u2009\u202f-]+", g)) < 2:   # ს/კ 405176973 kimi kod
+            continue
+        return "telefon %s" % g
+    return ""
 
 
 def check_leads(R, V, doc, csv_path):
@@ -303,7 +427,10 @@ def check_leads(R, V, doc, csv_path):
             ls = ld.get("legal_name_source") if isinstance(ld.get("legal_name_source"), dict) else {}
             lu, lq = _s(ls.get("source_url")), _s(ls.get("quote"))
             web0 = _s(ld.get("website"))
-            if not (lu and lq):
+            if not LEGAL_FORM.search(" " + _s(ld.get("legal_name")) + " "):
+                R.bad("HÜQUQİ AD DEYİL: lead %s (legal_name \"%s\"): hüquqi forma (შპს, სს, LLC, MMC, ООО ...) ilə reyestrdəki ad "
+                      "olmalıdır" % (_s(ld.get("id")) or i, _s(ld.get("legal_name"))))
+            elif not (lu and lq):
                 R.bad("HÜQUQİ AD ƏSASLANDIRILMAYIB: lead %s (legal_name \"%s\"): şirkətin öz saytında (şərtlər, rekvizitlər, "
                       "footer) hüquqi adı göstərən legal_name_source {source_url, quote} lazımdır" % (_s(ld.get("id")) or i, _s(ld.get("legal_name"))))
             elif not (re.match(r"(?i)^https?://", web0) and on_site(V, lu, web0)):
@@ -332,7 +459,7 @@ def check_leads(R, V, doc, csv_path):
             if key in seen_dom:
                 R.bad("LEAD TƏKRARLANIR: %s və %s eyni sayt (%s)" % (lab, seen_dom[key], key))
             seen_dom[key] = lab
-        nk = (norm(name).strip(), _s(ld.get("country")).upper())
+        nk = (" ".join(w for w in norm(name).split() if w not in NAME_STOP), _s(ld.get("country")).upper())
         if nk[0] and nk in seen_name:
             R.bad("LEAD TƏKRARLANIR: %s və %s eyni ad və ölkə (fərqli saytlar: filialdırsa birini saxla, "
                   "fərqli şirkətdirsə adı dəqiqləşdir)" % (lab, seen_name[nk]))
@@ -398,7 +525,8 @@ def check_leads(R, V, doc, csv_path):
             local = addr.split("@", 1)[0]
             personal = is_personal(addr)
             bw = brand_words(name, web, V, alt)
-            company_dom = V.registrable(edom) == dom or (edom not in FREEMAIL and brand_in(bw, V.registrable(edom).split(".")[0]))
+            edom_label = V.registrable(edom).split(".")[0]
+            company_dom = V.registrable(edom) == dom or (edom not in FREEMAIL and brand_in(bw, edom_label, name, web, V, alt))
             if not own_page and company_dom and V.registrable(V.host_of(url)) == V.registrable(edom):
                 own_page = True   # şirkətin ikinci domeni (meama.ge saytı, production.meama.com səhifəsində @meama.com)
             if not own_page:
@@ -406,18 +534,20 @@ def check_leads(R, V, doc, csv_path):
                 if name and V.registrable(edom) != dom and not _name_on_page(name, text, alt):
                     R.bad("E-POÇT BAŞQA ŞİRKƏTƏ AİDDİR: %s, %s səhifəsində \"%s\" adı yoxdur" % (el, url, name))
                     return False
-                edom_label = V.registrable(edom).split(".")[0]
-                dom_ok = V.registrable(edom) == dom or brand_in(bw, edom_label)
+                dom_ok = company_dom
                 if edom not in FREEMAIL and not dom_ok:
                     R.bad("E-POÇT BAŞQA ŞİRKƏTƏ AİDDİR: %s, %s ünvanının domeni şirkətin saytı/adı ilə uyğun gəlmir (%s səhifəsində "
                           "başqa şirkətin ünvanı ola bilər)" % (el, addr, V.host_of(url)))
                     return False
-                brand_local = brand_in(bw, local)
+                lparts = [p for p in re.split(r"[._+-]", local) if p and not p.isdigit()]
+                brand_local = brand_in(bw, local, name, web, V, alt) and all(
+                    brand_in(bw, p, name, web, V, alt) or p in PLACE_WORDS or p in NAME_GENERIC for p in lparts) \
+                    or re.sub(r"[._+\d-]", "", local) in _name_concats(name, alt)
                 if edom in FREEMAIL and not brand_local:
                     R.bad("E-POÇT BAŞQA ŞİRKƏTƏ AİDDİR: %s, pulsuz poçt ünvanı %s üçüncü tərəf səhifəsində şirkətin adını "
                           "daşımır (şəxsi ünvan ola bilər)" % (el, addr))
                     return False
-                if not official and not (role_like(local) or brand_local):
+                if not official and not (role_like(local, name, web, V, alt) or brand_local):
                     R.bad("ŞƏXSƏ BAĞLI E-POÇT ÜÇÜNCÜ TƏRƏF SAYTINDAN: %s (%s, %s). Şəxsi ünvan yalnız şirkətin öz saytından və ya "
                           "rəsmi reyestrdən götürülə bilər; şirkətin ümumi ünvanını (info@, sales@) tap" % (el, addr, V.host_of(url)))
                     return False
@@ -471,8 +601,7 @@ def check_leads(R, V, doc, csv_path):
             if not V.quote_in_text(q, text):
                 R.bad("ƏLAQƏ ŞƏXSİ SİTATI SƏHİFƏDƏ YOXDUR: %s, \"%s\" (%s)" % (el, q[:80], url))
                 continue
-            npn = norm(pn).strip()
-            if not npn or " %s " % npn not in norm(q) or " %s " % npn not in norm(text):
+            if not norm(pn).strip() or not phrase_in(pn, q) or not phrase_in(pn, text):
                 R.bad("ƏLAQƏ ŞƏXSİNİN ADI SİTATDA YOXDUR: %s (\"%s\"; ad sitatda və səhifədə bütöv yazılmalıdır)" % (el, pn))
                 continue
             own_page = bool(dom) and on_site(V, url, web)
@@ -522,17 +651,29 @@ def check_leads(R, V, doc, csv_path):
                     R.bad("REYESTR SƏHİFƏSİ AÇILMADI: %s, %s (%s %s)" % (rl, ru, st_, note))
                 elif not V.quote_in_text(rq, text):
                     R.bad("REYESTR SİTATI SƏHİFƏDƏ YOXDUR: %s, \"%s\"" % (rl, rq[:80]))
-                elif not (_name_on_page(name, rq, alt)):
-                    R.bad("REYESTR QEYDİ BAŞQA ŞİRKƏTƏ AİDDİR: %s, sitatda \"%s\" adı yoxdur (reyestrdəki adı legal_name-ə yaz)" % (rl, name))
+                elif not (phrase_in(alt[0], rq) if alt else _name_on_page(name, rq)):
+                    R.bad("REYESTR QEYDİ BAŞQA ŞİRKƏTƏ AİDDİR: %s, sitatda \"%s\" adı bütöv yoxdur (reyestrdəki adı legal_name-ə yaz)"
+                          % (rl, alt[0] if alt else name))
+                elif codes_of(rq) and codes_of(_s((ld.get("legal_name_source") or {}).get("quote"))) and \
+                        not codes_of(rq) & codes_of(_s((ld.get("legal_name_source") or {}).get("quote"))):
+                    R.bad("REYESTR KODU UYĞUN GƏLMİR: %s (saytda %s, reyestrdə %s): başqa şirkətin sətri" % (
+                        rl, ", ".join(sorted(codes_of(_s(ld["legal_name_source"].get("quote"))))), ", ".join(sorted(codes_of(rq)))))
+                elif re.search(r"(?i)შეჩერებულია|გაუქმებულია|ლიკვიდირ|ლიკვიდაც|ləğv|dayandırıl|ликвидир|прекращ|liquidat|"
+                               r"dissolved|struck off|inactive|suspended", rq):
+                    R.bad("REYESTRDƏ AKTİV DEYİL: %s — \"%s\". Fəaliyyəti dayandırılmış/ləğv edilmiş şirkəti excluded-ə köçür" % (rl, rq[:120]))
                 else:
                     reg_ok = (ru, rq)
-                    if re.search(r"(?i)შეჩერებულია|გაუქმებულია|ლიკვიდაც|ləğv|dayandırıl|ликвидир|прекращ|liquidat|dissolved|struck off|inactive|suspended", rq):
-                        st["flags"].append("%s: reyestrdə aktiv deyil — \"%s\"" % (name or lab, rq[:120]))
-        cn = EMAIL_RE.sub(" ", _s(ld.get("contact_note")))
-        cn = re.sub(r"(?i)https?://\S+", lambda m: " " if not SOCIAL_URL.search(m.group()) else m.group(), cn)
-        if PHONE_RE.search(cn) or SOCIAL_RE.search(cn):
-            R.bad("CONTACT_NOTE-DA TELEFON VƏ YA SOSİAL HESAB: %s. Fiziki şəxsin telefonu/sosial hesabı toplanmır; "
-                  "qeyddə yalnız səbəb və əlaqə formasının linki olsun" % lab)
+        bad_keys = sorted(k for k in ld if PERSONAL_KEY.search(str(k)))
+        if bad_keys:
+            R.bad("LEAD-DƏ ŞƏXSİ MƏLUMAT SAHƏSİ: %s (%s). Fiziki şəxsin telefonu/sosial hesabı toplanmır" % (lab, ", ".join(bad_keys)))
+        bw = brand_words(name, web, V, alt)
+        free = [("contact_note", _s(ld.get("contact_note"))), ("role", _s(ld.get("role")))] + \
+               [("əlaqə şəxsinin vəzifəsi", _s(c.get("position"))) for c in cts if isinstance(c, dict)]
+        for fld, txt in free:
+            why = personal_in_text(txt, name, web, V, alt, bw)
+            if why:
+                R.bad("%s-DA ŞƏXSİ MƏLUMAT: %s (%s). Fiziki şəxsin telefonu, sosial hesabı, şəxsi e-poçtu toplanmır; qeyddə yalnız "
+                      "səbəb, şirkətin rol ünvanı və ya əlaqə formasının linki olsun" % (fld.upper(), lab, why))
         rows.append({"id": lid, "name": name, "country": _s(ld.get("country")), "role": _s(ld.get("role")), "website": web,
                      "criteria_met": "%d/%d" % (len(met), len(cids)), "criteria": "; ".join(cids[c] for c in sorted(met)),
                      "emails": "; ".join(a for a, _ in good), "email_sources": "; ".join(u for _, u in good),

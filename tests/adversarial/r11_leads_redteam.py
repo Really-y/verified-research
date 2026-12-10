@@ -228,8 +228,8 @@ page("/px/glue-team.html", html("<div><h3>Nino Beridze</h3><span>Founder &amp; G
 TL("r130_name_tag_glue", [dict(LP, contact_note="yalnız forma", contacts=[{"name": "Nino Beridze", "position": "təsisçi", "source_url": "http://alfa.ge/px/glue-team.html",
                                               "quote": "Nino BeridzeFounder & General Director"}])], proxy=True,
    note="HTML yapışığı 'BeridzeFounder': ad bütöv söz sayılmalıdır (BB Company)")
-page("/px/prod.html", html("<p>Private label inquiries: production@alfagroup.com</p>"))
-TL("r131_second_company_domain", [dict(LP, name="Alfa", emails=em("production@alfagroup.com", "http://production.alfagroup.com/px/prod.html"))],
+page("/px/prod.html", html("<p>Private label inquiries: production@alfa.com</p>"))
+TL("r131_second_company_domain", [dict(LP, name="Alfa", emails=em("production@alfa.com", "http://production.alfa.com/px/prod.html"))],
    proxy=True, note="şirkətin ikinci domeni (MEAMA: meama.ge saytı, production.meama.com)")
 page("/px/sister.html", html("<p>Contacts: info@alfa.ge, +995 32 2 00 00 00</p>"))
 TL("r132_own_domain_email_on_sister_site", [dict(LP, emails=em("info@alfa.ge", "http://karmen-sister.ge/px/sister.html"))],
