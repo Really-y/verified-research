@@ -151,7 +151,7 @@ def lead_table(leads_doc, lang="az"):
 
 def best_email(good, people, kind=False):
     """Ən dəyərli ünvan: adlı əlaqə şəxsinin e-poçtu > şöbə (sales@, b2b@) > ümumi (info@)."""
-    cand = [(0, p[2], "personal") for p in people if p[2]] + \
+    cand = [(0, p[2], email_kind(p[2])) for p in people if p[2]] + \
            [({"personal": 0, "department": 1, "generic": 2}[email_kind(a)], a, email_kind(a)) for a, _ in good]
     if not cand:
         return ""
