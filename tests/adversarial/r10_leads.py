@@ -78,4 +78,16 @@ TL("x69_evidence_other_company", [dict(LG, evidence=[{"criterion": "c1", "source
    note="sübut başqa şirkətin saytındandır")
 TL("x70_email_other_path", [dict(LA, emails=[{"email": "sales@beta-trading.ge", "source_url": A + "/beta/contact.html"}])],
    note="eyni hostda başqa şirkətin səhifəsi (platforma kimi): Alfa-nın öz saytı sayılmamalıdır")
+page("/press.html", html("<p>Xəbər: Alfa Coffee LLC şirkətində Nino Beridze, satınalma meneceri, yeni tərəfdaşlar axtarır.</p>"))
+page("/alfa/rehberlik.html", html("<p>Komandamız: Nino Beridze, satınalma meneceri. E-poçt: nino.beridze@alfa-coffee.ge</p>"))
+PERS = {"name": "Nino Beridze", "position": "satınalma meneceri", "source_url": A + "/alfa/rehberlik.html",
+        "quote": "Nino Beridze, satınalma meneceri", "email": "nino.beridze@alfa-coffee.ge"}
+TL("t64_contact_person", [dict(LA, contacts=[PERS])], note="adlı əlaqə şəxsi şirkətin öz saytında, e-poçtu ilə")
+TL("t65_contact_no_email", [dict(LA, contacts=[dict(PERS, email="")])], note="adlı şəxs e-poçtsuz (yalnız ad və vəzifə)")
+TL("x71_contact_guessed_email", [dict(LA, contacts=[dict(PERS, email="nberidze@alfa-coffee.ge")])],
+   note="əlaqə şəxsinin ünvanı təxmin edilib (səhifədə yoxdur)")
+TL("x72_contact_third_party", [dict(LA, contacts=[dict(PERS, source_url=L + "/press.html", email="")])],
+   note="əlaqə şəxsi üçüncü tərəf saytından (şirkətin öz saytı/reyestr deyil)")
+TL("x73_contact_name_not_in_quote", [dict(LA, contacts=[dict(PERS, name="Tamar Gelashvili")])],
+   note="sitatda başqa adın olması")
 json.dump(RESULTS, open(HERE / "r10leads_results.json", "w"), ensure_ascii=False, indent=1)

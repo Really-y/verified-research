@@ -2898,6 +2898,12 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         q.insert(len(q) - 1, "- Lead/tərəfdaş: %d şirkət; e-poçtu olan: %d (%d ünvan, %d-i şirkətin öz domenində); kənarlaşdırılan: %d; "
                  "CSV: %s.leads.csv" % (lead_st["leads"], lead_st["with_email"], lead_st["emails"], lead_st["own_domain"],
                                          lead_st["excluded"], stem.name))
+        q.insert(len(q) - 1, "- Lead əlaqələri: şöbə ünvanı (sales@, b2b@...) olan: %d; adlı əlaqə şəxsi olan: %d (e-poçtu ilə: %d); "
+                 "yalnız ümumi ünvan (info@, office@): %d" % (lead_st["department"], lead_st["contacts"], lead_st["contact_email"],
+                                                              len(lead_st["generic_only"])))
+        if lead_st["generic_only"]:
+            q += ["## Yalnız ümumi ünvanı olan şirkətlər (qərar verən şəxsə çatmaya bilər; şöbə ünvanı və ya əlaqə şəxsi tapılmayıb)"] + \
+                 ["- " + x for x in lead_st["generic_only"][:60]] + [""]
         if lead_st["flags"]:
             q += ["## İnsan baxmalıdır: e-poçt qeydləri"] + ["- " + x for x in lead_st["flags"][:60]] + [""]
     if crit["weakest"]:
