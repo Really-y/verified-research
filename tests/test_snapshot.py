@@ -13,3 +13,16 @@ assert "https://x.az/ok" in V.SNAP_USED
 V.LIVE = True; V.fetch_snap("https://x.az/ok"); assert len(calls) == 2, "--live şəbəkəyə getməli idi"
 V.LIVE = False; V.fetch_snap("https://x.az/no"); V.fetch_snap("https://x.az/no"); assert len(calls) == 4, "403 arxivlənməməli idi"
 print("səhifə arxivi: OK")
+
+# canlı yoxlamada sayt 5xx qaytarırsa, araşdırma zamanı saxlanmış nüsxə işlənir (ok-archive); 404 isə nüsxə ilə gizlədilmir
+import tempfile as _tf, gzip as _gz, json as _js
+V.SNAP_DIR = Path(_tf.mkdtemp()); V.LIVE = True; V.SNAP_USED.clear()
+for _u in ("https://down.example/a", "https://gone.example/b"):
+    V.SNAP_DIR.mkdir(parents=True, exist_ok=True)
+    V.snap_path(_u).write_bytes(_gz.compress(_js.dumps({"url": _u, "fetched": V.today().isoformat(), "status": 200, "note": "", "text": "Turnover 2 327.1", "raw": "", "final": None}).encode()))
+_orig = V.fetch
+V.fetch = lambda u: (502, "", "HTTP 502", "") if "down" in u else (404, "", "HTTP 404", "")
+assert V.fetch_snap("https://down.example/a")[1] == "Turnover 2 327.1" and "https://down.example/a" in V.SNAP_USED
+assert V.fetch_snap("https://gone.example/b")[0] == 404
+V.fetch = _orig
+print("snapshot 5xx fallback: OK")

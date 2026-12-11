@@ -710,6 +710,15 @@ def fetch_snap(url):
         except Exception:   # pozuq və ya obyekt olmayan arxiv faylı: canlı yüklə
             pass
     r = fetch(url)
+    if LIVE and SNAP_DIR is not None and (r[0] == 0 or r[0] >= 500):
+        # sayt müvəqqəti cavab vermir (real sessiya: eeas.europa.eu 502): araşdırma zamanı saxlanmış nüsxə ilə yoxla, "ok-archive" kimi işarələ
+        try:
+            d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
+            if (today() - datetime.date.fromisoformat(d["fetched"])).days <= SNAP_MAX_DAYS:
+                SNAP_USED[url] = d["fetched"]
+                return d["status"], d["text"], d["note"], d["raw"]
+        except Exception:
+            pass
     if SNAP_DIR is not None and r[0] == 200 and not r[2]:
         try:
             SNAP_DIR.mkdir(parents=True, exist_ok=True)
@@ -721,6 +730,7 @@ def fetch_snap(url):
     return r
 
 
+WAYBACK_DIRECT = True
 ARCHIVE_STATUSES = (0, 404, 410, 500, 502, 503, 504, 522, 523, 524)   # silinib/cavab vermir; 401/403/429/202 bloklamadır, arxivlə yan keçilmir
 
 
@@ -728,7 +738,7 @@ def wayback_snapshot(url):
     """Silinmiş və ya cavab verməyən səhifənin Internet Archive nüsxəsi: (dəqiq arxiv URL-i, status, mətn, qeyd, xam) və ya None.
     "id_" forması arxivin öz panelini yox, orijinal səhifəni qaytarır; yönləndirmədən sonrakı URL nüsxənin tarixini daşıyır."""
     alias = "https://web.archive.org/web/%did_/%s" % (today().year, url)
-    st, text, note, raw = fetch_snap(alias)
+    st, text, note, raw = fetch_snap(alias) if not WAYBACK_DIRECT else _fetch_once(alias, timeout=20)   # tək cəhd: arxiv bağlantını kəsəndə agent dəqiqələrlə gözləyirdi
     if st != 200 or note or not text.strip():
         return None
     exact = RESOLVED.get(alias, alias)
