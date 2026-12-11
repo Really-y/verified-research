@@ -476,4 +476,4 @@ Nəticə: 3/3 sessiya ilk dəfə yoxlamadan tam keçdi. Fable-ın təxmin etdiyi
 - 6 bölmə `partial`; hamısında 3–4 axtarış dili (gürcü, rus, ingilis, bəzən azərbaycan) və 2 konkret axtarış yeri; `{{gaps}}` cədvəli hesabatda göründü.
 - Internet Archive nüsxəsi istifadə olunmadı (bu bulud mühitində web.archive.org bağlantını kəsir).
 - Sessiya sonunda yoxlama UĞURSUZ idi: bir faktın mənbəyi (eeas.europa.eu) son yoxlamada 502 qaytardı. Düzəliş: canlı yoxlamada 5xx/bağlantı xətası olarsa, araşdırma zamanı saxlanmış nüsxə ilə yoxlanır (marker `ok-archive`); 404 gizlədilmir. Eyni hesabat yenidən yoxlananda: 62/62, 0 problem.
-- Fable-ın tapdığı arxiv sorğusunun uzun gözləməsi: arxivə tək, 20 saniyəlik cəhd.
+- Arxiv sorğusu bağlantı kəsiləndə dəqiqələrlə gözləyirdi: indi tək, 20 saniyəlik cəhd.
