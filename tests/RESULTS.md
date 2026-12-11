@@ -469,3 +469,11 @@ Təmiz konfiqurasiya (`tests/eval/session.sh`: qlobal hook/plugin yoxdur), dondu
 | əvvəlki (köhnə memarlıq) | 3/3 | | 10,73 | 59 | 0,18 | |
 
 Nəticə: 3/3 sessiya ilk dəfə yoxlamadan tam keçdi. Fable-ın təxmin etdiyi ~20% qənaət **ölçülmədi**: orta xərc 18,87 USD, əvvəlkindən (14,34) yüksəkdir. Tapıntı başına xərc təxminən dəyişməyib (0,16–0,24): xərci tapıntı sayı (87–105) və yoxlamadan keçmək üçün düzəliş dövrələri artırır. Xərcin 95%-i Opus keş oxumasıdır (22–35 mln token). n=3, səpələnmə böyükdür (17–22 USD).
+
+## Çoxdilli axtarış, boşluqlar cədvəli, arxiv: 1 real ge_market sessiyası (2026-12-11)
+
+- Qızıl rəqəmlər 3/3; 73 tapıntı, hesabatda 62 fakt; 15,20 USD; 27 dəq.
+- 6 bölmə `partial`; hamısında 3–4 axtarış dili (gürcü, rus, ingilis, bəzən azərbaycan) və 2 konkret axtarış yeri; `{{gaps}}` cədvəli hesabatda göründü.
+- Internet Archive nüsxəsi istifadə olunmadı (bu bulud mühitində web.archive.org bağlantını kəsir).
+- Sessiya sonunda yoxlama UĞURSUZ idi: bir faktın mənbəyi (eeas.europa.eu) son yoxlamada 502 qaytardı. Düzəliş: canlı yoxlamada 5xx/bağlantı xətası olarsa, araşdırma zamanı saxlanmış nüsxə ilə yoxlanır (marker `ok-archive`); 404 gizlədilmir. Eyni hesabat yenidən yoxlananda: 62/62, 0 problem.
+- Fable-ın tapdığı arxiv sorğusunun uzun gözləməsi: arxivə tək, 20 saniyəlik cəhd.

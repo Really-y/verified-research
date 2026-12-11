@@ -10,7 +10,7 @@ def fake(url):
         V.RESOLVED[url] = "https://web.archive.org/web/20250314101010id_/https://x.gov/stat"
         return 200, "Turnover 2 327.1", "", ""
     return 404, "", "HTTP 404", ""
-V.fetch_snap = fake
+V.fetch_snap = fake; V.WAYBACK_DIRECT = False
 r = V.wayback_snapshot("https://x.gov/stat")
 assert r and r[0] == "https://web.archive.org/web/20250314101010id_/https://x.gov/stat" and r[2] == "Turnover 2 327.1", r
 assert V.wayback_date(r[0]) == "2025-03-14"
