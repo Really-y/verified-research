@@ -53,13 +53,7 @@ Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır 
 
 Kompüterinizdə [SearXNG](https://github.com/searxng/searxng) işləyəndə hər sorğu Yandex, Bing, DuckDuckGo, Naver və regional motorlara da gedir (API açarı lazım deyil). Sınaqda gürcü, rus və ingilis dilində 3 sorğu 90 saytdan 127 fərqli səhifə verdi. SearXNG olmadan plugin yalnız Claude-un daxili axtarışından istifadə edir.
 
-[Docker](https://docs.docker.com/get-docker/) lazımdır. Bir dəfə qurun:
-
-```bash
-python3 ./verified-research/scripts/searxng_setup.py
-```
-
-və ya Claude-a yazın: *"verified-research üçün SearXNG-ni qur"*. Konteyner Docker ilə birlikdə özü başlayır; dayanıbsa, plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Yoxlama: `python3 ./verified-research/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
+**Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./verified-research/scripts/searxng_setup.py`. Yoxlama: `python3 ./verified-research/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
 
 ## Tələblər
 

@@ -8,7 +8,7 @@
 python3 /yol/verified-research/scripts/searxng_setup.py
 ```
 
-Skript ayarları `~/.config/verified-research/searxng/settings.yml`-ə yazır (təsadüfi `secret_key` ilə) və aşağıdakı Docker əmrini işə salır. Plugin hər Claude Code seansının əvvəlində dayanmış `searxng` konteynerini özü başladır (`scripts/searxng_autostart.py`; heç nə quraşdırmır).
+Adətən bunu agent özü ilk araşdırmada işlədir. Skript ayarları `~/.config/verified-research/searxng/settings.yml`-ə yazır (təsadüfi `secret_key` ilə); Docker varsa aşağıdakı konteyneri qurur, yoxdursa SearXNG-ni GitHub-dan yükləyib `~/.local/share/verified-research/searxng/venv`-də quraşdırır (Windows-da `%LOCALAPPDATA%`) və fon prosesi kimi işə salır. İmtina: `VERIFIED_RESEARCH_SEARXNG=off`. Plugin hər Claude Code seansının əvvəlində dayanmış `searxng` konteynerini özü başladır (`scripts/searxng_autostart.py`; heç nə quraşdırmır).
 
 ## Quraşdırma (Docker, əl ilə)
 
