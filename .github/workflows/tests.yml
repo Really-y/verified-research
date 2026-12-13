@@ -14,8 +14,10 @@ jobs:
     container: python:${{ matrix.python }}-slim
     steps:
       - uses: actions/checkout@v4
-      - name: Install Python deps
-        run: pip install pypdf reportlab
+      - name: Install Python deps and a font with Azerbaijani letters (test PDFs need it)
+        run: |
+          apt-get update -qq && apt-get install -y -qq fonts-dejavu-core >/dev/null
+          pip install pypdf reportlab
       - name: Script, hook and adversarial tests
         run: bash tests/run_tests.sh
   validate:
