@@ -20,3 +20,8 @@ assert A.main() == 0 and calls == [] and started == []                          
 S.os.environ["VERIFIED_RESEARCH_SEARXNG"] = "off"; S.venv_python = lambda: Path(__file__)
 assert A.main() == 0 and started == []                                             # imtina
 print("searxng autostart: OK")
+import os, importlib
+import searx_search as X
+os.environ["VERIFIED_RESEARCH_SEARXNG"] = "off"; os.environ["SEARXNG_URL"] = "http://127.0.0.1:1"
+assert X.resolve_base() is None   # imtina SEARXNG_URL-dən də güclüdür
+print("searxng opt-out: OK")

@@ -50,6 +50,8 @@ DEFAULT_URL = "http://127.0.0.1:8888"   # docs/searxng.md-dəki Docker əmrinin 
 def resolve_base():
     """İş qovluğunun .env-i, sonra mühit dəyişəni, sonra standart yerli ünvan (cavab verirsə). Hər araşdırma qovluğuna .env yazmaq lazım olmasın."""
     load_env()
+    if os.environ.get("VERIFIED_RESEARCH_SEARXNG", "").lower() in ("off", "0", "no"):
+        return None   # istifadəçi imtina edib
     base = os.environ.get("SEARXNG_URL")
     if base:
         return base.rstrip("/")
@@ -145,4 +147,4 @@ def main():
 
 
 if __name__ == "__main__":
-    main()
+    sys.exit(main())
