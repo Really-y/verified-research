@@ -10,12 +10,10 @@ jobs:
     timeout-minutes: 20
     strategy:
       matrix:
-        python: ["3.9", "3.12"]
+        python: ["3.9", "3.13"]   # 3.9: README-dəki minimum; runner-də artıq yoxdur, rəsmi Docker obrazı işlədilir
+    container: python:${{ matrix.python }}-slim
     steps:
       - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
-        with:
-          python-version: ${{ matrix.python }}
       - name: Install Python deps
         run: pip install pypdf reportlab
       - name: Script, hook and adversarial tests
