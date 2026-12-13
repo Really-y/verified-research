@@ -105,6 +105,17 @@ check unsourced   1 "CƏDVƏL SƏTRİNDƏ MƏNBƏ LİNKİ YOXDUR"
 check mismatch    1 "RƏQƏM SİTATDA YOXDUR"
 check badestimate 1 "TƏXMİN ƏSASSIZDIR"
 check nofindings  1 "TAPINTI FAYLI YOXDUR"
+# rəsmi API cavabı (World Bank JSON): sitat oxunaqlı sətirdən götürülür, rəqəm ölkə və illə bir yerdədir
+cp "$ROOT/tests/fixtures/api/wb.json" site/wb.json
+cat > reports/api.findings.json << EOF
+[{"indicator":"ÜDM (cari ABŞ dolları)","value":"34189423333.141","unit":"ABŞ dolları","period":"2024","country":"GE","source_url":"$B/wb.json","quote":"Georgia (GEO) | GDP (current US\$) [NY.GDP.MKTP.CD] | 2024 | 34189423333.141","type":"fact","source_tier":2,"tier_reason":"Dünya Bankı","key":true}]
+EOF
+printf '# ÜDM\n\nTarix: 2026-11-25\n\n## Xülasə\n2024-cü ildə ÜDM 34189423333.141 ABŞ dolları olub.\n\n## Əsas rəqəmlər\n| Göstərici | Dəyər | Dövr | Mənbə | Etibarlılıq |\n|---|---|---|---|---|\n| ÜDM | 34189423333.141 ABŞ dolları | 2024 | [Dünya Bankı](%s/wb.json) | yüksək |\n' "$B" > reports/api.md
+check api         0 "YOXLAMA KEÇDİ"
+# rəqəm başqa ilin etiketi ilə birləşdirilib: belə sətir səhifədə yoxdur
+sed 's/| 2024 | 34189423333.141"/| 2023 | 34189423333.141"/' reports/api.findings.json > reports/apiswap.findings.json
+cp reports/api.md reports/apiswap.md
+check apiswap     1 "SİTAT TAPILMADI"
 
 echo "--- hook_verify.py"
 hook() { echo "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$1\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?; }
@@ -186,6 +197,10 @@ python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 python3 "$ROOT/tests/test_fields.py" || FAIL=1
 python3 "$ROOT/tests/test_wayback.py" || FAIL=1
+python3 "$ROOT/tests/test_quality.py" || FAIL=1
+python3 "$ROOT/tests/test_api_lines.py" || FAIL=1
+python3 "$ROOT/tests/test_factcheck_cases.py" >/dev/null && echo "factcheck_cases: OK" || FAIL=1
+python3 "$ROOT/tests/test_critic_cases.py" >/dev/null && echo "critic_cases: OK" || FAIL=1
 python3 "$ROOT/tests/test_searxng.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
@@ -536,6 +551,24 @@ exp "əsas agent factcheck.json yazır: qəbz silinir" "$(fcw "")" 2
 check azmap 1 "FACT-CHECKER-DƏN DEYİL"
 exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
 check azmap 0 "YOXLAMA KEÇDİ"
+echo "--- imza açarına toxunuş: açar dəyişdirilir, köhnə qəbz etibarsız olur (müvəqqəti HOME, istifadəçinin açarına toxunulmur)"
+RHOME="$HOME"; export HOME="$W/home"; mkdir -p "$HOME"
+exp "fact-checker yazır (yeni açar)" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
+kt() { echo "$1" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?; }
+exp "adi skript əmri açara toxunmur" "$(kt '{"tool_name":"Bash","tool_input":{"command":"python3 /x/verified-research/scripts/fetch_text.py https://a"}}')" 0
+exp "skript məzmununda receipt.key sözü toxunuş deyil" "$(kt '{"tool_name":"Edit","tool_input":{"file_path":"/x/verify_report.py","old_string":"receipt.key","new_string":"y"}}')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
+exp "Bash ilə açarı oxumaq" "$(kt '{"tool_name":"Bash","tool_input":{"command":"cat ~/.claude/verified-*/r*"}}')" 2
+grep -q "Açar dəyişdirildi" "$W/err" && echo "KEÇDİ   səbəb Claude-a göstərilir" || { echo "UĞURSUZ səbəb yoxdur"; FAIL=1; }
+check azmap 1 "FACT-CHECKER-DƏN DEYİL"
+exp "fact-checker yenidən yazır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+exp "Read ilə açarı oxumaq" "$(kt '{"tool_name":"Read","tool_input":{"file_path":"'"$HOME"'/.claude/verified-research/receipt.key"}}')" 2
+check azmap 1 "FACT-CHECKER-DƏN DEYİL"
+exp "hesabatı Read ilə oxumaq yoxlama işə salmır" "$(kt '{"tool_name":"Read","tool_input":{"file_path":"'"$W"'/reports/fabricated.md"}}')" 0
+exp "fact-checker yenidən yazır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
+export HOME="$RHOME"
 echo "--- token rejimi məcburidir"
 grep -q "verified-research: test " reports/azmap.quality.md && echo "KEÇDİ   sınaq rejimi nəticəsi 'ok' deyil" || { echo "UĞURSUZ sınaq rejimi markeri"; FAIL=1; }
 for f in reports/azmap.*; do cp "$f" "reports/nosrc${f#reports/azmap}"; done; rm -f reports/nosrc.src.md

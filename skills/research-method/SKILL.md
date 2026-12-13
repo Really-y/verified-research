@@ -105,6 +105,7 @@ Sitat qaydaları:
 - Dəyəri sitatdakı kimi yaz: işarə (`-12,5`), aralıq (`5–7`), miqyas (sitatda "milyard"-dırsa hesabatda da "milyard"). Aralığın bir ucunu, tarixin hissəsini və ya səhifə nömrəsini dəyər kimi götürmə: skript rədd edir.
 - Rəqəm sitatın içində olmalıdır. Cədvəl sətri də sitat ola bilər, amma sətrin adı ilə birlikdə: sitatda rəqəmin nəyə aid olduğunu göstərən ən azı bir söz olmalıdır (yalnız `13.9 14.4 12.6` rədd edilir). Sitat ədədin ortasından başlaya və ya bitə bilməz.
 - PDF-dən sitat götürəndə çıxarılmış mətndən götür: sətir sonu defisləri itə bilər.
+- **Rəsmi API-lər üstündür** (Dünya Bankı, Eurostat, UN Comtrade; URL nümunələri `source-map/references/global.md`-dədir): eyni rəqəm üçün veb səhifə əvəzinə API URL-ini mənbə et. `fetch_text.py` API cavabını hər müşahidə üçün bir sətrə çevirir (`Georgia (GEO) | GDP (current US$) [NY.GDP.MKTP.CD] | 2024 | 34189423333.141`); sitatı həmin sətirdən götür ki, ölkə, göstərici və dövr rəqəmlə bir yerdə yoxlansın. Dəyəri sətirdəki kimi yaz (`34189423333.141`), vahidi və miqyası sətirdəki etiketdən al (`million euro`).
 - JavaScript ilə yüklənən səhifədə sitat tapılmaya bilər; statik səhifə, PDF və ya API variantını axtar.
 
 ## Yoxlama

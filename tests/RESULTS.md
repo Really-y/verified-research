@@ -1,5 +1,32 @@
 # Sınaq nəticələri
 
+## 2026-12-13, keyfiyyət planı (v0.6.24): ölçü, rəsmi API-lər, agent dəstləri
+
+Təkliflər müstəqil Fable rəyindən keçdi. Onun hökmü: rəqəmlərin dəqiqliyi artıq sübut olunub; ölçülməyən hissə araşdırmanın keyfiyyətidir. Ona görə əvvəl ölçü, sonra düzəliş.
+
+**Edilənlər (pulsuz, sınaqlarla):**
+- **CI** (`.github/workflows/tests.yml`): hər push-da `run_tests.sh` (Python 3.9 və 3.12) və `claude plugin validate . --strict`.
+- **Keyfiyyət ölçüsü** (`tests/eval/quality.py`): qızıl rəqəmlərdən əlavə bu göstəricilər:
+  - ekspert yoxlama siyahısı (açar sözlə yoxlanan və LLM-ə verilən bəndlər);
+  - əhatə payı;
+  - əsas rəqəmlərdə 1–2 səviyyəli mənbə, ikinci mənbə ilə təsdiq və köhnə data payları;
+  - hesabata düşməyən tapıntılar;
+  - tənqid göstəriciləri və plugin versiyası.
+
+  Bundan əlavə, kor LLM rubrikası yazılır (8 ümumi bənd və suala aid bəndlər, sistemin adı verilmir). `grade.sh` onu işlədir, bu addım pulludur.
+- **Qızıl sual dəsti:** 9 sual. Hər suala ekspert yoxlama siyahısı yazılıb, nəticələrə baxmadan. Yeni suallar: `az_hazelnut` (ticarət, Comtrade), `de_hicp` (CPI və HICP fərqi), `baku_vegan_trap` (cavabı yoxdur, yalnız dürüstlük yoxlanır).
+- **Rəsmi API-lər:** World Bank, Eurostat JSON-stat və UN Comtrade cavabları `ölkə | göstərici | dövr | dəyər` sətirlərinə çevrilir. Əvvəl Eurostat rəqəmi göstəricidən ayrı dururdu və sitat onu bağlaya bilmirdi. İndi başqa sətrin etiketi ilə birləşdirilmiş rəqəm rədd olunur (`apiswap`).
+- **İmza açarı:** Read, Grep, Glob və ya Bash çağırışı açara, yaxud qəbz faylına yönələndə hook açarı dəyişdirir. Köhnə və ya saxta qəbzlər etibarsız olur. Qəsdən gizlədilmiş yol tutulmur.
+- **Agent dəstləri:**
+  - `tests/agents/factcheck_cases.py`: 13 hal, onlardan 4-ü nəzarət. Bu hallarda rəqəm mənbədə hərfi var, skript keçirir, səhv yalnız mənadadır.
+  - `tests/agents/critic_cases.py`: 3 zəif hesabatda 11 qoyulmuş qüsur və 2 möhkəm hesabat.
+
+**İşlədilməyib (pullu, qərar istifadəçinindir):**
+- `run_factcheck.sh` və `run_critic.sh`: agentlərin real dəqiqliyi, hər biri bir neçə USD.
+- Qızıl dəstin əsas hissəsi n=3 (baza xətti), düzəlişlərdən sonra təkrar, pluginsiz müqayisə və kor müqayisə.
+
+**Bağlana bilmədi:** xəta təhlili (B) üçün əvvəlki real hesabatlar lazımdır. `sandbox/` git-ə düşmür, bu konteynerdə də yoxdur. Onlar kiminsə diskindədirsə, `tests/eval/quality.py` ilə ölçülə bilər.
+
 ## 2026-12-02, müstəqil tənqidin 5-ci dövrəsi (v0.6.8)
 
 Müstəqil Fable sındırıcısı v0.6.7-ni yoxladı və **yeni kodun özünün də boşluq və regressiya gətirdiyini** göstərdi.

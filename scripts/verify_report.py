@@ -664,7 +664,88 @@ def _fetch_once(url, timeout=25):
         text = body.decode(m.group(1) if m else "utf-8", errors="replace")
     except LookupError:
         text = body.decode("utf-8", errors="replace")
-    return status, (text if "json" in ctype else html_to_text(text)), "", text
+    if "json" in ctype:
+        lines = api_lines(url, text)
+        return status, (lines + "\n\n" + text if lines else text), "", text
+    return status, html_to_text(text), "", text
+
+
+# Rəsmi statistika API-ləri (keyfiyyət planı, H): xam JSON-da rəqəm göstəricinin adından ayrı durur (Eurostat JSON-stat-da
+# "value":{"0":4386940.0}), ona görə sitat "rəqəm nəyə aiddir" qaydasını keçə bilmirdi və agent rəqəmi səhv göstəriciyə bağlaya
+# bilirdi. Tanınan API cavabı hər müşahidə üçün bir sətrə çevrilir: ölkə | göstərici | dövr | dəyər. Xam JSON sonra qalır
+# (köhnə sitatlar yenə tapılır). Sətir mənbədəki rəqəmi dəyişmir, yalnız onun etiketlərini yanına qoyur.
+API_MAX_LINES = 20000
+COMTRADE_FLOW = {"M": "import", "X": "export", "RM": "re-import", "RX": "re-export"}
+
+
+def _num_txt(v):
+    if isinstance(v, bool) or not isinstance(v, (int, float)):
+        return None
+    return repr(v) if isinstance(v, float) and v != int(v) else str(int(v))
+
+
+def api_lines(url, text):
+    """World Bank v2, Eurostat/OECD JSON-stat 2.0, UN Comtrade cavabı -> oxunaqlı sətirlər; tanınmırsa ""."""
+    try:
+        d = json.loads(text)
+    except ValueError:
+        return ""
+    out = []   # format strukturdan tanınır (host yox): eyni API güzgü və ya proxy ünvanından da gələ bilər
+    try:
+        if isinstance(d, list) and len(d) == 2 and isinstance(d[0], dict) and "page" in d[0] and isinstance(d[1], list):
+            for r in d[1]:
+                v = _num_txt(r.get("value")) if isinstance(r, dict) else None
+                if v is None:
+                    continue
+                ind, c = r.get("indicator") or {}, r.get("country") or {}
+                out.append("%s (%s) | %s [%s] | %s | %s%s" % (c.get("value"), r.get("countryiso3code") or c.get("id"),
+                           ind.get("value"), ind.get("id"), r.get("date"), v, (" " + r["unit"]) if r.get("unit") else ""))
+        elif isinstance(d, dict) and d.get("class") == "dataset" and isinstance(d.get("id"), list) and isinstance(d.get("value"), (dict, list)):
+            ids, size, dims = d["id"], d["size"], d["dimension"]
+            labels = []
+            for k in ids:
+                cat = dims[k]["category"]
+                idx = cat.get("index") or {}
+                order = sorted(idx, key=idx.get) if isinstance(idx, dict) else list(idx)
+                lab = cat.get("label") or {}
+                labels.append([(c, lab.get(c, c)) for c in order])
+            vals = d["value"] if isinstance(d["value"], dict) else {str(i): v for i, v in enumerate(d["value"]) if v is not None}
+            stat = d.get("status") or {}
+            if isinstance(stat, list):
+                stat = {str(i): s for i, s in enumerate(stat) if s}
+            tdim = next((i for i, k in enumerate(ids) if k in ("time", "TIME_PERIOD")), None)
+            for flat in sorted(vals, key=lambda x: int(x)):
+                v = _num_txt(vals[flat])
+                if v is None:
+                    continue
+                rem, pos = int(flat), []
+                for n in reversed(size):
+                    pos.append(rem % n)
+                    rem //= n
+                pos.reverse()
+                parts = [labels[i][p][1] for i, p in enumerate(pos) if i != tdim and ids[i] != "freq"]
+                per = labels[tdim][pos[tdim]][1] if tdim is not None else ""
+                flag = (" (%s)" % stat[flat]) if stat.get(flat) else ""
+                out.append("%s | %s | %s | %s%s" % (d.get("label", ""), " | ".join(str(x) for x in parts), per, v, flag))
+                if len(out) >= API_MAX_LINES:
+                    break
+        elif isinstance(d, dict) and isinstance(d.get("data"), list):
+            for r in d["data"]:
+                if not isinstance(r, dict) or "cmdCode" not in r:
+                    continue
+                pv = _num_txt(r.get("primaryValue"))
+                if pv is None:
+                    continue
+                partner = r.get("partnerDesc") or ("World" if r.get("partnerCode") == 0 else "partnerCode %s" % r.get("partnerCode"))
+                reporter = r.get("reporterDesc") or "reporterCode %s" % r.get("reporterCode")
+                flow = r.get("flowDesc") or COMTRADE_FLOW.get(r.get("flowCode"), r.get("flowCode"))
+                w = _num_txt(r.get("netWgt"))
+                out.append("UN Comtrade | %s | %s | partner %s | HS %s | %s | trade value US$ %s%s" % (
+                    reporter, flow, partner, r.get("cmdCode"), r.get("period"), pv,
+                    (" | net weight kg %s" % w) if w and w != "0" else ""))
+    except (KeyError, IndexError, TypeError, AttributeError, ValueError):
+        return ""
+    return "\n".join(out[:API_MAX_LINES])
 
 
 RESOLVED = {}    # hər yönləndirmənin son URL-i (Wayback "2026id_" -> dəqiq tarixli nüsxə)
@@ -1576,6 +1657,13 @@ def _receipt_key():
         p.write_bytes(os.urandom(32))
         os.chmod(p, 0o600)
     return p.read_bytes()
+
+
+def rotate_receipt_key():
+    """Açar sızıbsa: yenisi ilə əvəz et, köhnə qəbzlər artıq uyğun gəlmir."""
+    p = Path.home() / ".claude" / "verified-research" / "receipt.key"
+    p.unlink(missing_ok=True)
+    _receipt_key()
 
 
 def receipt_path(fc):

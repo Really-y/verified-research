@@ -1,0 +1,34 @@
+name: tests
+
+on:
+  push:
+  pull_request:
+
+jobs:
+  test:
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      matrix:
+        python: ["3.9", "3.13"]   # 3.9: README-dəki minimum; runner-də artıq yoxdur, rəsmi Docker obrazı işlədilir
+    container: python:${{ matrix.python }}-slim
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Python deps and a font with Azerbaijani letters (test PDFs need it)
+        run: |
+          apt-get update -qq && apt-get install -y -qq fonts-dejavu-core >/dev/null
+          pip install pypdf reportlab
+      - name: Script, hook and adversarial tests
+        run: bash tests/run_tests.sh
+  validate:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "22"
+      - name: Install Claude Code
+        run: npm install -g @anthropic-ai/claude-code
+      - name: Validate plugin
+        run: claude plugin validate . --strict
