@@ -172,6 +172,8 @@ def metrics(q, d, today=None):
     qm = _text(stem, ".quality.md")
     res["verify"] = qm.splitlines()[0].strip() if qm.strip() else "quality.md yoxdur"
     res["brief"] = Path(stem + ".brief.json").exists()
+    pv = d / "logs" / "plugin_version.txt"
+    res["plugin_version"] = " ".join(pv.read_text().split()) if pv.exists() else None
     return res, md, stem
 
 
