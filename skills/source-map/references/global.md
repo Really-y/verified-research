@@ -8,12 +8,12 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 
 | Mövzu | Mənbə | URL (işləyən giriş nöqtəsi) | Səviyyə | Status |
 |---|---|---|---|---|
-| Makroiqtisadiyyat | Dünya Bankı API | https://api.worldbank.org/v2/country/AZ/indicator/NY.GDP.MKTP.CD?format=json | 2 | işləyir (API JSON). Veb sayt `data.worldbank.org` botlara 403 qaytarır, sitat üçün API URL-i işlət |
+| Makroiqtisadiyyat | Dünya Bankı API | https://api.worldbank.org/v2/country/AZ/indicator/NY.GDP.MKTP.CD?format=json | 2 | işləyir (API JSON). Veb sayt `data.worldbank.org` botlara 403 qaytarır, sitat üçün API URL-i işlət; `fetch_text.py` cavabı `ölkə | göstərici | il | dəyər` sətirlərinə çevirir |
 | Makroiqtisadiyyat | IMF Data, WEO, DataMapper API | https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH/AZE | 2 | əlçatmaz (bütün `imf.org` və `data.imf.org` avtomatik sorğulara 403, `robots.txt` də bağlıdır). Rəqəmi Dünya Bankı API-dən və ya milli mənbədən götür |
 | Makro, sosial | OECD Data Explorer, SDMX API | https://sdmx.oecd.org/public/rest/ , https://data-explorer.oecd.org | 2 | işləyir (API SDMX-XML/CSV; Data Explorer HTML). Köhnə `data.oecd.org` 403 qaytarır |
 | Ümumi statistika | UNdata | https://data.un.org/Data.aspx , https://data.un.org/ws/rest/ | 2 | işləyir (HTML cədvəl; SDMX API) |
-| Avropa | Eurostat API | https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?geo=DE&unit=CP_MEUR&na_item=B1GQ&time=2023 | 1 | işləyir (API JSON-stat; sayt HTML) |
-| Ticarət | UN Comtrade (public preview API) | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=31&period=2023&partnerCode=0&cmdCode=080222&flowCode=X | 2 | işləyir (API JSON, açarsız; 500 sətir limiti). Tam API üçün pulsuz qeydiyyat və açar lazımdır |
+| Avropa | Eurostat API | https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?geo=DE&unit=CP_MEUR&na_item=B1GQ&time=2023 | 1 | işləyir (API JSON-stat; sayt HTML). `fetch_text.py` hər xananı `cədvəl | vahid | göstərici | ölkə | il | dəyər (bayraq)` sətrinə çevirir; `(p)` ilkin datadır |
+| Ticarət | UN Comtrade (public preview API) | https://comtradeapi.un.org/public/v1/preview/C/A/HS?reporterCode=31&period=2023&partnerCode=0&cmdCode=080222&flowCode=X | 2 | işləyir (API JSON, açarsız; 500 sətir limiti). Tam API üçün pulsuz qeydiyyat və açar lazımdır. `reporterCode`/`partnerCode` ISO 3166 rəqəm kodudur (31 Azərbaycan, 268 Gürcüstan, 792 Türkiyə, 0 dünya); `fetch_text.py` sətri: `reporterCode 268 | import | partner World | HS 0901 | 2024 | trade value US$ ... | net weight kg ...` |
 | Ticarət, tariflər | WITS | https://wits.worldbank.org | 2 | işləyir (HTML). API URL sxemi sınaqda 400/405 qaytardı; HTML səhifələrini işlət |
 | Tariflər | WTO Tariff & Trade Data | https://ttd.wto.org/en | 2 | işləyir (HTML) |
 | Əmək | ILOSTAT (rplumber API) | https://rplumber.ilo.org/data/indicator/?id=UNE_DEAP_SEX_AGE_RT_A&ref_area=AZE&format=.csv | 2 | işləyir (API CSV). Veb sayt `ilostat.ilo.org` Cloudflare yoxlaması ilə bağlıdır (403) |

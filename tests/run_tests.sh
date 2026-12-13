@@ -105,6 +105,17 @@ check unsourced   1 "CƏDVƏL SƏTRİNDƏ MƏNBƏ LİNKİ YOXDUR"
 check mismatch    1 "RƏQƏM SİTATDA YOXDUR"
 check badestimate 1 "TƏXMİN ƏSASSIZDIR"
 check nofindings  1 "TAPINTI FAYLI YOXDUR"
+# rəsmi API cavabı (World Bank JSON): sitat oxunaqlı sətirdən götürülür, rəqəm ölkə və illə bir yerdədir
+cp "$ROOT/tests/fixtures/api/wb.json" site/wb.json
+cat > reports/api.findings.json << EOF
+[{"indicator":"ÜDM (cari ABŞ dolları)","value":"34189423333.141","unit":"ABŞ dolları","period":"2024","country":"GE","source_url":"$B/wb.json","quote":"Georgia (GEO) | GDP (current US\$) [NY.GDP.MKTP.CD] | 2024 | 34189423333.141","type":"fact","source_tier":2,"tier_reason":"Dünya Bankı","key":true}]
+EOF
+printf '# ÜDM\n\nTarix: 2026-11-25\n\n## Xülasə\n2024-cü ildə ÜDM 34189423333.141 ABŞ dolları olub.\n\n## Əsas rəqəmlər\n| Göstərici | Dəyər | Dövr | Mənbə | Etibarlılıq |\n|---|---|---|---|---|\n| ÜDM | 34189423333.141 ABŞ dolları | 2024 | [Dünya Bankı](%s/wb.json) | yüksək |\n' "$B" > reports/api.md
+check api         0 "YOXLAMA KEÇDİ"
+# rəqəm başqa ilin etiketi ilə birləşdirilib: belə sətir səhifədə yoxdur
+sed 's/| 2024 | 34189423333.141"/| 2023 | 34189423333.141"/' reports/api.findings.json > reports/apiswap.findings.json
+cp reports/api.md reports/apiswap.md
+check apiswap     1 "SİTAT TAPILMADI"
 
 echo "--- hook_verify.py"
 hook() { echo "{\"tool_name\":\"Write\",\"tool_input\":{\"file_path\":\"$1\"}}" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?; }
@@ -187,6 +198,7 @@ python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 python3 "$ROOT/tests/test_fields.py" || FAIL=1
 python3 "$ROOT/tests/test_wayback.py" || FAIL=1
 python3 "$ROOT/tests/test_quality.py" || FAIL=1
+python3 "$ROOT/tests/test_api_lines.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
