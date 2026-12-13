@@ -22,9 +22,11 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         return 0
-    rc = guard_factcheck(data)
+    rc = guard_key(data) or guard_factcheck(data)
     if rc:
         return rc
+    if data.get("tool_name") not in ("Write", "Edit", "MultiEdit", "NotebookEdit", "Bash"):
+        return 0   # Read/Grep/Glob: yalnız açar qoruması (hesabatı oxumaq yoxlama işə salmır)
     targets = find_targets(data)
     if not targets:
         return 0
@@ -89,6 +91,28 @@ def is_stale(r):
 # Hesabat yaza bilməyən əmrlər: plugin-in axtarış/yükləmə skriptləri və sadə oxuma əmrləri (yönləndirmə olmadan)
 READ_ONLY_BASH = re.compile(r"^\s*(?:(?:python3?\s+\S*(?:fetch_text|searx_search|query_engine|is_official|save_findings)\.py)|"
                             r"(?:ls|cat|grep|head|tail|wc|find|echo|pwd|mkdir|cd)\b)(?!.*(?:>|render_report|verify_report|\btee\b))")
+
+
+# İmza açarına toxunuş (keyfiyyət planı, I; Fable: agent Bash(python3 *) ilə açarı oxuyub qəbz saxtalaşdıra bilərdi).
+# Açarı oxumağa ehtiyac yoxdur: onu yalnız hook istifadə edir. Toxunuş görünəndə açar dəyişdirilir, köhnə açarla
+# yazılmış (və ya saxtalaşdırılmış) bütün qəbzlər etibarsız olur; fact-checker yenidən çağırılmalıdır.
+# Məhdudiyyət: hook yalnız matcher-dəki alətləri görür və mətnə baxır; qəsdən gizlədilmiş yol (dəyişən, base64) tutulmur.
+KEY_TOUCH = re.compile(r"(?i)receipt\.key|\.receipt\b|\.claude/verified[\w-]*(?:[*?\[]|/)|\.claude/[*?\[]|receipt[*?\[]|\.claude/v[*?\[]")
+
+
+def guard_key(data):
+    ti = data.get("tool_input") or {}
+    if data.get("tool_name") in ("Write", "Edit", "MultiEdit") and str(ti.get("file_path") or "").lower().endswith(".factcheck.json.receipt"):
+        return 0   # guard_factcheck qəbz faylının yazılmasını ayrıca bağlayır
+    # yalnız yol və əmr: faylın məzmununda "receipt.key" yazmaq (məs. bu skripti redaktə etmək) toxunuş deyil
+    blob = " ".join(str(ti.get(k) or "") for k in ("command", "file_path", "path", "pattern", "notebook_path"))
+    if not KEY_TOUCH.search(blob):
+        return 0
+    verify_report.rotate_receipt_key()
+    sys.stderr.write("verified-research: imza açarına və ya qəbz faylına müraciət edildi (%s). Açar dəyişdirildi: əvvəlki "
+                     "fact-checker hökmləri etibarsızdır. Açarı və qəbzləri oxuma; verified-research:fact-checker-i yenidən çağır.\n"
+                     % data.get("tool_name"))
+    return 2
 
 
 def guard_factcheck(data):

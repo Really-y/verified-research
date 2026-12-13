@@ -1659,6 +1659,13 @@ def _receipt_key():
     return p.read_bytes()
 
 
+def rotate_receipt_key():
+    """Açar sızıbsa: yenisi ilə əvəz et, köhnə qəbzlər artıq uyğun gəlmir."""
+    p = Path.home() / ".claude" / "verified-research" / "receipt.key"
+    p.unlink(missing_ok=True)
+    _receipt_key()
+
+
 def receipt_path(fc):
     fc = Path(fc)
     return fc.with_name("." + fc.name + ".receipt")

@@ -548,6 +548,24 @@ exp "əsas agent factcheck.json yazır: qəbz silinir" "$(fcw "")" 2
 check azmap 1 "FACT-CHECKER-DƏN DEYİL"
 exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
 check azmap 0 "YOXLAMA KEÇDİ"
+echo "--- imza açarına toxunuş: açar dəyişdirilir, köhnə qəbz etibarsız olur (müvəqqəti HOME, istifadəçinin açarına toxunulmur)"
+RHOME="$HOME"; export HOME="$W/home"; mkdir -p "$HOME"
+exp "fact-checker yazır (yeni açar)" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
+kt() { echo "$1" | python3 "$ROOT/scripts/hook_verify.py" 2>"$W/err"; echo $?; }
+exp "adi skript əmri açara toxunmur" "$(kt '{"tool_name":"Bash","tool_input":{"command":"python3 /x/verified-research/scripts/fetch_text.py https://a"}}')" 0
+exp "skript məzmununda receipt.key sözü toxunuş deyil" "$(kt '{"tool_name":"Edit","tool_input":{"file_path":"/x/verify_report.py","old_string":"receipt.key","new_string":"y"}}')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
+exp "Bash ilə açarı oxumaq" "$(kt '{"tool_name":"Bash","tool_input":{"command":"cat ~/.claude/verified-*/r*"}}')" 2
+grep -q "Açar dəyişdirildi" "$W/err" && echo "KEÇDİ   səbəb Claude-a göstərilir" || { echo "UĞURSUZ səbəb yoxdur"; FAIL=1; }
+check azmap 1 "FACT-CHECKER-DƏN DEYİL"
+exp "fact-checker yenidən yazır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+exp "Read ilə açarı oxumaq" "$(kt '{"tool_name":"Read","tool_input":{"file_path":"'"$HOME"'/.claude/verified-research/receipt.key"}}')" 2
+check azmap 1 "FACT-CHECKER-DƏN DEYİL"
+exp "hesabatı Read ilə oxumaq yoxlama işə salmır" "$(kt '{"tool_name":"Read","tool_input":{"file_path":"'"$W"'/reports/fabricated.md"}}')" 0
+exp "fact-checker yenidən yazır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+check azmap 0 "YOXLAMA KEÇDİ"
+export HOME="$RHOME"
 echo "--- token rejimi məcburidir"
 grep -q "verified-research: test " reports/azmap.quality.md && echo "KEÇDİ   sınaq rejimi nəticəsi 'ok' deyil" || { echo "UĞURSUZ sınaq rejimi markeri"; FAIL=1; }
 for f in reports/azmap.*; do cp "$f" "reports/nosrc${f#reports/azmap}"; done; rm -f reports/nosrc.src.md
