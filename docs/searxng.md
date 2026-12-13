@@ -2,7 +2,15 @@
 
 `scripts/searx_search.py` sorğuları yerli [SearXNG](https://github.com/searxng/searxng) nüsxəsi vasitəsilə bir neçə axtarış motoruna (Yandex, Bing, DuckDuckGo, Naver və s.) verir. API açarı lazım deyil.
 
-## Quraşdırma (Docker, ən sadə)
+## Quraşdırma: bir əmr
+
+```bash
+python3 /yol/verified-research/scripts/searxng_setup.py
+```
+
+Skript ayarları `~/.config/verified-research/searxng/settings.yml`-ə yazır (təsadüfi `secret_key` ilə) və aşağıdakı Docker əmrini işə salır. Plugin hər Claude Code seansının əvvəlində dayanmış `searxng` konteynerini özü başladır (`scripts/searxng_autostart.py`; heç nə quraşdırmır).
+
+## Quraşdırma (Docker, əl ilə)
 
 ```bash
 mkdir -p ~/searxng && cd ~/searxng
@@ -27,13 +35,17 @@ engines:
   - name: 360search
     disabled: false
 YML
-docker run -d --name searxng -p 127.0.0.1:8888:8080 \
+docker run -d --name searxng --restart unless-stopped -p 127.0.0.1:8888:8080 \
   -v "$PWD/settings.yml:/etc/searxng/settings.yml:ro" searxng/searxng
 ```
 
-İş qovluğundakı `.env`-ə yazın: `SEARXNG_URL=http://127.0.0.1:8888`
+`--restart unless-stopped`: Docker işləyəndə SearXNG kompüter yenidən açıldıqdan sonra da özü başlayır (Docker Desktop-da "Start Docker Desktop when you sign in" açıq olsun).
 
-Yoxlama: `python3 /yol/verified-research/scripts/searx_search.py "test" --out /tmp/t.json`
+**Hər araşdırmada avtomatik işləməsi üçün heç nə yazmaq lazım deyil:** skript `http://127.0.0.1:8888`-i özü yoxlayır. SearXNG başqa ünvandadırsa, ya iş qovluğunun `.env`-inə `SEARXNG_URL=...` yazın, ya da onu mühit dəyişəni kimi təyin edin (məsələn, `~/.zshrc` və ya `~/.bashrc`-də `export SEARXNG_URL=http://...`).
+
+Yoxlama: `python3 /yol/verified-research/scripts/searx_search.py --check` ("SearXNG işləyir: ..." çıxmalıdır).
+
+Docker-də işləyib-işləmədiyini görmək: `docker ps --filter name=searxng`; dayanıbsa: `docker start searxng`.
 
 ## Ölçülmüş nəticələr (2026-11-29, bulud serverindən)
 
