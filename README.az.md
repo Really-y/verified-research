@@ -49,6 +49,12 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 
 Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylı yalnız Azərbaycan üçündür (`countries/AZ.md`). Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
 
+## İstəyə bağlı: çox motorlu axtarış (SearXNG)
+
+Kompüterinizdə [SearXNG](https://github.com/searxng/searxng) işləyəndə hər sorğu Yandex, Bing, DuckDuckGo, Naver və regional motorlara da gedir (API açarı lazım deyil). Sınaqda gürcü, rus və ingilis dilində 3 sorğu 90 saytdan 127 fərqli səhifə verdi. SearXNG olmadan plugin yalnız Claude-un daxili axtarışından istifadə edir.
+
+**Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./verified-research/scripts/searxng_setup.py`. Yoxlama: `python3 ./verified-research/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
+
 ## Tələblər
 
 Python 3.9+ və `pypdf` (bir çox statistika qurumu datanı PDF kimi yayır). Sınaqlar üçün əlavə olaraq `reportlab`. Sistem Python-una quraşdırmaq istəmirsinizsə, virtual mühit yaradın və Claude Code-u həmin mühit aktiv olanda işə salın (hook `python3`-ü `PATH`-dən götürür):
