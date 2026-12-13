@@ -199,6 +199,8 @@ python3 "$ROOT/tests/test_fields.py" || FAIL=1
 python3 "$ROOT/tests/test_wayback.py" || FAIL=1
 python3 "$ROOT/tests/test_quality.py" || FAIL=1
 python3 "$ROOT/tests/test_api_lines.py" || FAIL=1
+python3 "$ROOT/tests/test_factcheck_cases.py" >/dev/null && echo "factcheck_cases: OK" || FAIL=1
+python3 "$ROOT/tests/test_critic_cases.py" >/dev/null && echo "critic_cases: OK" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
