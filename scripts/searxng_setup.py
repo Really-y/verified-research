@@ -144,6 +144,8 @@ def main():
         if docker_ok():
             print("SearXNG Docker-də qurulur (ilk dəfə image yüklənir)...")
             started = subprocess.run(["docker", "run", "-d", "--name", NAME, "--restart", "unless-stopped", "-p", "127.0.0.1:%d:8080" % PORT,
+                                      # image-in standartı GRANIAN_HOST=:: (yalnız IPv6); IPv6-sız hostda server başlamır
+                                      "-e", "GRANIAN_HOST=0.0.0.0",
                                       "-v", "%s:/etc/searxng/settings.yml:ro" % settings_file(), "searxng/searxng"]).returncode == 0
         elif install_local():
             started = start_local()
