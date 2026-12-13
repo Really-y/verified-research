@@ -44,6 +44,22 @@ def load_env(path=".env"):
             os.environ.setdefault(k.strip(), v.strip().strip('"').strip("'"))
 
 
+DEFAULT_URL = "http://127.0.0.1:8888"   # docs/searxng.md-dəki Docker əmrinin ünvanı
+
+
+def resolve_base():
+    """İş qovluğunun .env-i, sonra mühit dəyişəni, sonra standart yerli ünvan (cavab verirsə). Hər araşdırma qovluğuna .env yazmaq lazım olmasın."""
+    load_env()
+    base = os.environ.get("SEARXNG_URL")
+    if base:
+        return base.rstrip("/")
+    try:
+        with urllib.request.urlopen(DEFAULT_URL + "/healthz", timeout=3) as r:
+            return DEFAULT_URL if r.status == 200 else None
+    except Exception:
+        return None
+
+
 def query_engine(base, q, engine, lang=None, timeout=40):
     params = {"q": q, "format": "json", "engines": engine}
     if lang:
@@ -99,11 +115,14 @@ def main():
     ap.add_argument("--lang", help="SearXNG language parametri (məs. az, ru, en)")
     ap.add_argument("--delay", type=float, default=1.5, help="sorğular arası fasilə, san.")
     ap.add_argument("--out", help="JSON nəticə faylı (verilməsə stdout)")
+    ap.add_argument("--check", action="store_true", help="yalnız SearXNG-nin işlədiyini yoxla (kod 0: işləyir, 1: yoxdur)")
     a = ap.parse_args()
-    load_env()
-    base = os.environ.get("SEARXNG_URL")
+    base = resolve_base()
+    if a.check:
+        print("SearXNG işləyir: %s" % base if base else "SearXNG yoxdur: yalnız WebSearch işlət (quraşdırma: docs/searxng.md)")
+        return 0 if base else 1
     if not base:
-        sys.exit("SEARXNG_URL təyin edilməyib (.env və ya mühit). Quraşdırma: docs/searxng.md")
+        sys.exit("SearXNG tapılmadı (.env, SEARXNG_URL və %s yoxlandı). Quraşdırma: docs/searxng.md" % DEFAULT_URL)
     qs = list(a.queries)
     if a.queries_file:
         qs += [l.strip() for l in Path(a.queries_file).read_text(encoding="utf-8").splitlines() if l.strip()]

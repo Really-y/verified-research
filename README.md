@@ -80,6 +80,22 @@ The report is written in the language of the question. You can also call the met
 > country source maps are written to the folder you start Claude in. Claude Code treats writes inside a
 > `--plugin-dir` folder as edits to sensitive files and blocks them in headless runs (`claude -p`).
 
+### Optional: multi-engine search (SearXNG)
+
+With [SearXNG](https://github.com/searxng/searxng) running locally, every query also goes to Yandex, Bing,
+DuckDuckGo, Naver and regional engines (no API keys). In a test, 3 queries in Georgian, Russian and English
+returned 127 distinct URLs from 90 domains. Without it the plugin uses Claude's built-in web search only.
+
+Needs [Docker](https://docs.docker.com/get-docker/). Set it up once:
+
+```bash
+python3 ./verified-research/scripts/searxng_setup.py
+```
+
+or ask Claude: *"Set up SearXNG for verified-research"*. The container restarts with Docker, the plugin starts it
+at the beginning of each Claude Code session if it is stopped, and finds it at `127.0.0.1:8888` without any
+config. Check with `python3 ./verified-research/scripts/searxng_setup.py --status`. Details: [docs/searxng.md](docs/searxng.md).
+
 ### Requirements
 
 Python 3.9+ and [`pypdf`](https://pypi.org/project/pypdf/), because many statistics offices publish PDFs.
