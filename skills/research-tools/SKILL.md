@@ -7,7 +7,7 @@ description: Use to choose which tool to use for a research step - web search, p
 
 Cədvəl: [references/tools.md](references/tools.md). Defolt olaraq pulsuz yolu seç. Pullu alət yalnız iş qovluğundakı `.env`-də açarı varsa istifadə olunur.
 
-**SearXNG (çox motorlu axtarış):** vəziyyət `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searxng_setup.py" --status`. İstifadəçi qurmağı istəyirsə, `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searxng_setup.py"` işlət (Docker lazımdır; ilk dəfə image yüklənir). Docker yoxdursa, istifadəçiyə Docker Desktop-u quraşdırmağı de; özün quraşdırma.
+**SearXNG (çox motorlu axtarış):** vəziyyət `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searxng_setup.py" --status`. Qurmaq və ya işə salmaq üçün `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searxng_setup.py"` işlət (Bash timeout 600000): Docker varsa konteyner qurur, yoxdursa SearXNG-ni ayrıca Python venv-də (təxminən 200 MB) quraşdırır. Docker-in özünü quraşdırma. İstifadəçi `VERIFIED_RESEARCH_SEARXNG=off` təyin edibsə, qurma.
 
 Əlçatmaz alət üçün nəticə uydurma: hesabatın "Boşluqlar" bölməsində "bu data üçün X aləti lazımdır" yaz.
 

@@ -1,26 +1,23 @@
 #!/usr/bin/env python3
-"""SessionStart hook: SearXNG konteyneri quraşdırılıb amma dayanıbsa, işə salır. Heç nə quraşdırmır, səssizdir.
-Docker yoxdursa, konteyner yoxdursa və ya SearXNG onsuz da işləyirsə, heç nə etmir."""
-import shutil
+"""SessionStart hook: SearXNG quraşdırılıb amma işləmirsə, işə salır (Docker konteyneri və ya venv). Heç nə yükləmir, gözləmir, səssizdir."""
 import subprocess
 import sys
-import urllib.request
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import searxng_setup as S  # noqa: E402
 
 
 def main():
     try:
-        with urllib.request.urlopen("http://127.0.0.1:8888/healthz", timeout=2) as r:
-            if r.status == 200:
-                return 0
-    except Exception:
-        pass
-    if not shutil.which("docker"):
-        return 0
-    try:
-        if subprocess.run(["docker", "container", "inspect", "searxng"], capture_output=True, timeout=8).returncode == 0:
+        if S.os.environ.get("VERIFIED_RESEARCH_SEARXNG", "").lower() in ("off", "0", "no") or S.healthy(2):
+            return 0
+        if S.shutil.which("docker") and subprocess.run(["docker", "container", "inspect", "searxng"], capture_output=True, timeout=8).returncode == 0:
             subprocess.run(["docker", "start", "searxng"], capture_output=True, timeout=20)
+        elif S.venv_python().exists():
+            S.start_local()
     except Exception:
-        pass   # Docker dayanıb və ya cavab vermir: araşdırma WebSearch ilə davam edir
+        pass   # araşdırma WebSearch ilə davam edir
     return 0
 
 

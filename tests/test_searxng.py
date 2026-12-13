@@ -1,18 +1,22 @@
-"""searxng_autostart: işləmirsə və konteyner varsa `docker start`; Docker yoxdursa heç nə; heç vaxt quraşdırmır."""
-import sys, subprocess, shutil, urllib.request
+"""searxng_autostart: işləmirsə Docker konteynerini və ya venv-i başladır; heç vaxt quraşdırmır."""
+import sys
 from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent / "scripts"))
 import searxng_autostart as A
+S = A.S
 calls = []
-def down(*a, **k): raise OSError("down")
 class R:
     def __init__(s, rc): s.returncode = rc
-urllib.request.urlopen = down
-subprocess.run = lambda cmd, **k: (calls.append(cmd[1:3]), R(0))[1]
-shutil.which = lambda x: "/usr/bin/docker"
+S.healthy = lambda t=3: False
+A.subprocess.run = lambda cmd, **k: (calls.append(cmd[1:3]), R(0))[1]
+S.shutil.which = lambda x: "/usr/bin/docker"
 assert A.main() == 0 and calls == [["container", "inspect"], ["start", "searxng"]], calls
-calls.clear(); subprocess.run = lambda cmd, **k: (calls.append(cmd[1:3]), R(1))[1]
-assert A.main() == 0 and calls == [["container", "inspect"]]           # konteyner yoxdur: run/pull yoxdur
-calls.clear(); shutil.which = lambda x: None
-assert A.main() == 0 and calls == []                                    # Docker yoxdur
+calls.clear(); A.subprocess.run = lambda cmd, **k: (calls.append(cmd[1:3]), R(1))[1]
+started = []; S.start_local = lambda: started.append(1) or True
+S.venv_python = lambda: Path(__file__)              # venv var
+assert A.main() == 0 and calls == [["container", "inspect"]] and started == [1]   # konteyner yoxdur: venv başladılır
+calls.clear(); started.clear(); S.shutil.which = lambda x: None; S.venv_python = lambda: Path("/yoxdur/python")
+assert A.main() == 0 and calls == [] and started == []                             # heç nə quraşdırılmayıb: heç nə etmir
+S.os.environ["VERIFIED_RESEARCH_SEARXNG"] = "off"; S.venv_python = lambda: Path(__file__)
+assert A.main() == 0 and started == []                                             # imtina
 print("searxng autostart: OK")
