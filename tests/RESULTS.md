@@ -477,3 +477,19 @@ Nəticə: 3/3 sessiya ilk dəfə yoxlamadan tam keçdi. Fable-ın təxmin etdiyi
 - Internet Archive nüsxəsi istifadə olunmadı (bu bulud mühitində web.archive.org bağlantını kəsir).
 - Sessiya sonunda yoxlama UĞURSUZ idi: bir faktın mənbəyi (eeas.europa.eu) son yoxlamada 502 qaytardı. Düzəliş: canlı yoxlamada 5xx/bağlantı xətası olarsa, araşdırma zamanı saxlanmış nüsxə ilə yoxlanır (marker `ok-archive`); 404 gizlədilmir. Eyni hesabat yenidən yoxlananda: 62/62, 0 problem.
 - Arxiv sorğusu bağlantı kəsiləndə dəqiqələrlə gözləyirdi: indi tək, 20 saniyəlik cəhd.
+
+## SearXNG və daxili axtarış: yalnız axtarış mərhələsi (2026-12-13)
+
+Eyni 42 sorğu (14 element × gürcü/azərbaycan, rus, ingilis), bir tərəfdə SearXNG (Yandex, Bing, DuckDuckGo, Naver), digərində Claude-un WebSearch-i (təmiz seans, sorğular hərfi). Xərc: 0,59 USD axtarış + 0,24 USD qiymətləndirmə.
+
+Qızıl rəqəmlər (8): rəsmi domen hər iki tərəfdə 8/8. Dəqiq mənbə sənədi: SearXNG 4/8, WebSearch 5/8, ikisi birlikdə 6/8 (SearXNG Azərbaycan ticarət səhifəsini, WebSearch Geostat-ın xarici ticarət PDF-ini əlavə tapdı).
+
+Tapılmayan 6 bölmə (real sessiyada `partial`): nəticələri müstəqil model URL və başlığa görə, mənbəni bilmədən qiymətləndirdi.
+
+| | SearXNG | WebSearch |
+|---|---|---|
+| Nəticə | 688 | 185 |
+| "Faydalı ola bilər" | 114 (17%) | 100 (54%) |
+| Yalnız bu tərəfin tapdığı faydalı | 107 | 93 |
+
+Nəticə: iki axtarış demək olar ki, üst-üstə düşmür; SearXNG faydalı namizəd mənbələri təxminən iki dəfə artırır (xüsusilə gürcü və rus dilli yerli saytlar: filial sayları, Galt & Taggart e-ticarət reytinqi, kirayə saytları), amma səs-küyü 3 dəfə çoxdur. Qiymətləndirmə yalnız başlığa görədir; bu mənbələrdən yoxlanmış fakt çıxıb-çıxmadığı ölçülməyib (bunun üçün tam A/B lazımdır).
