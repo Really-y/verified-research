@@ -493,3 +493,20 @@ Tapılmayan 6 bölmə (real sessiyada `partial`): nəticələri müstəqil model
 | Yalnız bu tərəfin tapdığı faydalı | 107 | 93 |
 
 Nəticə: iki axtarış demək olar ki, üst-üstə düşmür; SearXNG faydalı namizəd mənbələri təxminən iki dəfə artırır (xüsusilə gürcü və rus dilli yerli saytlar: filial sayları, Galt & Taggart e-ticarət reytinqi, kirayə saytları), amma səs-küyü 3 dəfə çoxdur. Qiymətləndirmə yalnız başlığa görədir; bu mənbələrdən yoxlanmış fakt çıxıb-çıxmadığı ölçülməyib (bunun üçün tam A/B lazımdır).
+
+## SearXNG və daxili axtarış: tam A/B, 4 real ge_market sessiyası (2026-12-13)
+
+İki sessiya SearXNG söndürülmüş (`VERIFIED_RESEARCH_SEARXNG=off`), iki sessiya SearXNG ilə. Ümumi xərc 63,60 USD.
+
+| Sessiya | Qızıl | Yoxlama | Fakt | Fakt domenləri | Tier 1–2 | Boşluq | WebSearch | Xərc |
+|---|---|---|---|---|---|---|---|---|
+| off-1 | 3/3 | UĞURSUZ | 51 | 7 | 50/51 | 2 | 94 | 17,92 |
+| off-2 | 3/3 | UĞURSUZ → düzəlişdən sonra 54/54 | 54 | 15 | 35/54 | 7 | 110 | 18,45 |
+| sx-1 | 3/3 | ok | 70 | 27 | 37/70 | 3 | 64 (+ ~110 SearXNG) | 21,19 |
+| sx-2 | — | hesabat yoxdur | — | — | — | — | — | 6,04 |
+
+- off-1: bir faktın mənbəyi EUR-Lex idi; EUR-Lex bot yoxlaması (202) qaytarır və mənbə xəritəsində "əlçatmaz" yazılıb. Agent qaydaya əməl etmədi.
+- off-2: yoxlayıcının səhv rəddi ("qiyməti {{y:2025}}-in dekabrında" il deyil, qiymət sayıldı). Düzəldildi (`YEAR_MONTH_AFTER`), eyni hesabat 54/54 keçdi.
+- sx-2: sınaq mühitinin xətası. Başsız `claude -p` əsas agentin növbəsi bitəndən 10 dəq sonra fon subagentlərini öldürür. `tests/eval/session.sh`-a `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` əlavə olundu.
+
+Nəticə (ehtiyatla, SearXNG tərəfində yalnız 1 etibarlı sessiya var): SearXNG ilə hesabatda daha çox fakt (70 və 51–54) və daha geniş mənbə bazası (27 domen və 7–15) oldu, amma rəsmi/əsas mənbə payı aşağı düşdü (53% və 65–98%). Xərc ~15% yüksək, vaxt ~50% uzun (14 və 9 dəq). Qızıl rəqəmlər hamısında 3/3: əsas sual üçün fərq yoxdur, fərq əlavə detallardadır. n=1 əsasında "SearXNG daha yaxşıdır" demək olmaz.

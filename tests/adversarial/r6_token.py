@@ -65,6 +65,8 @@ TK("u30_field_smuggle_fu", good.replace("{{f:d1}} mlrd manat", "{{fu:d1}}"), fin
 TK("u31_kt_line_text", good + "\n\nVacib qeyd {{key_table}} və bu da.\n", note="Fable #11: key_table line with other text")
 TK("t09_real_session_prose", good + " Bu ictimai iaşə dövriyyəsidir: {{y:2025}}-ci ildə artıb. Cəmi {{f:d1}} mlrd manat edir.\n- {{y:2026}}-cı ilin II rübü.\n- yerli şəbəkə ilə B2B təchizat.", note="real ge_market session: colon before year, count word in previous sentence, B2B")
 TK("u32_y_score", good + " Reytinq {{y:2025}} bal.", note="Fable n23: score in {{y:}}")
+TK("t12_y_month_after_price", good + " Qəhvənin pərakəndə qiyməti {{y:2025}}-in dekabrında artıb.", note="real A/B session: price word, then year + month")
+TK("u36_y_price_unit", good + " Qəhvənin qiyməti {{y:2025}} manat oldu.", note="price word + year-shaped amount + currency")
 def GC(**pricing):
     gap = dict({"status": "not_found", "searched": ["stat.gov.az: qiymət cədvəli yoxdur", "rəqib saytları qiymət göstərmir"], "languages": ["az", "ru"]}, **pricing)
     return {"type": "other", "items": {"market_size": {"status": "found"}, "growth": {"status": "found"}, "pricing": {k: v for k, v in gap.items() if v is not None}}}
