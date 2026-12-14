@@ -1786,6 +1786,7 @@ N_NAME_OK = re.compile(r"(?i)(?:ISO(?:/IEC)?|IEC|EN|RFC|IEEE|ASTM|DIN|GOST|ГО�
                        r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]")
 
 
+YEAR_MONTH_AFTER = re.compile(r"(?i)-?[^\W\d_]{0,4}\s+(?:%s)" % _MON)   # "qiyməti {{y:2025}}-in dekabrında": ildən sonra ay adı, tarixdir
 YEAR_SUFFIX = re.compile(r"(?i)\s*(?:-?(?:c[iıuü]|ci|cı|cu|cü)\b|-?(?:ildə|ilin|ili|il)\b|\s*(?:year|il|г\.|года?|году|yılında|yılı)\b)")
 # {{y:}}-dən əvvəl/sonra say mənası verən sözlər (Fable #8: "has {{y:2025}} outlets", "AZN {{y:1999}}", "{{y:2030}} tona")
 Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TRY|manat|lari|has|have|had|reached|reach|totall?(?:ed|s)?|count|number(?: of)?|"
@@ -1818,7 +1819,7 @@ def check_src(R, src, findings, md, coverage=None):
         elif QUANTITY_AFTER.match(after) or _SCALE_RE.match(after):
             why = "ARXASINDA VAHİD (il kimi yazılmış say)"
         elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before) or Y_BAD_AFTER.match(after) or \
-                (Y_BAD_BEFORE.search(before) and not YEAR_SUFFIX.match(after)):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
+                (Y_BAD_BEFORE.search(before) and not YEAR_SUFFIX.match(after) and not YEAR_MONTH_AFTER.match(after)):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
             why = "QABAĞINDA SAY SÖZÜ VƏ YA VAHİD"
         elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after):
             why = "BAŞQA RƏQƏMƏ YAPIŞIQ"

@@ -1,8 +1,9 @@
 #!/usr/bin/env bash
 # Bir real sessiya, TƏMİZ mühitdə: istifadəçi ayarları (qlobal hook-lar, başqa plugin-lər) və ana sessiyanın
 # plugin/skill/CLAUDE.md sinxronizasiyası yüklənmir; yalnız bu plugin. İstifadə: session.sh <qovluq> "<sual>"
+# BG_WAIT_CEILING=0: headless rejim fon subagentlərini son turdan 10 dəq sonra öldürməsin (A/B sx-2 belə öldü).
 d="$1"; q="$2"; P="${PLUGIN:-$(cd "$(dirname "$0")/../.." && pwd)}"; mkdir -p "$d/logs"; cd "$d"
-env -u CLAUDE_CODE_SYNC_PLUGINS -u CLAUDE_CODE_SYNC_SKILLS -u CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD -u CLAUDE_ADDITIONAL_DIRECTORIES \
+CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0 env -u CLAUDE_CODE_SYNC_PLUGINS -u CLAUDE_CODE_SYNC_SKILLS -u CLAUDE_CODE_ADDITIONAL_DIRECTORIES_CLAUDE_MD -u CLAUDE_ADDITIONAL_DIRECTORIES \
 timeout 5400 claude -p "$q" --plugin-dir "$P" --setting-sources project,local \
   --permission-mode acceptEdits --permission-prompts none \
   --allowedTools "WebSearch" "WebFetch" "Read" "Write" "Edit" "Glob" "Grep" "Skill" "Agent" \
