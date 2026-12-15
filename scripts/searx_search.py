@@ -7,6 +7,7 @@ Quraşdırma: docs/searxng.md
 İstifadə:
   python3 searx_search.py "sorğu 1" "sorğu 2" --country AZ --out urls.json
   python3 searx_search.py --queries plan.txt --engines yandex,bing --out urls.json
+  python3 searx_search.py "coffee consumption elasticity" --science --out sci.json
 
 Hər nəticə yalnız həqiqətən istənilən motordan gəlibsə qəbul edilir: SearXNG söndürülmüş motoru
 səssizcə defolt motorlarla əvəz edir (sınaqda belə oldu), ona görə `engines` sahəsi yoxlanılır.
@@ -30,6 +31,9 @@ REGION_ENGINES = {
     "CN": ["360search", "baidu", "sogou"],
     "KR": ["naver"],
 }
+# Elmi mənbələr (məqalə, tədqiqat, meta-analiz). 2026-12-15 ölçüsü: bunlar açarsız nəticə verdi;
+# google scholar bu mühitdə "unexpected crash", europepmc timeout verdi, ona görə daxil deyil.
+SCIENCE_ENGINES = ["semantic scholar", "openalex", "crossref", "arxiv"]
 BLOCK_MARKS = ("captcha", "too many requests", "access denied", "suspended", "forbidden")
 
 
@@ -114,6 +118,7 @@ def main():
     ap.add_argument("--queries-file", help="hər sətirdə bir sorğu")
     ap.add_argument("--country", help="ISO2 kodu; region motorları əlavə olunur")
     ap.add_argument("--engines", help="vergüllə; verilməsə baza + region motorları")
+    ap.add_argument("--science", action="store_true", help="elmi motorları da əlavə et (Semantic Scholar, OpenAlex, Crossref, arXiv)")
     ap.add_argument("--lang", help="SearXNG language parametri (məs. az, ru, en)")
     ap.add_argument("--delay", type=float, default=1.5, help="sorğular arası fasilə, san.")
     ap.add_argument("--out", help="JSON nəticə faylı (verilməsə stdout)")
@@ -132,6 +137,8 @@ def main():
         sys.exit("sorğu verilməyib")
     engines = a.engines.split(",") if a.engines else BASE_ENGINES + [
         e for e in REGION_ENGINES.get((a.country or "").upper(), []) if e not in BASE_ENGINES]
+    if a.science:
+        engines += [e for e in SCIENCE_ENGINES if e not in engines]
     results, stats = search(qs, engines, base, a.delay, a.lang)
     doc = {"queries": qs, "engines": engines, "engine_stats": stats,
            "unique_urls": len(results), "unique_domains": len({r["domain"] for r in results}), "results": results}

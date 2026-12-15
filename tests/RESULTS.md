@@ -510,3 +510,26 @@ Nəticə: iki axtarış demək olar ki, üst-üstə düşmür; SearXNG faydalı 
 - sx-2: sınaq mühitinin xətası. Başsız `claude -p` əsas agentin növbəsi bitəndən 10 dəq sonra fon subagentlərini öldürür. `tests/eval/session.sh`-a `CLAUDE_CODE_PRINT_BG_WAIT_CEILING_MS=0` əlavə olundu.
 
 Nəticə (ehtiyatla, SearXNG tərəfində yalnız 1 etibarlı sessiya var): SearXNG ilə hesabatda daha çox fakt (70 və 51–54) və daha geniş mənbə bazası (27 domen və 7–15) oldu, amma rəsmi/əsas mənbə payı aşağı düşdü (53% və 65–98%). Xərc ~15% yüksək, vaxt ~50% uzun (14 və 9 dəq). Qızıl rəqəmlər hamısında 3/3: əsas sual üçün fərq yoxdur, fərq əlavə detallardadır. n=1 əsasında "SearXNG daha yaxşıdır" demək olmaz.
+
+## RustXNG (SearXNG-in Rust versiyası) və SearXNG: axtarış benchmarkı (2026-12-15)
+
+RustXNG v0.41.0 mənbədən quruldu (`cargo build --release --locked`, 8 dəq, 39 MB binar). Eyni 42 sorğu (14 element × gürcü/azərbaycan, rus, ingilis), sorğular arası 1,1 san., eyni maşında, ardıcıl. SearXNG: Yandex, Bing, DuckDuckGo, Naver. RustXNG: öz `standard` (35 açarsız API mənbəyi) və `full` (40) profilləri, parametr dəyişmədən.
+
+| | SearXNG | RustXNG standard | RustXNG full |
+|---|---|---|---|
+| Gecikmə median / p90, san. | 0,92 / 1,87 | 0,21 / 0,30 | 0,71 / 0,97 |
+| Yaddaş (RSS) | 118 MB | 25 MB | 57 MB |
+| Unikal URL / domen | 1598 / 735 | 282 / 34 | 1154 / 442 |
+| Qızıl sənəd dəqiq (8) | 4 | 0 | 4 |
+| Qızıl rəsmi domen (8) | 8 | 1 | 7 |
+| Boşluq bölmələrində .ge URL | 143 | 0 | 122 |
+| SearXNG-də olmayan URL | — | 282 | 906 |
+
+- `standard` bazar araşdırması üçün yararsızdır: nəticələrin 85%-i MDN (veb proqramlaşdırma sənədləri), qalanı Mwmbl.
+- `full` 1,3 dəfə (p90-da 1,9 dəfə) sürətlidir, amma "10 dəfə sürətli" iddiası bizim iş yükündə təsdiqlənmədi: sürəti əsasən hansı motorların çağırıldığı müəyyən edir. `full`-da da nəticələrin ~30%-i MDN səs-küyüdür. Bing və Yandex RustXNG-də şərtlər yoxlanana qədər söndürülüb.
+- SearXNG + RustXNG full birlikdə: qızıl sənəd 5/8 (hər biri ayrıca 4/8).
+- Asılılıq auditi (OSV.dev, `Cargo.lock`-dakı 450 paket): yalnız `chrono 0.4.46` üçün "saxlanılmır" xəbərdarlığı (RUSTSEC-2026-0543), məlum zəiflik yoxdur. Layihənin öz audit və benchmark sənədləri (yapon dilində, bir müəllif, bir maşın) yoxlanmadı, yalnız oxundu.
+
+Qərar: SearXNG qalır. RustXNG `full` əlavə mənbə kimi kiçik qazanc verir (+1 qızıl sənəd, +906 yeni URL), amma motor adları fərqlidir və `searx_search.py` ilə birbaşa uyğun deyil.
+
+Elmi motorlar: SearXNG-də açıq idi, amma skript onları çağırmırdı. İndi `--science` ilə Semantic Scholar, OpenAlex, Crossref və arXiv əlavə olunur. Google Scholar bu mühitdə xəta verir, EuropePMC isə vaxt aşımına düşür, ona görə daxil edilmədi.
