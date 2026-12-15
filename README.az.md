@@ -55,6 +55,10 @@ Kompüterinizdə [SearXNG](https://github.com/searxng/searxng) işləyəndə hə
 
 **Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./verified-research/scripts/searxng_setup.py`. Yoxlama: `python3 ./verified-research/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
 
+Eyni addım ikinci mənbə kimi [RustXNG](https://github.com/sahenjp/rustxng)-ni (SearXNG-in Rust versiyası, `full` profili, `127.0.0.1:29484`) də qurur: Docker varsa konteyner, yoxdursa Rust (cargo) varsa mənbədən. Hər axtarış ona da gedir. Benchmark: [tests/RESULTS.md](tests/RESULTS.md). İmtina: `VERIFIED_RESEARCH_RUSTXNG=off`.
+
+Elmi suallarda agent `--science` ilə Semantic Scholar, OpenAlex, Crossref və arXiv-də də axtarır.
+
 ## Tələblər
 
 Python 3.9+ və `pypdf` (bir çox statistika qurumu datanı PDF kimi yayır). Sınaqlar üçün əlavə olaraq `reportlab`. Sistem Python-una quraşdırmaq istəmirsinizsə, virtual mühit yaradın və Claude Code-u həmin mühit aktiv olanda işə salın (hook `python3`-ü `PATH`-dən götürür):

@@ -533,3 +533,7 @@ RustXNG v0.41.0 mənbədən quruldu (`cargo build --release --locked`, 8 dəq, 3
 Qərar: SearXNG qalır. RustXNG `full` əlavə mənbə kimi kiçik qazanc verir (+1 qızıl sənəd, +906 yeni URL), amma motor adları fərqlidir və `searx_search.py` ilə birbaşa uyğun deyil.
 
 Elmi motorlar: SearXNG-də açıq idi, amma skript onları çağırmırdı. İndi `--science` ilə Semantic Scholar, OpenAlex, Crossref və arXiv əlavə olunur. Google Scholar bu mühitdə xəta verir, EuropePMC isə vaxt aşımına düşür, ona görə daxil edilmədi.
+
+## Elmi sual, SearXNG + RustXNG (full) + `--science`: 1 real sessiya (2026-12-15)
+
+Sual: əlyazısı ilə IQ arasında əlaqə və əlyazıdan IQ-nu təyin etmək mümkünlüyü. Yoxlama ilk dəfədən keçdi (marker `ok`), 9,57 USD, 27 dəq. Agent elmi motorları özü seçdi (OpenAlex, Crossref, arXiv, Europe PMC, ERIC); RustXNG hər axtarışda 78–186 nəticə verdi. Nəticə: meta-analizlərə əsaslanır, boşluqlar 4 dildə göstərilib. Qüsurlar: əsas rəqəmlər cədvəlində bəzi dəyərlər ingiliscə sitat kimi qalıb ("fewerthan chance correlations"); tənqidçi icazə bloku səbəbindən faylı özü yaza bilmədi (əsas agent mətnini dəyişmədən köçürdü); Metod bölməsində RustXNG qeyd olunmayıb.

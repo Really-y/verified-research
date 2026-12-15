@@ -1,14 +1,19 @@
 #!/usr/bin/env python3
-"""SessionStart hook: SearXNG quraşdırılıb amma işləmirsə, işə salır (Docker konteyneri və ya venv). Heç nə yükləmir, gözləmir, səssizdir."""
+"""SessionStart hook: SearXNG (və RustXNG) quraşdırılıb amma işləmirsə, işə salır (Docker konteyneri və ya venv). Heç nə yükləmir, gözləmir, səssizdir."""
 import subprocess
 import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import searxng_setup as S  # noqa: E402
+import rustxng_setup as RX  # noqa: E402
 
 
 def main():
+    try:
+        RX.autostart()
+    except Exception:
+        pass
     try:
         if S.os.environ.get("VERIFIED_RESEARCH_SEARXNG", "").lower() in ("off", "0", "no") or S.healthy(2):
             return 0
