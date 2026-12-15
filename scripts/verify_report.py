@@ -664,7 +664,19 @@ def _fetch_once(url, timeout=25):
         text = body.decode(m.group(1) if m else "utf-8", errors="replace")
     except LookupError:
         text = body.decode("utf-8", errors="replace")
-    return status, (text if "json" in ctype else html_to_text(text)), "", text
+    plain = text if "json" in ctype else html_to_text(text)
+    if status == 200 and bot_check(plain):
+        # PMC bəzən 200 ilə reCAPTCHA qaytarır (real sessiya, 2026-12-15): sitat "tapılmadı" yox, bloklama sayılsın və arxivə yazılmasın
+        return 202, "", "BOT YOXLAMASI (CAPTCHA səhifəsi)", ""
+    return status, plain, "", text
+
+
+BOT_MARKS = re.compile(r"(?i)checking your browser|recaptcha|captcha|just a moment\.\.\.|verify you are (a )?human|attention required")
+
+
+def bot_check(plain):
+    """Qısa səhifə + bot yoxlaması ifadəsi. Uzun məqalə "captcha" sözünü çəksə, bloklama sayılmır."""
+    return len(re.sub(r"\s+", " ", plain)) < 3000 and bool(BOT_MARKS.search(plain))
 
 
 RESOLVED = {}    # hər yönləndirmənin son URL-i (Wayback "2026id_" -> dəqiq tarixli nüsxə)
