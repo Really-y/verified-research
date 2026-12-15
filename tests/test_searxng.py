@@ -25,3 +25,16 @@ import searx_search as X
 os.environ["VERIFIED_RESEARCH_SEARXNG"] = "off"; os.environ["SEARXNG_URL"] = "http://127.0.0.1:1"
 assert X.resolve_base() is None   # imtina SEARXNG_URL-dən də güclüdür
 print("searxng opt-out: OK")
+import tempfile
+S.HOME = Path(tempfile.mkdtemp())
+def no_zip(*a, **k): raise OSError("HTTP Error 403: Forbidden")
+S.urllib.request.urlopen = no_zip
+S.shutil.which = lambda x: "/usr/bin/git"
+cloned = []
+def fake_git(cmd, **k):
+    cloned.append(cmd[:2]); Path(cmd[-1], "searx").mkdir(parents=True); return R(0)
+S.subprocess.run = fake_git
+assert S.fetch_source() and (S.HOME / "src" / "searx").is_dir() and cloned == [["git", "clone"]]
+S.subprocess.run = lambda cmd, **k: R(128); __import__("shutil").rmtree(S.HOME / "src")
+assert not S.fetch_source() and not (S.HOME / "src").exists() and not (S.HOME / "src.tmp").exists()
+print("searxng git fallback: OK")

@@ -88,6 +88,35 @@ def start_local():
     return True
 
 
+SRC_GIT = "https://github.com/searxng/searxng.git"
+
+
+def fetch_source():
+    """ZIP arxivi, alınmasa `git clone --depth 1` (bəzi proksilər arxivi bloklayır, git-i buraxır)."""
+    tmp = HOME / "src.tmp"
+    shutil.rmtree(tmp, ignore_errors=True)
+    try:
+        with urllib.request.urlopen(SRC_ZIP, timeout=120) as r:
+            zipfile.ZipFile(io.BytesIO(r.read())).extractall(tmp)
+        got = next(tmp.iterdir())
+    except Exception as e:
+        print("ZIP yükləmə alınmadı (%s), git ilə cəhd edilir..." % e)
+        shutil.rmtree(tmp, ignore_errors=True)
+        if not shutil.which("git") or subprocess.run(
+                ["git", "clone", "-q", "--depth", "1", SRC_GIT, str(tmp)]).returncode != 0:
+            print("Yükləmə alınmadı: %s və %s" % (SRC_ZIP, SRC_GIT))
+            shutil.rmtree(tmp, ignore_errors=True)
+            return False
+        got = tmp
+    shutil.rmtree(HOME / "src", ignore_errors=True)
+    if got == tmp:
+        tmp.rename(HOME / "src")
+    else:
+        got.rename(HOME / "src")
+        shutil.rmtree(tmp, ignore_errors=True)
+    return True
+
+
 def install_local():
     if sys.version_info < (3, 10):
         print("Docker yoxdur və Python 3.10+ lazımdır (bu: %s). Docker Desktop quraşdırın: https://docs.docker.com/get-docker/" % sys.version.split()[0])
@@ -95,18 +124,8 @@ def install_local():
     HOME.mkdir(parents=True, exist_ok=True)
     if not (HOME / "src" / "searx").is_dir():
         print("SearXNG mənbəyi yüklənir (GitHub)...")
-        try:
-            with urllib.request.urlopen(SRC_ZIP, timeout=120) as r:
-                z = zipfile.ZipFile(io.BytesIO(r.read()))
-        except Exception as e:
-            print("Yükləmə alınmadı (%s): %s" % (e, SRC_ZIP))
+        if not fetch_source():
             return False
-        tmp = HOME / "src.tmp"
-        shutil.rmtree(tmp, ignore_errors=True)
-        z.extractall(tmp)
-        shutil.rmtree(HOME / "src", ignore_errors=True)
-        next(tmp.iterdir()).rename(HOME / "src")
-        shutil.rmtree(tmp, ignore_errors=True)
     if not venv_python().exists():
         print("Python mühiti yaradılır...")
         subprocess.run([sys.executable, "-m", "venv", str(HOME / "venv")], check=True)
