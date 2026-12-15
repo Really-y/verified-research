@@ -25,6 +25,7 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 | Elmi ədəbiyyat | OpenAlex API | https://api.openalex.org/works?search=... | 2 | işləyir (API JSON, açarsız) |
 | Elmi ədəbiyyat | Crossref API | https://api.crossref.org/works?query=... | 2 | işləyir (API JSON, açarsız) |
 | Tibb | PubMed, E-utilities | https://pubmed.ncbi.nlm.nih.gov , https://eutils.ncbi.nlm.nih.gov/entrez/eutils/ | 2 | işləyir (HTML; API JSON/XML) |
+| Tibb, elm (tam mətn) | Europe PMC | https://europepmc.org/article/PMC/PMC<id> , https://www.ebi.ac.uk/europepmc/webservices/rest/PMC<id>/fullTextXML | 2 | işləyir; pmc.ncbi.nlm.nih.gov bəzən reCAPTCHA qaytarır (2026-12-15), PMC məqaləsini buradan istinad et |
 | Preprintlər | arXiv API | https://export.arxiv.org/api/query?search_query=... | 4 | işləyir (HTML; API Atom XML) |
 | Patentlər | WIPO Patentscope | https://patentscope.wipo.int/search/en/search.jsf | 1 | işləyir (HTML, nəticələr qismən JavaScript-lə yüklənir) |
 | Patentlər | Espacenet, EPO OPS | https://worldwide.espacenet.com , https://ops.epo.org | 1 | əlçatmaz avtomatik sorğu ilə (403); OPS API pulsuz qeydiyyat istəyir |

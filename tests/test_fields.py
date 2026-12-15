@@ -15,3 +15,9 @@ print("fields: OK")
 assert V.sig_digits(3) == V.sig_digits(V.word_number("three")) and V.word_number("Beş") == "5" and V.word_number("Axis Towers") == "Axis Towers"
 assert V.unit_scales("mln lari") == [1e6] and V.unit_scales("%") == [] and V.unit_scales("min nəfər") == [1e3]
 print("value_num words/scale: OK")
+
+# bot yoxlaması: PMC-nin 200 statuslu reCAPTCHA səhifəsi bloklama sayılır, CAPTCHA sözünü çəkən uzun məqalə yox
+assert V.bot_check("Checking your browser - reCAPTCHA  Checking your browser before accessing pmc.ncbi.nlm.nih.gov ...")
+assert not V.bot_check("Handwriting legibility study. " * 200 + " captcha")
+assert not V.bot_check("Qısa normal səhifə: ÜDM 2025-ci ildə 3,2% artıb.")
+print("bot yoxlaması: OK")

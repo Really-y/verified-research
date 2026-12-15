@@ -1,12 +1,15 @@
 ---
 name: research-method
-description: Use FIRST for any question that asks for facts or figures from external sources (for example "how big is the X market in Baku?", "how has Y changed?"), in any country, language or field (market, business, academic, regulatory, technical, financial, policy). Also use when the user wants "just a quick number" or says no source is needed: never give a statistic from memory, find it in a source first. Requires a source and a verbatim quote for every figure and machine-verifies the report.
+description: Use FIRST for any question that asks for facts or figures from external sources (for example "how big is the X market in Baku?", "how has Y changed?"), in any country, language or field (market, business, academic, regulatory, technical, financial, policy). Also use for every follow-up after a report (a new question, a hypothesis such as "I think X because Y", or an objection): it is a new research question, not a chat answer. Also use when the user wants "just a quick number" or says no source is needed: never give a statistic from memory, find it in a source first. Requires a source and a verbatim quote for every figure and machine-verifies the report.
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" *)
 ---
 
 # Araşdırma metodu
 
 İstənilən ölkə, dil və mövzu üçün. Hesabatı istifadəçinin sual verdiyi dildə yaz.
+
+## Sonrakı suallar
+Hesabatdan sonra istifadəçinin yeni sualı, fərziyyəsi ("məncə X, çünki Y") və ya etirazı **yeni araşdırma sualıdır**: eyni metodla araşdır (əhatə kiçik ola bilər) və ayrıca hesabat yaz. Ümumi biliyə və ya yalnız əvvəlki hesabata əsaslanıb cavab vermə. Əvvəlki hesabatın yoxlanmış tapıntıları cavabın bir hissəsini verirsə, onlara istinad et, qalanını yenidən axtar. Fərziyyəni həm lehinə, həm əleyhinə sübutla yoxla. İstifadəçi yalnız hesabatın özünü izah etməyi istəyirsə (yeni fakt tələb etmirsə), hesabatdan istinadla cavab ver.
 
 ## Tez rəqəm istəyəndə
 İstifadəçi "tez bir rəqəm de, mənbə lazım deyil" desə də, rəqəmi yaddaşdan vermə. Qısa yol: bir-iki ilkin mənbədə rəqəmi tap, `fetch_text.py` ilə sitatı yoxla və cavabı bir-iki cümlə ilə ver, mənbə linki ilə. Tam hesabat, tənqid və əhatə faylı lazım deyil. Rəqəm tapılmırsa, "tapılmadı" de və ən yaxın mənbəli göstəricini göstər; təxmin verirsənsə, onu açıq "TƏXMİN" kimi, düsturu və mənbəli girişləri ilə ver.
