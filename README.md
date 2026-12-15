@@ -92,6 +92,10 @@ downloaded from GitHub and PyPI). After that the plugin starts it at the beginni
 and finds it at `127.0.0.1:8888` without any config. If setup fails, research continues with built-in search.
 To opt out, set `VERIFIED_RESEARCH_SEARXNG=off`. To set it up by hand: `python3 ./verified-research/scripts/searxng_setup.py`. Check with `python3 ./verified-research/scripts/searxng_setup.py --status`. Details: [docs/searxng.md](docs/searxng.md).
 
+The same step also sets up [RustXNG](https://github.com/sahenjp/rustxng) (a Rust port of SearXNG, `full` profile, `127.0.0.1:29484`) as a second source: via Docker, or from source if Rust (cargo) is installed. Every search goes to it too. Benchmark: [tests/RESULTS.md](tests/RESULTS.md). Opt out: `VERIFIED_RESEARCH_RUSTXNG=off`.
+
+For scientific questions the agent adds `--science`: Semantic Scholar, OpenAlex, Crossref and arXiv.
+
 ### Requirements
 
 Python 3.9+ and [`pypdf`](https://pypi.org/project/pypdf/), because many statistics offices publish PDFs.

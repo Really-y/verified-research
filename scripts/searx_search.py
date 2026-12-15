@@ -66,8 +66,25 @@ def resolve_base():
         return None
 
 
+RUSTXNG_URL = "http://127.0.0.1:29484"   # scripts/rustxng_setup.py ("full" profili)
+RUSTXNG_NOISE = {"mdn", "mwmbl"}          # 2026-12-15 benchmarkı: bazar sorğularına veb-proqramlaşdırma sənədləri qaytarır
+
+
+def resolve_rustxng():
+    if os.environ.get("VERIFIED_RESEARCH_RUSTXNG", "").lower() in ("off", "0", "no"):
+        return None
+    base = (os.environ.get("RUSTXNG_URL") or RUSTXNG_URL).rstrip("/")
+    try:
+        with urllib.request.urlopen(base + "/healthz", timeout=3) as r:
+            return base if r.status == 200 else None
+    except Exception:
+        return None
+
+
 def query_engine(base, q, engine, lang=None, timeout=40):
     params = {"q": q, "format": "json", "engines": engine}
+    if engine == "rustxng":   # öz "full" motor dəstini işlədir; səs-küy motorlarının tək gətirdiyi nəticələr atılır
+        del params["engines"]
     if lang:
         params["language"] = lang
     req = urllib.request.Request(base.rstrip("/") + "/search?" + urllib.parse.urlencode(params),
@@ -75,19 +92,22 @@ def query_engine(base, q, engine, lang=None, timeout=40):
                                           "User-Agent": "verified-research/0.7"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         j = json.load(r)
+    if engine == "rustxng":
+        own = [x for x in j.get("results", []) if set(x.get("engines") or [x.get("engine")]) - RUSTXNG_NOISE]
+        return own, []
     own = [x for x in j.get("results", []) if engine in (x.get("engines") or [x.get("engine")])]
     errors = [str(e[1]) for e in j.get("unresponsive_engines", []) if e and e[0] == engine]
     return own, errors
 
 
-def search(queries, engines, base, delay=1.5, lang=None, log=sys.stderr):
+def search(queries, engines, base, delay=1.5, lang=None, log=sys.stderr, rx=None):
     blocked, seen, out, stats = set(), {}, [], {e: {"results": 0, "new_urls": 0, "status": "ok"} for e in engines}
     for q in queries:
         for e in engines:
             if e in blocked:
                 continue
             try:
-                own, errors = query_engine(base, q, e, lang)
+                own, errors = query_engine(rx if e == "rustxng" else base, q, e, lang)
             except (urllib.error.URLError, TimeoutError, ValueError) as ex:
                 own, errors = [], [str(ex)]
             if errors and any(m in errors[0].lower() for m in BLOCK_MARKS):
@@ -124,11 +144,12 @@ def main():
     ap.add_argument("--out", help="JSON nəticə faylı (verilməsə stdout)")
     ap.add_argument("--check", action="store_true", help="yalnız SearXNG-nin işlədiyini yoxla (kod 0: işləyir, 1: yoxdur)")
     a = ap.parse_args()
-    base = resolve_base()
+    base, rx = resolve_base(), resolve_rustxng()
     if a.check:
         print("SearXNG işləyir: %s" % base if base else "SearXNG yoxdur: yalnız WebSearch işlət (quraşdırma: docs/searxng.md)")
-        return 0 if base else 1
-    if not base:
+        print("RustXNG (full) işləyir: %s" % rx if rx else "RustXNG yoxdur (məcburi deyil)")
+        return 0 if base or rx else 1
+    if not base and not rx:
         sys.exit("SearXNG tapılmadı (.env, SEARXNG_URL və %s yoxlandı). Quraşdırma: docs/searxng.md" % DEFAULT_URL)
     qs = list(a.queries)
     if a.queries_file:
@@ -139,7 +160,9 @@ def main():
         e for e in REGION_ENGINES.get((a.country or "").upper(), []) if e not in BASE_ENGINES]
     if a.science:
         engines += [e for e in SCIENCE_ENGINES if e not in engines]
-    results, stats = search(qs, engines, base, a.delay, a.lang)
+    if not a.engines and rx:
+        engines = (engines if base else []) + ["rustxng"]   # hər zaman ikinci mənbə kimi
+    results, stats = search(qs, engines, base, a.delay, a.lang, rx=rx)
     doc = {"queries": qs, "engines": engines, "engine_stats": stats,
            "unique_urls": len(results), "unique_domains": len({r["domain"] for r in results}), "results": results}
     text = json.dumps(doc, ensure_ascii=False, indent=1)

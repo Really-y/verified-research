@@ -6,6 +6,7 @@ Docker yoxdursa: SearXNG mənbəyi GitHub-dan yüklənir, ayrıca Python venv-d�
 və fon prosesi kimi işə salınır. Hər iki halda plugin onu hər Claude Code seansının əvvəlində başladır.
 --status: yalnız vəziyyət. --start: quraşdırılıbsa işə sal (yeni heç nə yükləmə).
 İmtina: VERIFIED_RESEARCH_SEARXNG=off.
+Sonra RustXNG-ni də qurur (scripts/rustxng_setup.py; imtina: VERIFIED_RESEARCH_RUSTXNG=off).
 """
 import io
 import os
@@ -126,6 +127,17 @@ def wait_healthy(sec=90):
 
 
 def main():
+    code = main_searxng()
+    if "--status" not in sys.argv:
+        try:
+            import rustxng_setup
+            rustxng_setup.main()   # ikinci mənbə; alınmasa SearXNG-ə təsir etmir
+        except Exception as e:
+            print("RustXNG atlandı: %s" % e)
+    return code
+
+
+def main_searxng():
     if os.environ.get("VERIFIED_RESEARCH_SEARXNG", "").lower() in ("off", "0", "no"):
         print("SearXNG söndürülüb (VERIFIED_RESEARCH_SEARXNG=off)")
         return 1
