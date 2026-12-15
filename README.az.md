@@ -49,6 +49,17 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 
 Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylı yalnız Azərbaycan üçündür (`countries/AZ.md`). Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
 
+## Elmi axtarış: Semantic Scholar
+
+Elmi ədəbiyyat suallarında `researcher` agenti [Semantic Scholar](https://www.semanticscholar.org/product/api) API-də `scripts/s2_search.py` ilə axtarır: il, nəşr növü (Review, MetaAnalysis, ClinicalTrial…), istinad sayı və açıq giriş filtrləri ilə açar söz axtarışı, DOI / PMID / arXiv id ilə tək məqalə (TLDR ilə), istinad edənlər və istinadlar. Hər nəticədə `source_url` (DOI, PubMed, arXiv və ya açıq PDF) var: Semantic Scholar məqaləni *tapmaq* üçündür, hərfi sitat yenə məqalənin öz səhifəsindən götürülür. Preprintlər işarələnir.
+
+```bash
+python3 scripts/s2_search.py "four-day work week productivity" --year 2015- --type Review,MetaAnalysis --out papers.json
+python3 scripts/s2_search.py --citations DOI:10.1002/job.1 --limit 50
+```
+
+Açar lazım deyil, amma açarsız limit ümumidir və tez-tez 429 qaytarır; skript gözləyib yenidən cəhd edir, alınmasa agent OpenAlex / Crossref / PubMed ilə davam edir. Etibarlı iş üçün pulsuz açar alın və iş qovluğundakı `.env`-ə `S2_API_KEY=...` yazın.
+
 ## İstəyə bağlı: çox motorlu axtarış (SearXNG)
 
 Kompüterinizdə [SearXNG](https://github.com/searxng/searxng) işləyəndə hər sorğu Yandex, Bing, DuckDuckGo, Naver və regional motorlara da gedir (API açarı lazım deyil). Sınaqda gürcü, rus və ingilis dilində 3 sorğu 90 saytdan 127 fərqli səhifə verdi. SearXNG olmadan plugin yalnız Claude-un daxili axtarışından istifadə edir.

@@ -80,6 +80,17 @@ The report is written in the language of the question. You can also call the met
 > country source maps are written to the folder you start Claude in. Claude Code treats writes inside a
 > `--plugin-dir` folder as edits to sensitive files and blocks them in headless runs (`claude -p`).
 
+### Academic search: Semantic Scholar
+
+For literature questions the `researcher` agent searches [Semantic Scholar](https://www.semanticscholar.org/product/api) with `scripts/s2_search.py`: keyword search with year, publication-type (Review, MetaAnalysis, ClinicalTrial…), citation-count and open-access filters, single-paper lookup by DOI / PMID / arXiv id (with TLDR), and citation / reference chasing. Each result carries a `source_url` (DOI, PubMed, arXiv or open PDF): Semantic Scholar is used to *find* papers, the verbatim quote is still taken from the paper's own page. Preprints are flagged.
+
+```bash
+python3 scripts/s2_search.py "four-day work week productivity" --year 2015- --type Review,MetaAnalysis --out papers.json
+python3 scripts/s2_search.py --citations DOI:10.1002/job.1 --limit 50
+```
+
+No key is needed, but the keyless pool is shared and often answers 429; the script backs off and retries, and the agent falls back to OpenAlex / Crossref / PubMed. For reliable access, request a free key and put `S2_API_KEY=...` in the working folder's `.env`.
+
 ### Optional: multi-engine search (SearXNG)
 
 With [SearXNG](https://github.com/searxng/searxng) running locally, every query also goes to Yandex, Bing,
