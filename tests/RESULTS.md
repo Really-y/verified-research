@@ -537,3 +537,10 @@ Elmi motorlar: SearXNG-də açıq idi, amma skript onları çağırmırdı. İnd
 ## Elmi sual, SearXNG + RustXNG (full) + `--science`: 1 real sessiya (2026-12-15)
 
 Sual: əlyazısı ilə IQ arasında əlaqə və əlyazıdan IQ-nu təyin etmək mümkünlüyü. Yoxlama ilk dəfədən keçdi (marker `ok`), 9,57 USD, 27 dəq. Agent elmi motorları özü seçdi (OpenAlex, Crossref, arXiv, Europe PMC, ERIC); RustXNG hər axtarışda 78–186 nəticə verdi. Nəticə: meta-analizlərə əsaslanır, boşluqlar 4 dildə göstərilib. Qüsurlar: əsas rəqəmlər cədvəlində bəzi dəyərlər ingiliscə sitat kimi qalıb ("fewerthan chance correlations"); tənqidçi icazə bloku səbəbindən faylı özü yaza bilmədi (əsas agent mətnini dəyişmədən köçürdü); Metod bölməsində RustXNG qeyd olunmayıb.
+
+## Real sessiya: kognitiv profil və statistik nadirlik (cog-12152325, 2026-12-16)
+
+- Plugin: main snapshot (anticipate qaydası ilə). Xərc 18.63 USD, 4.8 dəq wall (result `duration_ms` 286650; subagentlər fonda daha uzun işləyib), 16 subagent, 19 WebSearch; RustXNG/`--science` loqda 39 dəfə.
+- Hesabat: 8 bölmə + tənqid/boşluqlar, 61 fakt, səviyyələr 1-ci 10 / 2-ci 46 / 3-cü 4 / 4-cü 1; əhatə 6 tapıldı, 4 qismən, 1 tapılmadı; tənqid 10 etiraz.
+- Sessiya içində son yoxlama: **UĞURSUZ, 2 problem** (müvəqqəti HTTP 5xx və tək-mənbə xəbərdarlıqları ara iterasiyalarda). Sessiyadan sonra eyni hesabatın təkrar yoxlaması: **61/61, ok-archive** (1 səhifə arxivdən). Canlı (`--live`) təkrar edilməyib.
+- Nəticə: söhbətdən faiz/IQ çıxarılmadı; disposisiya klasteri (NfC–Ideas r .78) tək xüsusiyyət kimi davranır; nadirlik yalnız normlu, nəzarətli testlə müəyyən oluna bilər.
