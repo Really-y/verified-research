@@ -19,7 +19,7 @@ Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın m�
 - `{{fu:<id>}}`: dəyər + tapıntının `unit`-i (`{{fu:pay}}` → `12,5%`, `{{fu:gdp}}` → `108,4 mlrd lari`). Vahidi əl ilə yazmaqdan təhlükəsizdir.
 - `{{y:<il/tarix>}}`: il, dövr və tarix (`{{y:2025}}-ci il`, `{{y:Q3 2025}}`, `{{y:2024/25}}`, `{{y:15 mart 2025}}`, `{{y:15.03.2025}}`). İl olmayan mətn, arxasında vahid/isim sayı ("{{y:2025}} mağaza") və ya qabağında say sözü ("təxminən {{y:1950}}") rədd edilir.
 - `{{n:<mətn>}}`: ad, versiya, standart, maddə (`{{n:ISO 9001}}`, `{{n:G20}}`, `{{n:COVID-19}}`, `{{n:maddə 12}}`). İçində kəmiyyət olsa rədd edilir; `quality.md` bunları insanın baxması üçün sadalayır.
-- `{{key_table}}` (və ya `{{key_table:en}}`/`ru`/`tr`): ayrıca sətirdə yazılır; `"key": true` olan tapıntılardan Əsas rəqəmlər cədvəlini (göstərici, dəyər+vahid, dövr, mənbə linki) özü yaradır. Cədvəli əl ilə yazmaq əvəzinə bunu işlət.
+- `{{key_table}}` (və ya `{{key_table:en}}`/`ru`/`tr`): ayrıca sətirdə yazılır; `"key": true` olan tapıntılardan Əsas rəqəmlər cədvəlini (göstərici, dəyər+vahid, dövr, mənbə linki) özü yaradır. Cədvəli əl ilə yazmaq əvəzinə bunu işlət. HTML mənbə linkinə sitatı vurğulayan `#:~:text=...` fragmenti avtomatik əlavə olunur (uzun sitatda ilk/axır sözlər); PDF, JSON/API/CSV/XLSX, arxiv və sitatsız tapıntıda əlavə olunmur. Lazım deyilsə tapıntıya `"no_fragment": true` yaz.
 - Kəmiyyəti sözlə yazma və tokenin yanında sözlə təkrarlama ("altmış iki faiz", "eight to nine million"): rədd edilir. Faiz tapıntısını miqyas sözü ilə (`{{f:pay}} milyon`) yazma.
 - Tokensiz yalnız ISO tarixlər (`2026-03-31`), istinad nömrələri (`[1]`), siyahı və başlıq nömrələri qala bilər. İllər də daxil olmaqla qalan hər rəqəm rədd edilir.
 

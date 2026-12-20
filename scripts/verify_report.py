@@ -543,9 +543,121 @@ def _accepts_kwarg(fn, name):
                for p in params)
 
 
+def strip_text_fragment(url):
+    """URL-in #:~:text= hissəsini atır (əvvəldəki #frag qalır). Sətir deyilsə olduğu kimi qaytarır."""
+    if not isinstance(url, str):
+        return url
+    hash_pos = url.find("#")
+    if hash_pos < 0:
+        return url
+    frag = url[hash_pos + 1:]
+    pos = frag.find(":~:text=")
+    if pos < 0:
+        return url
+    if pos == 0:
+        return url[:hash_pos]
+    return url[:hash_pos + 1 + pos]
+
+
+def _encode_text_term(term):
+    """Text-fragment termini: normal percent-encoding + spec-ə görə -, , və & də kodlanır."""
+    return urllib.parse.quote(str(term), safe="").replace("-", "%2D")
+
+
+def _clean_quote_for_fragment(quote):
+    q = str(quote or "").replace(CELL, " ").translate(DIR_MARKS).translate(INVISIBLE)
+    return re.sub(r"\s+", " ", q).strip()
+
+
+def text_fragment_directive(quote):
+    """:~:text=... direktivi (sitat boşdursa ""). Uzun sitatda ilk/axır ~6 söz, aradakı vergül ayırıcıdır."""
+    q = _clean_quote_for_fragment(quote)
+    if not q:
+        return ""
+    if len(q) <= 80:
+        return ":~:text=" + _encode_text_term(q)
+    words = q.split(" ")
+    start, end = " ".join(words[:6]), " ".join(words[-6:])
+    if not end or start == end:
+        return ":~:text=" + _encode_text_term(q)
+    return ":~:text=" + _encode_text_term(start) + "," + _encode_text_term(end)
+
+
+def _fragment_excluded(url, finding=None):
+    """HTML olmayan/mənasız URL-ə text fragment əlavə etmə: PDF, JSON/API/CSV/XLSX, arxiv, data_query, no_fragment."""
+    if isinstance(finding, dict):
+        if finding.get("no_fragment") or finding.get("data_query") not in (None, ""):
+            return True
+        if finding.get("pdf"):
+            return True
+        for k in ("source_page", "source_format", "format", "source_type", "source_kind", "quote_source"):
+            v = finding.get(k)
+            if isinstance(v, str) and v.strip():
+                lv = v.strip().lower().split("#")[0].split("?")[0]
+                if lv.endswith(".pdf") or (k != "source_page" and "pdf" in lv):
+                    return True
+    if not url or not str(url).strip():
+        return True
+    u = str(url).strip()
+    try:
+        p = urllib.parse.urlsplit(u)
+    except ValueError:
+        return True
+    host, path = (p.hostname or "").lower(), (p.path or "").lower()
+    if path.endswith((".pdf", ".json", ".csv", ".xlsx")) or re.search(r"\.pdf(?:/|$)", path):
+        return True
+    if host == "web.archive.org" or host.endswith(".web.archive.org"):
+        return True
+    if host in ("archive.org", "www.archive.org") and path.startswith("/web/"):
+        return True
+    if "api" in host.split("."):
+        return True
+    return False
+
+
+def add_text_fragment(url, quote=None, finding=None, **kw):
+    """URL-ə sitatı vurğulayan #:~:text= əlavə et. PDF/API/arxiv/sitatsız/no_fragment üçün URL dəyişmir.
+    URL-də artıq :~: varsa toxunmur; #frag varsa direktiv ondan sonra gəlir (#frag:~:text=...).
+    first/ikinci arqument tapıntı obyektini də qəbul edir (url, quote) və ya (url, finding)."""
+    if isinstance(url, dict):
+        finding, url, quote = url, url.get("source_url"), (quote if quote is not None else url.get("quote"))
+    if isinstance(quote, dict) and finding is None:
+        finding, quote = quote, quote.get("quote")
+    if finding is None and kw.get("data_query") not in (None, ""):
+        finding = kw
+    if kw.get("no_fragment"):
+        return url
+    if isinstance(finding, dict) and quote is None:
+        quote = finding.get("quote")
+    if not url or not str(url).strip():
+        return url
+    u = str(url).strip()
+    if isinstance(finding, dict) and finding.get("no_fragment"):
+        return u
+    if not quote or not str(quote).strip():
+        return u
+    if _fragment_excluded(u, finding):
+        return u
+    hash_pos = u.find("#")
+    if hash_pos >= 0 and ":~:" in u[hash_pos + 1:]:
+        return u
+    directive = text_fragment_directive(quote)
+    if not directive:
+        return u
+    return u + directive if hash_pos >= 0 else u + "#" + directive
+
+
+def finding_source_url(f):
+    """Tapıntının hesabatda yazılacaq mənbə linki (mümkünsə text fragment ilə)."""
+    if not isinstance(f, dict):
+        return ""
+    return add_text_fragment(_str(f.get("source_url")) or "", f.get("quote"), f)
+
+
 def fetch(url, timeout=25, headers=None):
     """(status, text, qeyd, xam_html) qaytarır. Müvəqqəti xətalarda (429, 5xx, bağlantı qırılması)
     gözləyib yenidən cəhd edir: real sınaqda UN Comtrade API-nin 429 cavabı ölü link kimi rədd edilirdi."""
+    url = strip_text_fragment(url)
     for attempt in range(RETRIES + 1):
         use_headers = headers is not None and _accepts_kwarg(_fetch_once, "headers")
         r = _fetch_once(url, timeout, headers=headers) if use_headers else _fetch_once(url, timeout)
@@ -563,6 +675,7 @@ def fetch(url, timeout=25, headers=None):
 
 def safe_url(url):
     """Qeyri-ASCII URL (kiril/gürcü yol, IDN domen) urllib-də UnicodeEncodeError verirdi: yol və sorğu kodlanır, domen IDNA olur."""
+    url = strip_text_fragment(url)
     p = urllib.parse.urlsplit(url)
     try:
         host = p.hostname.encode("idna").decode("ascii") if p.hostname else ""
@@ -638,6 +751,8 @@ def xlsx_text(body):
 
 
 def _fetch_once(url, timeout=25, headers=None):
+    orig_url = url
+    url = strip_text_fragment(url)   # #:~:text= şəbəkəyə göndərilmir (safe_url də atır)
     try:
         req = urllib.request.Request(safe_url(url), headers={"User-Agent": UA, "Accept-Language": "*", **(headers or {})})
         with urllib.request.urlopen(req, timeout=timeout) as r:
@@ -647,8 +762,12 @@ def _fetch_once(url, timeout=25, headers=None):
             final = r.geturl()
         if final and host_of(final) and registrable(host_of(final)) != registrable(host_of(url)):
             FINAL_URL[url] = final
+            if orig_url != url:
+                FINAL_URL[orig_url] = final
         if final:
             RESOLVED[url] = final
+            if orig_url != url:
+                RESOLVED[orig_url] = final
     except urllib.error.HTTPError as e:
         return e.code, "", "HTTP %s" % e.code, ""
     except Exception as e:
@@ -721,12 +840,13 @@ SNAP_USED = {}    # url -> arxiv tarixi (bu yoxlamada arxivdən oxunanlar)
 
 def snap_path(url):
     import hashlib
-    return SNAP_DIR / (hashlib.sha256(str(url).encode("utf-8")).hexdigest()[:24] + ".json.gz")
+    return SNAP_DIR / (hashlib.sha256(str(strip_text_fragment(url)).encode("utf-8")).hexdigest()[:24] + ".json.gz")
 
 
 def fetch_snap(url, headers=None):
     """fetch() kimi, amma əvvəlcə arxivə baxır; uğurlu (200) cavabı arxivə yazır.
     headers (məs. API-lər üçün Accept) yalnız canlı yükləməyə gedir, arxiv açarı URL-in özüdür."""
+    url = strip_text_fragment(url)
     if SNAP_DIR is not None and not LIVE:
         try:
             d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
@@ -766,6 +886,7 @@ ARCHIVE_STATUSES = (0, 404, 410, 500, 502, 503, 504, 522, 523, 524)   # silinib/
 def wayback_snapshot(url):
     """Silinmiş və ya cavab verməyən səhifənin Internet Archive nüsxəsi: (dəqiq arxiv URL-i, status, mətn, qeyd, xam) və ya None.
     "id_" forması arxivin öz panelini yox, orijinal səhifəni qaytarır; yönləndirmədən sonrakı URL nüsxənin tarixini daşıyır."""
+    url = strip_text_fragment(url)
     alias = "https://web.archive.org/web/%did_/%s" % (today().year, url)
     st, text, note, raw = fetch_snap(alias) if not WAYBACK_DIRECT else _fetch_once(alias, timeout=20)   # tək cəhd: arxiv bağlantını kəsəndə agent dəqiqələrlə gözləyirdi
     if st != 200 or note or not text.strip():
@@ -784,7 +905,7 @@ def wayback_date(url):
 # ---------- mənbə keyfiyyəti ----------
 def host_of(url):
     try:
-        return (urllib.parse.urlsplit(str(url or "")).hostname or "").lower()
+        return (urllib.parse.urlsplit(str(strip_text_fragment(url or ""))).hostname or "").lower()
     except ValueError:
         return ""   # pozuq URL (məs. "http://[::1/") çökdürməsin
 
@@ -796,7 +917,7 @@ ARCHIVE_HOSTS = ("archive.ph", "archive.today", "archive.is", "archive.li", "arc
 def origin_host(url):
     """Müstəqillik üçün orijinal sayt: arxiv nüsxəsi, Google keşi və tərcümə proksisi orijinalın surətidir.
     Orijinalı URL-dən bilinməyən arxiv (archive.ph) üçün "arxiv:" qaytarır: belə surət heç vaxt müstəqil deyil."""
-    url = url or ""
+    url = strip_text_fragment(url or "")
     m = re.match(r"(?i)https?://(?:www\.)?(?:web\.)?archive\.org/web/[^/]+/(?:https?://)?([^/?#]+)", url)
     if m:
         return m.group(1).lower()
@@ -1031,7 +1152,7 @@ def strip_for_scan(md):
         nxt = re.search(r"(?m)^#", rest)
         sect, tail = (rest[:nxt.start()], rest[nxt.start():]) if nxt else (rest, "")
         sect = re.sub(r"(?m)^\s*(?:[-*+]|\d+[.)])\s*\[[^\]\n]*\]\((?:https?://|www\.)" + _URL_BODY + r"\)\s*$",
-                      lambda m: m.group() if re.search(r"\d" + _STRONG_Q.pattern.replace("(?i)", "(?i:") + ")", m.group()) else " ", sect)   # link mətnində iddia qalır
+                      lambda m: m.group() if re.search(r"\d" + _STRONG_Q.pattern.replace("(?i)", "(?i:") + ")", strip_text_fragment(m.group())) else " ", sect)   # link mətnində iddia qalır
         md = md[:m.end()] + sect + tail
     md = re.sub(r"(?m)^\s*\[[^\]\n]+\]:\s*(?:https?://|www\.)\S+\s*(?:\"[^\"\n]*\")?\s*$", " ", md)   # yalnız əsl istinad tərifi
     # link ünvanları tarix/ID əvəzetmələrindən ƏVVƏL silinir (əks halda URL-in içi pozulur və rəqəmləri skan olunurdu)
@@ -1079,11 +1200,12 @@ SIGNED_RE = re.compile(r"(?i)[?&](expires|signature|x-amz-expires|x-amz-signatur
 
 def signed_url(url):
     """Müddəti bitən imzalı link (S3, CDN, saytın öz imzalı yükləmə linkləri)."""
-    return bool(SIGNED_RE.search(url or ""))
+    return bool(SIGNED_RE.search(strip_text_fragment(url or "")))
 
 
 def refresh_signed(url, landing):
     """Sabit səhifədə eyni fayla (sorğu hissəsi olmadan eyni yol) gedən təzə linki tapır."""
+    url = strip_text_fragment(url or "")
     st, text, note, raw = fetch(landing)
     if st != 200 or not raw:
         return None
@@ -1113,18 +1235,21 @@ class Run:
         self.lines.append("  ✔ " + msg)
 
     def page(self, url):
+        orig_url = url
+        url = strip_text_fragment(url)
+        landing_url = url if url in self.landing else orig_url
         if url not in self.cache:
             archived = SNAP_DIR is not None and not LIVE and snap_path(url).exists()
             if self.cache and not archived:
                 time.sleep(self.delay)
             r = fetch_snap(url)
-            if r[0] in (401, 403, 410) and signed_url(url) and self.landing.get(url):
-                fresh = refresh_signed(url, self.landing[url])
+            if r[0] in (401, 403, 410) and signed_url(url) and self.landing.get(landing_url):
+                fresh = refresh_signed(url, self.landing[landing_url])
                 if fresh:
                     time.sleep(self.delay)
                     r2 = fetch(fresh)
                     if r2[0] == 200:
-                        self.refreshed.append("%s -> %s səhifəsindən təzə link" % (url.split("?")[0], self.landing[url]))
+                        self.refreshed.append("%s -> %s səhifəsindən təzə link" % (url.split("?")[0], self.landing[landing_url]))
                         r = r2
                 if r[0] != 200:
                     r = (r[0], r[1], "%s; imzalı linkin müddəti bitib, source_page-də eyni fayl tapılmadı" % r[2], r[3])
@@ -1285,7 +1410,7 @@ class Run:
             self.bad("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL: %s, sorğu ölkəsi %s, tapıntı country \"%s\" (ISO2); "
                      "ölkəni eyniləşdirin" % (label, q_country, f.get("country")))
             return False
-        source_url = str(f.get("source_url", "")).strip()
+        source_url = str(strip_text_fragment(str(f.get("source_url", "")).strip()))
         if source_url != canonical:
             self.bad("API SORĞUSU URL-Ə UYĞUN DEYİL: %s, source_url \"%s\" olmalıdır (api_data.py çıxışındakı "
                      "kanonik URL), yazılıb \"%s\"" % (label, canonical, source_url))
@@ -1357,7 +1482,7 @@ class Run:
             return None, None
         url = item.get("source_url", "")
         host = host_of(url)
-        final = FINAL_URL.get(url)
+        final = FINAL_URL.get(url) or FINAL_URL.get(strip_text_fragment(url))
         if final:
             self.bad("MƏNBƏ BAŞQA SAYTA YÖNLƏNDİRİR: %s, %s -> %s. Son ünvanı mənbə kimi yaz və səviyyəsini ona görə ver"
                      % (label, host, host_of(final)))
@@ -1770,6 +1895,7 @@ def check_factcheck(R, stem, findings):
         return 0, len(keyf)
     items = data.get("checked") if isinstance(data, dict) else data
     by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
+    _bind = lambda k, v: norm_text(str(strip_text_fragment(v or "") if k == "source_url" else v or ""))
     ok = 0
     for f in keyf:
         fid, lab = str(f.get("id") or ""), f.get("indicator", "?")
@@ -1778,8 +1904,8 @@ def check_factcheck(R, stem, findings):
             R.bad("ƏSAS TAPINTININ id-si YOXDUR: %s (fakt yoxlaması id ilə bağlanır)" % lab)
         elif x is None:
             R.bad("FAKT YOXLANMAYIB: %s (id \"%s\" factcheck.json-da yoxdur)" % (lab, fid))
-        elif [k for k in FC_BIND if norm_text(str(x.get(k) or "")) != norm_text(str(f.get(k) or ""))]:
-            diff = [k for k in FC_BIND if norm_text(str(x.get(k) or "")) != norm_text(str(f.get(k) or ""))]
+        elif [k for k in FC_BIND if _bind(k, x.get(k)) != _bind(k, f.get(k))]:
+            diff = [k for k in FC_BIND if _bind(k, x.get(k)) != _bind(k, f.get(k))]
             R.bad("FAKT YOXLAMASI KÖHNƏDİR: %s. Yoxlanandan sonra dəyişib və ya hökmdə köçürülməyib: %s; fact-checker-ə yenidən yoxlat"
                   % (lab, ", ".join(diff)))
         elif _str(x.get("verdict")) != "confirmed":
@@ -1864,7 +1990,8 @@ def key_table(findings, lang="az"):
         if f.get("type") == "estimate":
             val += " (%s)" % KT_EST.get(lang, "ESTIMATE")
         url = _str(f.get("source_url")) or ""
-        src = "[%s](%s)" % (host_of(url) or url, url) if url else (h[4] if f.get("type") == "estimate" else "—")
+        link_url = finding_source_url(f) if url else ""
+        src = "[%s](%s)" % (host_of(url) or url, link_url) if url else (h[4] if f.get("type") == "estimate" else "—")
         rows.append("| %s | %s | %s | %s |" % (cell(f.get("indicator")), val, cell(f.get("period")), src))
     return "\n".join(rows)
 
@@ -2199,7 +2326,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if isinstance(f, dict):
             for src in [f] + [c for c in (f.get("corroboration") if isinstance(f.get("corroboration"), list) else []) if isinstance(c, dict)]:
                 if src.get("source_page") and src.get("source_url"):
-                    R.landing[src["source_url"]] = src["source_page"]
+                    R.landing[strip_text_fragment(src["source_url"])] = src["source_page"]
     for te in type_errors:
         R.bad("SAHƏNİN TİPİ YANLIŞDIR (mətn olmalıdır): %s" % te)
     all_values = [str(f.get("value")) for f in findings if isinstance(f, dict) and f.get("value") not in (None, "")]
@@ -2445,14 +2572,16 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 for src in [f] + [c for c in (f.get("corroboration") or []) if isinstance(c, dict)]:
                     for k in ("source_url", "source_page"):
                         if src.get(k):
-                            srcs.add(str(src[k]).split("#")[0].rstrip("/"))
+                            stripped = str(strip_text_fragment(src[k]))
+                            srcs.add(stripped.rstrip("/"))
+                            srcs.add(stripped.split("#")[0].rstrip("/"))
         for r in rows:
             if any(k in r for k in EST_MARKS):
                 continue
             links = re.findall(r"\]\((https?://[^)\s]+)\)", r) + [refs[x] for x in re.findall(r"\]\[([^\]]+)\]", r) if x in refs]
             if not links:
                 R.bad("CƏDVƏL SƏTRİNDƏ MƏNBƏ LİNKİ YOXDUR: %s" % r.strip()[:100])
-            elif not any(l.split("#")[0].rstrip("/") in srcs for l in links):
+            elif not any(strip_text_fragment(l).rstrip("/") in srcs or strip_text_fragment(l).split("#")[0].rstrip("/") in srcs for l in links):
                 R.bad("CƏDVƏL SƏTRİNDƏKİ LİNK HEÇ BİR TAPINTININ MƏNBƏYİ DEYİL: %s" % r.strip()[:100])
     if st["facts"] and not st["key"]:
         R.bad("ƏSAS RƏQƏM SEÇİLMƏYİB: nəticənin söykəndiyi tapıntılara \"key\": true yaz")
@@ -2621,7 +2750,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             scanned = cdb.execute("select count(*) from docs").fetchone()[0]
             okd, doms = cdb.execute("select count(*), count(distinct domain) from docs where status = 200 and text_len > 200 and kind != 'off-topic'").fetchone()
             nq = cdb.execute("select count(*) from queries").fetchone()[0]
-            cited = {f.get("source_url") for f in findings if isinstance(f, dict) and f.get("source_url")}
+            cited = {strip_text_fragment(f.get("source_url")) for f in findings if isinstance(f, dict) and f.get("source_url")}
             q.insert(len(q) - 1,
                      "- Korpus (dərin araşdırma): %d sənəd tarandı, %d oxuna bildi, %d domen, %d sorğu; hesabatda %d mənbə URL-i istinad edilib"
                      % (scanned, okd, doms, nq, len(cited)))

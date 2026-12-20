@@ -58,8 +58,9 @@ def main():
     a = ap.parse_args()
     V.SNAP_DIR, V.LIVE = V.snap_dir_for(Path.cwd()), a.live   # yoxlama skripti eyni arxivdən oxuyur
     status, text, note, raw = V.fetch_snap(a.url)
-    if a.url in V.SNAP_USED:
-        print("(arxivdən: %s; təzə yükləmək üçün --live)" % V.SNAP_USED[a.url])
+    snap_url = V.strip_text_fragment(a.url)
+    if snap_url in V.SNAP_USED:
+        print("(arxivdən: %s; təzə yükləmək üçün --live)" % V.SNAP_USED[snap_url])
     if (status != 200 or note) and status in V.ARCHIVE_STATUSES and "web.archive.org" not in a.url:
         print("ORİJİNAL AÇILMADI: %s %s. Internet Archive nüsxəsi axtarılır..." % (status, note))
         snap = V.wayback_snapshot(a.url)
