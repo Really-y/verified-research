@@ -106,5 +106,30 @@ with tempfile.TemporaryDirectory() as td:
     assert run(["", "--type", "market"], td).returncode != 0
     assert run([Q, "--type", "market", "--lang", "de"], td).returncode != 0
 
+    # 12) Vergüllü növ siyahısı (SKILL: qarışıq sual "type": ["market", "legal"]):
+    # standart dəstlərin birliyi, ilk görünmə sırası ilə; inverse/stakeholder mütləqdir
+    union = R.DEFAULTS_BY_TYPE["market"] + [a for a in R.DEFAULTS_BY_TYPE["legal"]
+                                             if a not in R.DEFAULTS_BY_TYPE["market"]]
+    sk2 = R.make_skeleton(Q, "market,legal", "az")
+    got2 = [a["approach"] for a in sk2["angles"]]
+    assert got2 == union, got2
+    assert len(set(got2)) == len(got2) and ("inverse" in got2 or "stakeholder" in got2), got2
+    assert [a["id"] for a in sk2["angles"]] == ["A%d" % i for i in range(1, len(got2) + 1)], got2
+    assert R.make_skeleton(Q, ["legal", "market"], "az")["angles"][0]["approach"] == "definitional"
+    assert [a["approach"] for a in R.make_skeleton(Q, "market, market", "az")["angles"]] == \
+        R.DEFAULTS_BY_TYPE["market"]
+    for bad_type in ("market,markt", "market,,legal", ",market", ""):
+        try:
+            R.make_skeleton(Q, bad_type, "az")
+            raise AssertionError("qəbul olundu: %r" % bad_type)
+        except ValueError:
+            pass
+    p = run([Q, "--type", "market,legal"], td)
+    assert p.returncode == 0, p.stderr
+    got_cli = json.loads(p.stdout)
+    assert [a["approach"] for a in got_cli["angles"]] == union, got_cli
+    assert run([Q, "--type", "market,markt"], td).returncode != 0
+    assert run([Q, "--type", "market,,legal"], td).returncode != 0
+
 print("reframe CLI: OK")
 print("reframe tests: OK")

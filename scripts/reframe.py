@@ -5,6 +5,9 @@
   python3 scripts/reframe.py "<sual>" --type <araşdırma növü> [--lang az|en|ru|tr]
                                      [--out reports/<ad>.angles.json] [--force]
 
+Qarışıq sualda `--type market,legal` kimi vergüllü siyahı verilə bilər: standart
+dəstlər birləşdirilir (yaxınlaşmaların birliyi, ilk görünmə sırası ilə).
+
 Araşdırma növünə görə standart yanaşmalar dəstini seçir (4-6 yanaşma, cədvəl
 `skills/multi-angle/SKILL.md`-dəki cədvəlin güzgüsüdür) və hər yanaşma üçün
 şablonlaşdırılmış yenidən qurulmuş sualla SKELET `angles.json` yazır:
@@ -188,16 +191,49 @@ def suggested_queries(question, approach, lang="az"):
             "%s %s" % (lead_en, core)]
 
 
+def parse_research_types(research_type):
+    """Növü (tək ad, "market,legal" vergüllü sətir və ya siyahı) növ siyahısına çevirir."""
+    if isinstance(research_type, (list, tuple)):
+        raw = [str(x) for x in research_type]
+    else:
+        raw = str(research_type or "").split(",")
+    types = []
+    for x in raw:
+        t = x.strip()
+        if not t:
+            raise ValueError("tanınmayan araşdırma növü: %r (icazə verilənlər: %s)"
+                             % (research_type, ", ".join(RESEARCH_TYPES)))
+        if t not in DEFAULTS_BY_TYPE:
+            raise ValueError("tanınmayan araşdırma növü: %s (icazə verilənlər: %s)"
+                             % (t, ", ".join(RESEARCH_TYPES)))
+        if t not in types:
+            types.append(t)
+    if not types:
+        raise ValueError("tanınmayan araşdırma növü: %r (icazə verilənlər: %s)"
+                         % (research_type, ", ".join(RESEARCH_TYPES)))
+    return types
+
+
+def approaches_for_types(research_type):
+    """Standart yanaşmaların birliyi (növ sırası ilə, təkrarı olmadan); inverse/stakeholder təmin olunur."""
+    approaches = []
+    for t in parse_research_types(research_type):
+        for a in DEFAULTS_BY_TYPE[t]:
+            if a not in approaches:
+                approaches.append(a)
+    if "inverse" not in approaches and "stakeholder" not in approaches:
+        approaches.append("inverse")
+    return approaches
+
+
 def make_skeleton(question, research_type, lang="az"):
     """Standart yanaşmalar dəsti ilə skelet angles.json strukturu qurur."""
-    if research_type not in DEFAULTS_BY_TYPE:
-        raise ValueError("tanınmayan araşdırma növü: %s (icazə verilənlər: %s)"
-                         % (research_type, ", ".join(RESEARCH_TYPES)))
+    approaches = approaches_for_types(research_type)
     if lang not in LANGS:
         raise ValueError("tanınmayan dil: %s (icazə verilənlər: %s)" % (lang, ", ".join(LANGS)))
     q = _clean(question)
     angles = []
-    for i, approach in enumerate(DEFAULTS_BY_TYPE[research_type], start=1):
+    for i, approach in enumerate(approaches, start=1):
         angles.append({
             "id": "A%d" % i,
             "approach": approach,
@@ -229,8 +265,8 @@ def main(argv=None):
     ap = argparse.ArgumentParser(
         description="Sualı fərqli yanaşmalarla yenidən qurub skelet angles.json yaradır.")
     ap.add_argument("question", help="orijinal istifadəçi sualı")
-    ap.add_argument("--type", required=True, choices=RESEARCH_TYPES,
-                    help="araşdırma növü (research-types-dakı adlardan biri)")
+    ap.add_argument("--type", required=True,
+                    help="araşdırma növü (research-types-dakı adlardan biri; qarışıq sualda vergüllü siyahı, məs. market,legal)")
     ap.add_argument("--lang", default="az", choices=LANGS,
                     help="çıxış dili (standart: az)")
     ap.add_argument("--out", help="skeletin yazılacağı fayl (məs. reports/<ad>.angles.json)")
@@ -242,7 +278,11 @@ def main(argv=None):
     if not question:
         print("XƏTA: sual boşdur", file=sys.stderr)
         return 2
-    skeleton = make_skeleton(question, a.type, a.lang)
+    try:
+        skeleton = make_skeleton(question, a.type, a.lang)
+    except ValueError as e:
+        print("XƏTA: %s" % e, file=sys.stderr)
+        return 2
     text = json.dumps(skeleton, ensure_ascii=False, indent=2) + "\n"
 
     if a.out:

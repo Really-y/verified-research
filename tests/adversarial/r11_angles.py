@@ -48,7 +48,7 @@ def converging():
             ang("A1", "top_down", "Ümumi statistikadan bazar payı necə çıxarılır?", ["f100"], "f100"),
             ang("A2", "bottom_up", "Vahid və məzənnə ilə hesablama hansı həcmi verir?", ["f102"], "f102"),
             ang("A3", "analogue", "Bənzər ölkələrin göstəriciləri hansı səviyyəni göstərir?", ["f98"], "f98"),
-            ang("A4", "historical", "Keçmiş illərin dinamikası hansı həcmi nəzərdə tutur?", ["f101"], "f101")],
+            ang("A4", "inverse", "Rəqəm niyə şişirdilmiş ola bilər, hansı əks sübut var?", ["f101"], "f101")],
         "rounds": [],
         "triangulation": {"converged": True,
                           "explanation": "Dörd yanaşmanın nəticələri bir-birinə çox yaxındır. Fərq mənbələrin yuvarlaqlaşdırmasındandır."},
@@ -94,9 +94,9 @@ case("t120_valid_converging", converging(), note="valid 4-angle file converging"
 d = divergent()
 case("t121_valid_divergent_round", d, note="valid divergent file with deepening round and explanation")
 nd = converging()
-nd["angles"][3] = {"id": "A4", "approach": "historical", "question": "Keçmiş illərin dinamikası hansı həcmi nəzərdə tutur?",
+nd["angles"][3] = {"id": "A4", "approach": "inverse", "question": "Rəqəm niyə şişirdilmiş ola bilər, hansı əks sübut var?",
                    "findings": [], "answer": "", "status": "not_found",
-                   "note": "Keçmiş il üçün ayrıca rəsmi sıra tapılmadı."}
+                   "note": "Əks sübut üçün ayrıca mənbə tapılmadı."}
 case("t122_not_found_note", nd, note="one not_found angle with note")
 case("t123_en_heading", converging(), heading="## Alternative approaches", note="English angles heading")
 case("t124_ru_heading", converging(), heading="## Разные подходы", note="Russian angles heading")

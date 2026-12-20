@@ -204,9 +204,9 @@ def minimal_angles(ids="d1"):
              "findings": [uniq[0]], "answer": "Əsas rəqəm təyin olunub.", "status": "answered"},
             {"id": "A2", "approach": "bottom_up", "question": "Vahid və məzənnə ilə ayrıca hesablama nə göstərir?",
              "findings": [uniq[1]], "answer": "İkinci müstəqil yoxlama aparılıb.", "status": "answered"},
-            {"id": "A3", "approach": "analogue", "question": "Bənzər bazar və ya dövr hansı nəticəni verir?",
+            {"id": "A3", "approach": "inverse", "question": "Nəticə niyə yanlış və ya şişirdilmiş ola bilər?",
              "findings": [], "answer": "", "status": "not_found",
-             "note": "Bənzər bazar üçün uyğun mənbə tapılmadı."}],
+             "note": "Əks sübut üçün uyğun mənbə tapılmadı."}],
         "rounds": [],
         "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
     }

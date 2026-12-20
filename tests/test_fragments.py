@@ -236,9 +236,9 @@ try:
                  "findings": ["d1"], "answer": "Rəsmi dövriyyə təyin olunub.", "status": "answered"},
                 {"id": "A2", "approach": "bottom_up", "question": "Ayrıca hesablama hansı nəticəni verir?",
                  "findings": ["a2"], "answer": "İkinci yoxlama aparılıb.", "status": "answered"},
-                {"id": "A3", "approach": "analogue", "question": "Bənzər dövr nə göstərir?",
+                {"id": "A3", "approach": "inverse", "question": "Nəticə niyə yanlış ola bilər?",
                  "findings": [], "answer": "", "status": "not_found",
-                 "note": "Bənzər dövr üçün uyğun mənbə tapılmadı."}],
+                 "note": "Əks sübut üçün uyğun mənbə tapılmadı."}],
             "rounds": [],
             "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
         }, ensure_ascii=False), encoding="utf-8")

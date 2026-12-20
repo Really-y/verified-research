@@ -2283,47 +2283,313 @@ def _hyp_sourcing_values(findings):
     return vals
 
 
+def _hyp_normalized(calc):
+    """calc mətnini AST/safe_calc üçün normallaşdır: × ÷ − -> * / - (və ^ -> **, safe_calc kimi)."""
+    s = to_ascii(str(calc))
+    return s.replace("×", "*").replace("÷", "/").replace("−", "-").replace("^", "**")
+
+
 def _hyp_additive_consts(calc):
-    """Toplama/çıxmada birbaşa operand olan sabitlər ("5.0 - 7.4 + 100"): sınağı istənilən nəticəyə itələyə bilər."""
+    """Toplama/çıxmada birbaşa operand olan sabitlər ("5.0 - 7.4 + 100", "+ -100", "+ 10*10"):
+    sınağı istənilən nəticəyə itələyə bilər. Unary işarə və sabit-altifadə literalları da daxildir.
+    Oxunmayan calc üçün [] qaytarır; _hyp_calc onu ayrıca rədd edir (keçib getmir)."""
     import ast
     out = []
     try:
-        tree = ast.parse(to_ascii(str(calc)).replace(",", "."), mode="eval")
-    except SyntaxError:
+        tree = ast.parse(_hyp_normalized(calc), mode="eval")
+    except (SyntaxError, ValueError, MemoryError):
         return out
     for node in ast.walk(tree):
         if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
             for side in (node.left, node.right):
-                if isinstance(side, ast.Constant) and isinstance(side.value, (int, float)):
-                    out.append(float(side.value))
+                s = side
+                while isinstance(s, ast.UnaryOp) and isinstance(s.op, (ast.UAdd, ast.USub)):
+                    s = s.operand
+                if isinstance(s, ast.Constant) and isinstance(s.value, (int, float)) and not isinstance(s.value, bool):
+                    out.append(abs(float(s.value)))
+                elif isinstance(s, ast.BinOp):
+                    # "+ 10*10" / "+ 1000/10": toplanan sabitdən ibarət alt ifadənin literalları
+                    lits_n = [c for c in ast.walk(s) if isinstance(c, ast.Constant)
+                              and isinstance(c.value, (int, float)) and not isinstance(c.value, bool)]
+                    other = [c for c in ast.walk(s) if not isinstance(c, (ast.Constant, ast.BinOp, ast.UnaryOp,
+                                                                          ast.operator, ast.unaryop, ast.Expression))]
+                    if lits_n and not other:
+                        out.extend(abs(float(c.value)) for c in lits_n)
     return out
 
 
+def _hyp_unit_scale(f):
+    """Tapıntının vahid miqyası (mlrd=1e9, mln=1e6, min=1e3; miqyas sözü yoxdursa 1)."""
+    scales = unit_scales((f or {}).get("unit"))
+    return float(scales[0]) if scales else 1.0
+
+
 def _hyp_calc(calc, findings, evidence=None):
-    """(nəticə, xəta). safe_calc ilə hesablanır; hər ədəd proqnozun sübut tapıntılarının dəyəri (miqyas/faiz
-    icazəli) və ya sabitdir (1, 100, 10ⁿ; toplama/çıxmada yalnız 1: "(7.4 / 5.0 - 1) * 100")."""
-    result, lits, err = safe_calc(calc)
+    """(nəticə, xəta). safe_calc ilə hesablanır və AST üzərində yoxlanılır: hər ədəd proqnozun
+    sübut tapıntılarının dəyərindən olmalı, ya da icazəli sabitdən — vurma/bölmədə 100 və ya 10^n,
+    toplama/çıxmada yalnız bir dəfə 1 ("(7.4 / 5.0 - 1) * 100"). Sabitlərdən ibarət alt ifadələr,
+    sabitə unary +/- və qüvvət rədd olunur; oxunmayan calc da rədd olunur (atlandırmır).
+    Miqyaslanmış sübut (×1000^k və ya birbaşa ×1000) yalnız başqa tapıntının vahidinə çevirəndə olar."""
+    import ast, math
+
+    def _close(a, b):
+        return abs(a - b) <= 1e-6 * max(1.0, abs(a), abs(b))
+
+    def _pow10(v):
+        if v <= 0 or not math.isfinite(v):
+            return False
+        lg = math.log10(v)
+        return abs(lg - round(lg)) <= 1e-9
+
+    def _pow1000_ratio(r):
+        if r <= 0 or not math.isfinite(r):
+            return None
+        k = round(math.log10(r) / 3.0)
+        if k == 0 or not _close(r, 1000.0 ** k if abs(k) <= 100 else float("inf")):
+            return None
+        return k
+
+    norm = _hyp_normalized(calc)
+    result, lits, err = safe_calc(norm)
     if err:
         return None, "calc oxunmur (%s): %s" % (calc, err)
+    try:
+        tree = ast.parse(norm, mode="eval")
+    except (SyntaxError, ValueError, MemoryError) as e:
+        return None, "calc oxunmur (%s): %s" % (calc, getattr(e, "msg", type(e).__name__))
     pool = findings
     if evidence:
         ids = {str(e) for e in evidence}
         pool = [f for f in findings if isinstance(f, dict) and str(f.get("id")) in ids]
-    vals = _hyp_sourcing_values(pool)
-    loose = []
-    for v in lits:
-        if any(_scaled_eq(v, x) or _scaled_eq(v * 100, x) or _scaled_eq(v / 100, x) for x in vals):
+    entries = []   # (tapıntı, dəyər): canon-un bütün mənaları
+    for f in pool:
+        if isinstance(f, dict) and f.get("value") not in (None, ""):
+            for raw in raw_numbers(str(f.get("value"))):
+                for c in canon(raw):
+                    try:
+                        entries.append((f, float(c)))
+                    except ValueError:
+                        pass
+
+    def _matches(v):
+        """Literalın uyğunlaşdığı (tapıntı, dəyər, nisbət) siyahısı: nisbət 1 = miqyassız sübut."""
+        out = []
+        for f, x in entries:
+            if x == 0:
+                if v == 0:
+                    out.append((f, x, 1.0))
+                continue
+            r = v / x
+            if _close(r, 1.0):
+                out.append((f, x, 1.0))
+            elif _pow1000_ratio(r) is not None:
+                out.append((f, x, r))
+            elif _close(r, 100.0) or _close(r, 0.01):
+                out.append((f, x, r))   # faiz forması (12,5% -> 0.125): miqyas qaydası yenə yoxlayacaq
+        return out
+
+    parents = {}
+    for node in ast.walk(tree):
+        for ch in ast.iter_child_nodes(node):
+            parents[ch] = node
+    if any(isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) for n in ast.walk(tree)):
+        return None, "calc-da qüvvət (** / ^) icazəli deyil: %s" % calc
+    _ALLOWED = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div,
+                ast.UAdd, ast.USub, ast.Load)
+    for n in ast.walk(tree):
+        if not isinstance(n, _ALLOWED):
+            return None, "calc-da icazəsiz ifadə var (%s): %s" % (type(n).__name__, calc)
+
+    def _consts(node):
+        return [c for c in ast.walk(node) if isinstance(c, ast.Constant)
+                and isinstance(c.value, (int, float)) and not isinstance(c.value, bool)]
+
+    def _contains_evidence(node):
+        return any(_matches(float(c.value)) for c in _consts(node))
+
+    # sabitlərdən ibarət alt ifadə (10*10, 1000/10, 1+1, -(-100) ...) harada olursa olsun rədd
+    for n in ast.walk(tree):
+        if isinstance(n, (ast.BinOp, ast.UnaryOp)) and _consts(n) and not _contains_evidence(n):
+            try:
+                sub = ast.unparse(n)
+            except Exception:
+                sub = "?"
+            return None, "calc-da yalnız sabitlərdən ibarət alt ifadə (%s) sınağın nəticəsini dəyişə bilər: %s" % (sub, calc)
+
+    def _operand_of_binop(node):
+        """Unary sarğını keçərək BinOp operandı (node, BinOp) qaytar; birbaşa deyilsə (None, None)."""
+        cur = node
+        while isinstance(parents.get(cur), ast.UnaryOp):
+            cur = parents[cur]
+        p = parents.get(cur)
+        return (cur, p) if isinstance(p, ast.BinOp) else (None, None)
+
+    loose, bad_add, one_count = [], [], 0
+    for cnode in _consts(tree):
+        v = float(cnode.value)
+        if not math.isfinite(v):
+            loose.append("%g" % v)
             continue
-        if abs(v - 1.0) < 1e-12 or _is_constant(abs(v)) and abs(v) >= 1:
+        if _matches(v):
             continue
-        loose.append("%g" % v)
+        # sübut olmayan literal: unary işarə ilə gizlədilmişsə (parent UnaryOp) yuxarıda
+        # sabit-altifadə tutdu; burada birbaşa BinOp operandı kimi təsnif et
+        operand, parent = _operand_of_binop(cnode)
+        if parent is None:
+            loose.append("%g" % v)
+            continue
+        if isinstance(parent.op, (ast.Mult, ast.Div)):
+            if operand is not cnode:   # unary ilə sarılmış sabit (subtree tutardı, ehtiyat)
+                loose.append("%g" % v)
+            elif _close(v, 100.0) or _pow10(v):
+                continue
+            else:
+                loose.append("%g" % v)
+        elif isinstance(parent.op, (ast.Add, ast.Sub)):
+            if operand is not cnode:
+                loose.append("%g" % v)
+            elif _close(v, 1.0):
+                one_count += 1
+                other = parent.right if parent.left is operand else parent.left
+                if not _contains_evidence(other):
+                    bad_add.append(v)
+            else:
+                bad_add.append(v)
+        else:
+            loose.append("%g" % v)
     if loose:
         return None, ("calc-dakı %s proqnozun sübut tapıntılarının (evidence) dəyəri deyil" % ", ".join(loose[:6])
                       if evidence else "calc-dakı %s heç bir tapıntının dəyəri deyil" % ", ".join(loose[:6]))
-    bad_add = [c for c in _hyp_additive_consts(calc)
-               if abs(c - 1.0) > 1e-12 and not any(_scaled_eq(c, x) for x in vals)]
     if bad_add:
         return None, "calc-da toplanan/çıxılan sabit %s sınağın nəticəsini dəyişir (yalnız 1 icazəlidir)" % ", ".join("%g" % c for c in bad_add[:4])
+    if one_count > 1:
+        return None, "calc-da toplanan/çıxılan sabit 1 bir dəfədən çox işlənib (yalnız 1 icazəlidir)"
+
+    # --- miqyas: sübut literalı (və ya birbaşa vurma/bölmə sabiti ilə miqyaslanmış sübut) ---
+    used = []   # calc-da işlənən tapıntılar (obyekt kimliyi ilə)
+    for cnode in _consts(tree):
+        for f, _x, _r in _matches(float(cnode.value)):
+            if not any(f is u for u in used):
+                used.append(f)
+
+    def _mult_factor(cnode):
+        """Sübut literalının birbaşa vurma/bölmə sabitləri ilə ümumi vurğu (məs. 5.0*1000 -> 1000)."""
+        factor, cur = 1.0, cnode
+        while True:
+            p = parents.get(cur)
+            if not isinstance(p, ast.BinOp) or not isinstance(p.op, (ast.Mult, ast.Div)):
+                break
+            if isinstance(p.op, ast.Mult):
+                sib = p.right if p.left is cur else p.left
+                if not (isinstance(sib, ast.Constant) and isinstance(sib.value, (int, float))
+                        and not isinstance(sib.value, bool) and not _matches(float(sib.value))):
+                    break
+                factor *= float(sib.value)
+            else:   # Div: yalnız sol operand miqyaslanır; sağ operand sübut/default deyilsə dayan
+                if p.left is not cur:
+                    break
+                sib = p.right
+                if not (isinstance(sib, ast.Constant) and isinstance(sib.value, (int, float))
+                        and not isinstance(sib.value, bool) and not _matches(float(sib.value))):
+                    break
+                if float(sib.value) == 0:
+                    break
+                factor /= float(sib.value)
+            cur = p
+        return factor
+
+    mixed = []
+    for cnode in _consts(tree):
+        v = float(cnode.value)
+        ms = _matches(v)
+        if not ms:
+            continue
+        factor = _mult_factor(cnode)
+        ok = False
+        for f, x, r in ms:
+            if x == 0:
+                ok = True
+                break
+            total = r * factor
+            if _close(total, 1.0):
+                ok = True
+                break
+            if _pow1000_ratio(total) is not None:
+                target = _hyp_unit_scale(f) / total
+                if any(u is not f and _close(_hyp_unit_scale(u), target) for u in used):
+                    ok = True
+                    break
+        if not ok:
+            mixed.append("%g" % v)
+    if mixed:
+        return None, ("calc-da miqyas qarışıqdır: %s yalnız başqa sübut tapıntısının vahidinə çevirəndə "
+                      "işlənə bilər; eyni vahidli ədədlər miqyassız işlənməlidir" % ", ".join(mixed[:4]))
+
+    # --- öz-özünü ləğv: eyni sübut literalı toplama zəncirində əks işarələrlə ---
+    # İstisna: bütün calc-in özü tək cüt (7.4 - 7.4) — bərabərlik sınağı kimi r10-da işlənir;
+    # əlavə həddi olan (a - a + 100) və ya alt ifadədəki (a - a) ləğv rədd olunur.
+    def _flatten(node, sign, out):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            _flatten(node.left, sign, out); _flatten(node.right, sign, out)
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub):
+            _flatten(node.left, sign, out); _flatten(node.right, -sign, out)
+        else:
+            out.append((node, sign))
+
+    # toplama zəncirində tək sübutlu hər hədd eyni effektiv miqyasa gəlməlidir:
+    # "5000 (mln) - 7.4 (mlrd)" miqyassız da qarışıqdır, çevirmə ("5000 - 7400") tələb olunur
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub))):
+            continue
+        p = parents.get(n)
+        if isinstance(p, ast.BinOp) and isinstance(p.op, (ast.Add, ast.Sub)):
+            continue
+        terms0 = []
+        _flatten(n, 1, terms0)
+        common, n_scales = None, 0
+        for tnode, _sgn in terms0:
+            ev = [c for c in _consts(tnode) if _matches(float(c.value))]
+            if len(ev) != 1:
+                continue
+            cnode = ev[0]
+            scales = []
+            for f, x, r in _matches(float(cnode.value)):
+                if x == 0:
+                    continue
+                total = r * _mult_factor(cnode)
+                if total:
+                    scales.append(_hyp_unit_scale(f) / total)
+            if not scales:
+                continue
+            n_scales += 1
+            common = scales if common is None else [s for s in common if any(abs(s - t) <= 1e-6 * max(abs(s), abs(t)) for t in scales)]
+            if n_scales >= 2 and not common:
+                return None, "calc-da miqyas qarışıqdır: toplanan/çıxılan sübutlar vahid çevirmədən eyni miqyasda deyil: %s" % calc
+
+    for n in ast.walk(tree):
+        if not (isinstance(n, ast.BinOp) and isinstance(n.op, (ast.Add, ast.Sub))):
+            continue
+        p = parents.get(n)
+        if isinstance(p, ast.BinOp) and isinstance(p.op, (ast.Add, ast.Sub)):
+            continue   # alt zəncir: maximal kökdən düzələnir
+        terms = []
+        _flatten(n, 1, terms)
+        if n is tree.body and len(terms) == 2:
+            continue   # yuxarıdakı istisna: tək fərq (a - a) özü
+        seen = {}
+        for tnode, sgn in terms:
+            cur, s2 = tnode, sgn
+            while isinstance(cur, ast.UnaryOp) and isinstance(cur.op, (ast.UAdd, ast.USub)):
+                if isinstance(cur.op, ast.USub):
+                    s2 = -s2
+                cur = cur.operand
+            if isinstance(cur, ast.Constant) and isinstance(cur.value, (int, float)) and not isinstance(cur.value, bool):
+                fv = float(cur.value)
+                if _matches(fv):
+                    seen.setdefault(fv, set()).add(s2)
+        canc = [v for v, ss in seen.items() if len(ss) > 1]
+        if canc:
+            return None, "calc-da eyni sübut dəyəri özü ilə ləğv olunur (a - a): %s" % ", ".join("%g" % v for v in canc[:4])
     return result, None
 
 
@@ -2366,6 +2632,78 @@ def _note_ok(note):
 COMPAT_RE = re.compile(r"(?i)(uyğun\w*|birlikdə|eyni\s+vaxtda|hər\s+ikisi\s+mümkün|kompat\w*|compatib\w*|coexist\w*|"
                        r"both\s+(?:can|may|are|hold)|same\s+time|совмест\w*|одновремен\w*|оба\s+(?:могут|верн)|"
                        r"birlikte|uyumlu|birlikte\s+geçerli)")
+
+
+def _hyp_finding_page(R, f, cache):
+    """Tapıntının səhifəsi (R.page keşindən); API tapıntısı və ya səhifə metodu yoxdursa boş."""
+    url = str((f or {}).get("source_url") or "")
+    if not url or (f or {}).get("data_query") not in (None, "") or not hasattr(R, "page"):
+        return (0, "", "", "")
+    key = (url, (f or {}).get("render") == "js")
+    if key not in cache:
+        try:
+            cache[key] = R.page(url, render=key[1])
+        except Exception:
+            cache[key] = (0, "", "", "")
+    return cache[key]
+
+
+def _hyp_pair_dependent(R, main_f, other_f, cache):
+    """other_f, main_f-dən müstəqil sübut xətti deyilmi — təsdiq (corroboration) məntiqinin
+    güzgü/origin/source_org hissəsi: eyni sitat, əsas quruma istinad (origin/source_org və ya
+    səhifədə ATTR pəncərəsi), eyni mətnin surəti (eyni mətn / shingle / qarşılıqlı sitat)."""
+    if copied_quote(main_f.get("quote", ""), other_f.get("quote", "")):
+        return True
+    for field in ("origin", "source_org"):
+        for ov in _name_list(other_f.get(field)):
+            if unicodedata.normalize("NFC", ov).strip().lower() == "own":
+                continue
+            if match_main_org(ov, main_f):
+                return True
+    names_m = {unicodedata.normalize("NFC", n).strip().lower() for n in _main_org_identities(main_f)[0]}
+    names_o = {unicodedata.normalize("NFC", n).strip().lower() for n in _main_org_identities(other_f)[0]}
+    if names_m & names_o:
+        return True
+    m_page = _hyp_finding_page(R, main_f, cache)
+    c_page = _hyp_finding_page(R, other_f, cache)
+    if c_page[0] == 200:
+        for w in _occ_windows(c_page[1], other_f.get("quote", ""), other_f.get("value", "")):
+            if any(rx.search(w) for rx in ATTR_RES) and match_main_org(w, main_f):
+                return True
+        if m_page[0] == 200 and m_page[1] and c_page[1]:
+            tm, tc = _page_plain(m_page[1]), _page_plain(c_page[1])
+            if tm and tm == tc:
+                return True
+            sh_m, sh_c = _word_shingles(m_page[1]), _word_shingles(c_page[1])
+            if len(sh_m) >= 40 and len(sh_c) >= 40:
+                short = sh_m if len(sh_m) <= len(sh_c) else sh_c
+                if len(sh_m & sh_c) >= 0.5 * len(short):
+                    return True
+    if (len(str(main_f.get("quote", ""))) >= 10 and c_page[0] == 200
+            and quote_in_text(main_f.get("quote", ""), c_page[1])):
+        return True
+    if (len(str(other_f.get("quote", ""))) >= 8 and m_page[0] == 200
+            and quote_in_text(other_f.get("quote", ""), m_page[1])):
+        return True
+    return False
+
+
+def _hyp_independent_domains(R, by_id, ev_ids):
+    """Supports sübutlarının müstəqil domenləri: eyni registrable domen, arxiv surəti və ya
+    güzgü/origin ilə bağlanan tapıntılar ikinci domen sayılmır."""
+    cache, reps = {}, []
+    for sid in dict.fromkeys(ev_ids):
+        f = by_id.get(sid) or {}
+        host = origin_host(f.get("source_url", ""))
+        reg = registrable(host) if host else ""
+        if not reg or reg.startswith("arxiv:"):
+            continue
+        if any(reg == registrable(origin_host(r.get("source_url", ""))) for r in reps):
+            continue
+        if any(_hyp_pair_dependent(R, r, f, cache) or _hyp_pair_dependent(R, f, r, cache) for r in reps):
+            continue
+        reps.append(f)
+    return sorted({registrable(origin_host(r.get("source_url", ""))) for r in reps})
 
 
 def check_hypotheses(R, stem, findings, md, src, token_mode):
@@ -2462,7 +2800,8 @@ def check_hypotheses(R, stem, findings, md, src, token_mode):
                         R.bad("HİPOTEZ SÜBUTU TAPILMADI: %s, evidence \"%s\" findings.json-da yoxdur" % (lab, sid))
                     elif f.get("type") not in ("fact", "estimate"):
                         R.bad("HİPOTEZ SÜBUTU FAYL NÖVÜ YANLIŞDIR: %s, \"%s\" fact və ya estimate olmalıdır" % (lab, sid))
-                    else:
+                    elif res == "supports":
+                        # "2 domen" qaydası yalnız hipotezi dəstəkləyən proqnozların sübutunu sayır
                         ev_ids.append(sid)
             t = pr.get("test")
             if t is not None:
@@ -2494,17 +2833,11 @@ def check_hypotheses(R, stem, findings, md, src, token_mode):
                 R.bad("HİPOTEZ HÖKMÜ SÜBUTSUZDUR: %s, \"supported\" üçün ən azı bir supports proqnoz lazımdır" % hid)
             if "contradicts" in results and not _note_ok(h.get("note")):
                 R.bad("HİPOTEZ HÖKMÜ İZAHSIZDIR: %s, supported hipotezdə contradicts proqnoz var; note-da izah et" % hid)
-            domains = set()
-            for sid in ev_ids:
-                f = by_id.get(sid) or {}
-                host = origin_host(f.get("source_url", ""))
-                reg = registrable(host) if host else ""
-                if reg and not reg.startswith("arxiv:"):
-                    domains.add(reg)
+            domains = _hyp_independent_domains(R, by_id, ev_ids)
             if len(domains) < 2:
                 R.bad("HİPOTEZ TƏK MƏNBƏYƏ SÖYKƏNİR: %s, \"supported\" hipotez ən azı 2 fərqli domen sübutuna söykənməlidir "
                       "(indiki: %s). İkinci sübut xətti tap və ya hökmü endir (refuted/inconclusive)"
-                      % (hid, ", ".join(sorted(domains)) or "yoxdur"))
+                      % (hid, ", ".join(domains) or "yoxdur"))
         elif verdict == "refuted":
             if "contradicts" not in results:
                 R.bad("HİPOTEZ HÖKMÜ UYĞUN DEYİL: %s, \"refuted\" üçün ən azı bir contradicts proqnoz lazımdır" % hid)
@@ -2547,31 +2880,137 @@ def _angle_tier(f):
     return int(x) if x.is_integer() else None
 
 
-def _angle_num(f):
+def _unit_scale_of_token(tok):
+    """Vahid sözünün miqyas əmsalı: min/k -> 1e3, mln -> 1e6, mlrd -> 1e9, trln -> 1e12."""
+    if tok.startswith(("trillion", "trilyon")) or tok in ("trln", "tn") or \
+            tok.startswith("трлн") or tok.startswith("триллион"):
+        return 1e12
+    if tok.startswith(("billion", "milyard", "milyar")) or tok in ("mlrd", "bn", "bln", "mrd") or \
+            tok.startswith("млрд") or tok.startswith("миллиард"):
+        return 1e9
+    if tok.startswith(("million", "milyon")) or tok in ("mln", "mio") or \
+            tok.startswith("млн") or tok.startswith("миллион"):
+        return 1e6
+    if tok in ("k", "min", "bin", "тыс") or tok.startswith("thousand") or tok.startswith("тысяч"):
+        return 1e3
+    return None
+
+
+def _unit_currency_of_token(tok):
+    """Valyuta sinonimi -> kanonik kod (manat/AZN/₼ -> azn, dollar/USD/$ -> usd, ...)."""
+    if tok == "azn" or tok.startswith("manat"):
+        return "azn"
+    if tok == "usd" or tok.startswith("dollar"):
+        return "usd"
+    if tok == "eur" or tok.startswith("euro") or tok.startswith("avro") or tok.startswith("evro"):
+        return "eur"
+    if tok == "rub" or tok.startswith("rubl") or tok.startswith("ruble") or tok.startswith("руб"):
+        return "rub"
+    if tok == "gel" or tok.startswith("lari"):
+        return "gel"
+    if tok in ("try", "tl") or tok.startswith("lira") or tok.startswith("lirə"):
+        return "try"
+    if tok == "gbp" or tok.startswith("pound") or tok.startswith("funt"):
+        return "gbp"
+    return None
+
+
+_UNIT_DROP_TOKENS = {"abş", "abs", "us", "usa", "american", "amerikan",
+                     "azərbaycan", "azerbaycan", "azerbaijani"}
+
+
+def _unit_key_scale(unit):
+    """(normallaşmış vahid açarı, miqyas): "mln AZN" və "milyon manat" eyni açar+miqyasa gəlir."""
+    s = unicodedata.normalize("NFC", str(unit or "")).lower()
+    for sym, word in (("₼", " azn "), ("$", " usd "), ("€", " eur "), ("₽", " rub "),
+                      ("₺", " try "), ("₾", " gel "), ("£", " gbp "), ("%", " faiz ")):
+        s = s.replace(sym, word)
+    scale, seen_scale, rest = 1.0, False, []
+    for tok in re.findall(r"[^\W\d_]+", s, re.UNICODE):
+        if tok in _UNIT_DROP_TOKENS or tok.startswith(("amerikan", "американ")):
+            continue
+        sc = _unit_scale_of_token(tok)
+        if sc is not None:
+            scale = sc if not seen_scale else scale * sc
+            seen_scale = True
+            continue
+        cur = _unit_currency_of_token(tok)
+        rest.append(cur if cur else tok)
+    return " ".join(sorted(set(rest))), float(scale)
+
+
+def _angle_unit_norm(f):
+    return _unit_key_scale(_angle_unit(f))
+
+
+def _angle_value_interps(f):
+    """Tapıntının `value`-sunun mümkün ədədi oxunuşları (verify_report-un öz parseri ilə)."""
     if not isinstance(f, dict):
-        return None
-    vn = f.get("value_num")
-    if isinstance(vn, (int, float)) and not isinstance(vn, bool):
-        try:
-            v = float(vn)
-        except (TypeError, ValueError):
-            v = None
-        if v is not None and math.isfinite(v):
-            return v
+        return []
     val = f.get("value")
+    if isinstance(val, bool):
+        return []
+    if isinstance(val, (int, float)):
+        v = float(val)
+        return [v] if math.isfinite(v) else []
     if val in (None, ""):
-        return None
+        return []
     raws = raw_numbers(str(val))
     if len(raws) != 1:
-        return None
-    cs = canon(raws[0])
-    if len(cs) != 1:
-        return None
-    try:
-        v = float(next(iter(cs)))
-    except (TypeError, ValueError):
-        return None
-    return v if math.isfinite(v) else None
+        return []
+    out = []
+    for c in canon(raws[0]):
+        try:
+            v = float(c)
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(v):
+            out.append(v)
+    return out
+
+
+def _angle_base_value(f):
+    """(əsas vahiddə dəyər, value_num uyğunsuzdurmu).
+
+    `value_num` ya `value`-nun özünə, ya vahidin miqyasına vurulmuşuna (məs. 58 997,7 mln ->
+    58997700000) bərabər olmalıdır; başqa əmsal (100 000 mln üçün 100) uyğunsuzdur.
+    """
+    if not isinstance(f, dict):
+        return None, False
+    interps = _angle_value_interps(f)
+    _key, scale = _angle_unit_norm(f)
+    vn = f.get("value_num")
+    vn_val = None
+    if isinstance(vn, (int, float)) and not isinstance(vn, bool):
+        try:
+            x = float(vn)
+        except (TypeError, ValueError):
+            x = None
+        if x is not None and math.isfinite(x):
+            vn_val = x
+    if not interps:
+        return (vn_val, False) if vn_val is not None else (None, False)
+    if vn_val is not None:
+        scales = {1.0, float(scale)}
+        for sc in unit_scales(f.get("unit")):
+            try:
+                scales.add(float(sc))
+            except (TypeError, ValueError):
+                pass
+        for p in interps:
+            if any(math.isclose(vn_val, p * sc, rel_tol=1e-6, abs_tol=1e-9) for sc in scales):
+                return p * float(scale), False
+        if len(interps) == 1:
+            return interps[0] * float(scale), True
+        return None, True
+    if len(interps) != 1:
+        return None, False
+    return interps[0] * float(scale), False
+
+
+def _angle_num(f):
+    v, _bad = _angle_base_value(f)
+    return v
 
 
 def _triangulate_fallback(items):
@@ -2622,8 +3061,15 @@ def _triangulate_items(items):
 
 
 def _angle_answer_items(angles, findings):
+    """(items, mixed, meta): cavablar əsas vahidə (ədədi × vahid miqyası) çevrilir.
+
+    Vahidlər normallaşmış açarla müqayisə olunur ("mln AZN" = "milyon manat"); yalnız miqyas
+    fərqi varsa çevirmə ilə eyni açara gəlir. Açarlar fərqlidirsə mixed=True (müqayisə olunmur).
+    meta: {"bad_value_num": [(angle_id, answer_id)], "unit_keys": [...], "units": {key: [raw]}}.
+    """
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
-    raw_items, units = [], set()
+    raw_items, bad_vn = [], []
+    unit_keys, units_by_key = set(), {}
     for a in (angles if isinstance(angles, list) else []):
         if not isinstance(a, dict):
             continue
@@ -2635,16 +3081,21 @@ def _angle_answer_items(angles, findings):
         f = by_id.get(ansid)
         if f is None:
             continue
-        num = _angle_num(f)
+        num, bad = _angle_base_value(f)
+        if bad:
+            bad_vn.append((aid or ansid, ansid))
         if num is None:
             continue
-        u = _angle_unit(f)
-        units.add(u)
-        raw_items.append((aid or ansid, num, _angle_tier(f), u))
-    if len(units) > 1:
-        return None, True
+        key, _scale = _angle_unit_norm(f)
+        unit_keys.add(key)
+        units_by_key.setdefault(key, set()).add(_angle_unit(f))
+        raw_items.append((aid or ansid, num, _angle_tier(f), key))
+    meta = {"bad_value_num": bad_vn, "unit_keys": sorted(unit_keys),
+            "units": {k: sorted(v) for k, v in sorted(units_by_key.items())}}
+    if len(unit_keys) > 1:
+        return None, True, meta
     items = [{"id": aid, "value": val, "tier": tier} for aid, val, tier, _ in raw_items]
-    return items, False
+    return items, False, meta
 
 
 def _tri_val(tri, key, default=0):
@@ -2680,7 +3131,7 @@ def angles_table(angles, findings, lang="az"):
         fltxt = ", ".join(cell(str(x)) for x in fl if str(x).strip()) if isinstance(fl, list) else ""
         rows.append("| %s | %s | %s | %s | %s |" % (
             name, cell(a.get("question")), cell(a.get("answer")) or "—", cell(a.get("status")) or "—", fltxt or "—"))
-    items, mixed = _angle_answer_items(arr, findings)
+    items, mixed, _meta = _angle_answer_items(arr, findings)
     tri = _triangulate_items(items or []) if not mixed else _triangulate_items([])
     rows.append(_tri_line(tri, mixed))
     return "\n".join(rows)
@@ -2724,6 +3175,7 @@ def check_angles(R, stem, findings, md, src, token_mode):
 
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     seen_ids, seen_q, approach_list = set(), set(), []
+    seen_answer_ids = {}
     entries = []   # (label, status, approach, fset)
     for i, a in enumerate(angles, 1):
         if not isinstance(a, dict):
@@ -2778,12 +3230,24 @@ def check_angles(R, stem, findings, md, src, token_mode):
                         R.bad("YANAŞMA TAPINTISI TAPILMADI: %s, findings \"%s\" findings.json-da yoxdur" % (label, fid))
         ans = a.get("answer_id")
         if ans not in (None, ""):
-            if str(ans).strip() not in by_id:
+            ansid = str(ans).strip()
+            if ansid not in by_id:
                 R.bad("YANAŞMA CAVABI TAPILMADI: %s, answer_id \"%s\" findings.json-da yoxdur" % (label, ans))
+            if ansid not in fset:
+                R.bad("YANAŞMA CAVABI ÖZ TAPINTISI DEYİL: %s, answer_id \"%s\" bu bucağın findings "
+                      "siyahısında yoxdur; hər bucaq öz tapıntısındakı rəqəmlə cavab verməlidir" % (label, ansid))
+            if ansid in seen_answer_ids:
+                R.bad("YANAŞMA CAVABI TƏKRARLANIR: %s və %s eyni answer_id \"%s\"-i göstərir; "
+                      "bir rəqəm bir neçə bucağın cavabı ola bilməz" % (seen_answer_ids[ansid], label, ansid))
+            else:
+                seen_answer_ids[ansid] = label
         entries.append((label, status, approach, fset))
 
     if len(set(approach_list)) < 3:
         R.bad("YANAŞMA ÜSULU AZDIR: ən azı 3 fərqli approach lazımdır (indiki: %d)" % len(set(approach_list)))
+    if approach_list and not ({"inverse", "stakeholder"} & set(approach_list)):
+        R.bad("YANAŞMA DƏSTİ NATAMAMDIR: dəstdə inverse və ya stakeholder bucağı yoxdur; "
+              "multi-angle SKILL qaydasına görə təsdiq qərəzinə qarşı hər dəstdə onlardan biri olmalıdır")
     answered_n = sum(1 for _, st, _, _ in entries if st == "answered")
     if answered_n < 2:
         R.bad("YANAŞMA CAVABSIZDIR: ən azı 2 yanaşma \"answered\" olmalıdır (indiki: %d)" % answered_n)
@@ -2800,16 +3264,99 @@ def check_angles(R, stem, findings, md, src, token_mode):
     def _angle_page(fid):
         u = str((by_id.get(fid) or {}).get("source_url") or "").strip()
         return u.split("#", 1)[0] if u else ""
-    page_sets = [{_angle_page(fid) for fid in fset if _angle_page(fid)} for _, _, _, fset in entries]
+    _angle_text_cache = {}
+
+    def _angle_page_text(fid):
+        if fid in _angle_text_cache:
+            return _angle_text_cache[fid]
+        f = by_id.get(fid) or {}
+        text = ""
+        url = _angle_page(fid)
+        if url and f.get("data_query") in (None, "") and f.get("type") != "estimate" and hasattr(R, "page"):
+            try:
+                st_, text_, _n, _r = R.page(url, render=f.get("render") == "js")
+                if st_ == 200:
+                    text = text_ or ""
+            except Exception:
+                text = ""
+        _angle_text_cache[fid] = text
+        return text
+
+    def _angle_same_source(fid_a, fid_b):
+        """İki tapıntı eyni mənbədəndirmi: eyni səhifə, yaxud başqa hostdakı güzgü surəti.
+
+        Güzgü meyarları təsdiq müstəqilliyindəkilərdir (origin_host, copied_quote, səhifə mətnlərinin
+        eyniliyi/əhata olunması, 8-sözlük shingle-lərin >=50% üst-üstə düşməsi, çarpaz sitat və
+        əsas mənbəyə ətribusiya). Eyni hostdakı fərqli yol güzgü sayılmır (səhifə qaydası ayrıca işləyir).
+        """
+        if fid_a == fid_b:
+            return True
+        fa, fb = by_id.get(fid_a) or {}, by_id.get(fid_b) or {}
+        ua, ub = _angle_page(fid_a), _angle_page(fid_b)
+        if ua and ub and ua == ub:
+            return True
+        if not ua or not ub:
+            return False
+        ha, hb = host_of(ua), host_of(ub)
+        if not ha or not hb or ha == hb:
+            return False
+        oa, ob = origin_host(ua), origin_host(ub)
+        if oa and ob and oa == ob and not oa.startswith("arxiv:"):
+            return True
+        qa, qb = str(fa.get("quote") or ""), str(fb.get("quote") or "")
+        if copied_quote(qa, qb):
+            return True
+        ta, tb = _angle_page_text(fid_a), _angle_page_text(fid_b)
+        if ta and tb:
+            pa, pb = _page_plain(ta), _page_plain(tb)
+            if pa and pb:
+                if pa == pb:
+                    return True
+                short, long_ = sorted((pa, pb), key=len)
+                if len(short) >= 40 and short in long_:
+                    return True
+            sha, shb = _word_shingles(ta), _word_shingles(tb)
+            if len(sha) >= 40 and len(shb) >= 40:
+                short_sh = sha if len(sha) <= len(shb) else shb
+                if len(short_sh & (shb if short_sh is sha else sha)) >= 0.5 * len(short_sh):
+                    return True
+        if ta and tb:
+            if len(qa) >= 10 and quote_in_text(qa, tb):
+                return True
+            if len(qb) >= 8 and quote_in_text(qb, ta):
+                return True
+            for f_self, f_other, t_other in ((fa, fb, tb), (fb, fa, ta)):
+                bad_indep = None
+                for ov in _name_list(f_other.get("origin")):
+                    if unicodedata.normalize("NFC", ov).strip().lower() == "own":
+                        continue
+                    bad_indep = match_main_org(ov, f_self)
+                    if bad_indep:
+                        break
+                if bad_indep is None:
+                    for w in _occ_windows(t_other, f_other.get("quote", ""), f_other.get("value", "")):
+                        if not any(rx.search(w) for rx in ATTR_RES):
+                            continue
+                        bad_indep = match_main_org(w, f_self)
+                        if bad_indep:
+                            break
+                if bad_indep:
+                    return True
+        return False
+
     for idx, (label, st, approach, fset) in enumerate(entries):
         if st != "answered" or not fset:
             continue
-        other_pages = set()
-        for j, ps in enumerate(page_sets):
+        other_fids = set()
+        for j, (_, _, _, fs) in enumerate(entries):
             if j != idx:
-                other_pages |= ps
-        if not (page_sets[idx] - other_pages):
-            R.bad("YANAŞMA MÜSTƏQİL DEYİL: %s bütün tapıntıları başqa bucaqların mənbə səhifələrindəndir" % label)
+                other_fids |= fs
+        unique_source = any(
+            not any(_angle_same_source(fid, ofid) for ofid in other_fids)
+            for fid in fset)
+        if not unique_source:
+            R.bad("YANAŞMA MÜSTƏQİL DEYİL: %s bütün tapıntıları başqa bucaqların mənbə səhifələrindəndir "
+                  "və ya başqa hostdakı güzgü surətlərindən götürülüb" % label)
 
     rounds = data.get("rounds")
     if rounds is None:
@@ -2845,15 +3392,50 @@ def check_angles(R, stem, findings, md, src, token_mode):
         elif rangle not in angle_ids:
             R.bad("YANAŞMA RAUNDU YANAŞMASI TAPILMADI: #%d, angle_id \"%s\" mövcud yanaşma id-si deyil" % (k, rangle))
 
-    items, mixed = _angle_answer_items(angles, findings)
+    items, mixed, ameta = _angle_answer_items(angles, findings)
     info["approaches"] = approach_list
     info["mixed_units"] = mixed
     tri_obj = data.get("triangulation") if isinstance(data.get("triangulation"), dict) else {}
     expl_all = str(tri_obj.get("explanation") or "").strip()
     if _angle_sentences(expl_all) < 1 or len(expl_all.split()) < 5:
         R.bad("YANAŞMA İZAHI YOXDUR: triangulation.explanation ən azı 1 cümlə və 5 söz olmalıdır (converged olub-olmamasından asılı olmayaraq)")
+    for _aid, _ansid in ameta.get("bad_value_num") or []:
+        _f = by_id.get(_ansid) or {}
+        R.bad("YANAŞMA CAVABININ value_num-I DƏYƏRLƏ UYĞUN DEYİL: %s, answer_id \"%s\" (value \"%s\", "
+              "value_num %s, vahid \"%s\"): value_num value-nun özünə və ya vahidin miqyasına "
+              "vurulmuşuna bərabər olmalıdır"
+              % (_aid, _ansid, _f.get("value"), json.dumps(_f.get("value_num"), ensure_ascii=False),
+                 _f.get("unit") or ""))
     if mixed:
-        return info   # qarışıq vahidlər: rəqəmli trianqulyasiya yoxlanmır, xülasədə qeyd olunur
+        # Müqayisə olunmayan vahidlər: bu, sükutla buraxıla bilməz — converged true rədd olunur
+        # və vahid fərqi izahda açıq göstərilməlidir (yalnız miqyas fərqi artıq mixed deyil).
+        all_units = []
+        for _k in ameta.get("unit_keys") or []:
+            for _u in (ameta.get("units") or {}).get(_k) or []:
+                if _u and _u not in all_units:
+                    all_units.append(_u)
+        units_txt = ", ".join('"%s"' % u for u in all_units) or "(vahid yoxdur)"
+        written_mixed = tri_obj.get("converged")
+        if written_mixed is True:
+            R.bad("YANAŞMA ÜST-ÜSTƏ DÜŞMƏ YANLIŞDIR: converged true yazıla bilməz, çünki bucaq "
+                  "cavablarının vahidləri müqayisə olunmur (%s); vahid fərqini izahda göstər və "
+                  "converged-i false et" % units_txt)
+        elif not isinstance(written_mixed, bool):
+            R.bad("YANAŞMA ÜST-ÜSTƏ DÜŞMƏ YANLIŞDIR: vahidlər müqayisə olunmur (%s), "
+                  "triangulation.converged true/false olmalıdır (yazılıb: %s)"
+                  % (units_txt, json.dumps(written_mixed, ensure_ascii=False)))
+        expl_low = norm_text(expl_all)
+        unit_tokens = set()
+        for _u in all_units:
+            unit_tokens |= {t for t in re.findall(r"[^\W\d_]+", str(_u).lower(), re.UNICODE) if len(t) >= 3}
+        _key, _sc = _unit_key_scale(" ".join(all_units))
+        mentions_units = bool(re.search(r"vahid|unit|валют|единиц|birim", expl_low)) or \
+            any(re.search(r"(?<![\w])%s(?![\w])" % re.escape(t), expl_low) for t in unit_tokens) or \
+            bool(_key and re.search(r"(?<![\w])%s(?![\w])" % re.escape(_key), expl_low))
+        if not mentions_units:
+            R.bad("YANAŞMA İZAHI NATAMAMDIR: vahidlər müqayisə olunmur (%s); vahid fərqi "
+                  "triangulation.explanation-da açıq göstərilməlidir" % units_txt)
+        return info
     if not items:
         return info
     tri = _triangulate_items(items)
