@@ -146,7 +146,7 @@ bash tests/run_tests.sh
 - Yoxlama rəqəmin mənbə səhifəsində olduğunu təsdiqləyir. Mənbənin özünün düzgünlüyünü və sitatın suala uyğunluğunu yoxlamır.
 - Tapıntıdakı dəyər mənbədəki yazılışla eyni olmalıdır (`1,234,567.89`, `1.234.567,89`, `58 997,7`).
 - Hesabatın əsas rəqəmlər başlığı dörd dildən birində olmalıdır (Azərbaycan, ingilis, rus, türk); başqa dillərdə `## Key figures` işlədilir.
-- JavaScript ilə yüklənən səhifələrdə sitat tapılmaya bilər.
+- JavaScript ilə qurulan səhifələr üçün `fetch_text.py --render` işlət və tapıntıya `"render": "js"` yaz (Node+Playwright, ehtiyat kimi Chrome/Chromium).
 - `global.md`, `countries/AZ.md` və `tools.md` sətirlərinin çoxu "yoxlanılmayıb" statusundadır; ilk istifadədə təsdiqlənməlidir.
 - Təhlil, bal cədvəlləri və tövsiyələr mühakimədir, avtomatik yoxlanılmır.
 - Skript tənqidin aparıldığını və cavablandığını yoxlayır, etirazların haqlı olub-olmadığını yox. Tənqidçi də yanıla bilər; hansı tərəfin haqlı olduğuna siz qərar verirsiniz.

@@ -4,7 +4,7 @@
 Hərfi sitatı buradan köçür: verify_report.py sitatı eyni mətndə axtarır. WebFetch səhifəni
 xülasə edir, ona görə ondan götürülən sitat çox vaxt yoxlamadan keçmir.
 
-İstifadə: fetch_text.py URL [--grep söz] [--context 200]
+İstifadə: fetch_text.py URL [--grep söz] [--context 200] [--render]
 Səhifə mətnini research-data/pages/ arxivinə yazır (yoxlama skripti oradan oxuyur). Çıxış kodu: 0 uğurlu, 1 səhifə açılmadı.
 """
 import argparse
@@ -55,9 +55,10 @@ def main():
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
+    ap.add_argument("--render", action="store_true", help="JavaScript səhifəsini brauzerlə render et")
     a = ap.parse_args()
     V.SNAP_DIR, V.LIVE = V.snap_dir_for(Path.cwd()), a.live   # yoxlama skripti eyni arxivdən oxuyur
-    status, text, note, raw = V.fetch_snap(a.url)
+    status, text, note, raw = V.fetch_snap(a.url, render=a.render)
     snap_url = V.strip_text_fragment(a.url)
     if snap_url in V.SNAP_USED:
         print("(arxivdən: %s; təzə yükləmək üçün --live)" % V.SNAP_USED[snap_url])
@@ -79,8 +80,8 @@ def main():
         return 1
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
-    if looks_js_only(raw, text):
-        print("XƏBƏRDARLIQ: səhifə JavaScript ilə yüklənir; sitat yoxlanılmaya bilər. Statik səhifə, PDF və ya API axtar.")
+    if not a.render and looks_js_only(raw, text):
+        print("XƏBƏRDARLIQ: səhifə JavaScript ilə yüklənir; sitat yoxlanılmaya bilər. `--render` ilə yoxla və ya statik səhifə, PDF/API axtar.")
     if a.grep:   # bir yükləmədə bir neçə söz (xərc: hər söz üçün ayrıca çağırış kontekstə səhifəni təkrar gətirirdi)
         folded = None
         for g in a.grep:

@@ -10,7 +10,7 @@ Yoxlanılıb: 2026-11-26, `verified-research/0.4` User-Agent-i ilə; `robots.txt
 | İqtisadiyyat Nazirliyi | https://economy.gov.az/az | siyasət, sektor proqramları | 1 | işləyir (HTML) |
 | KOBİA | https://smb.gov.az/az | kiçik və orta biznes | 1 | işləyir (HTML) |
 | AZPROMO | https://azpromo.az/az/ | ixrac, investisiya | 1 | işləyir (HTML) |
-| Qanunvericilik bazası | https://e-qanun.az | qanunlar, qərarlar | 1 | qismən: sayt JavaScript tətbiqidir, sənəd səhifəsində (`/framework/<id>`) qanunun mətni statik HTML-də yoxdur, yəni `verify_report.py` sitatı tapa bilmir. Qanun mətnini sitat kimi istifadə etmək üçün rəsmi nəşrin PDF-ini və ya Milli Məclisin saytındakı mətni axtar |
+| Qanunvericilik bazası | https://e-qanun.az | qanunlar, qərarlar | 1 | işləyir (render ilə): statik HTML-də qanun mətni yoxdur, `fetch_text.py --render` və tapıntıda `"render": "js"` lazımdır. 2026-12-20-da `fetch_text.py --render https://e-qanun.az/framework/46946` Ailə Məcəlləsinin mətnini gətirdi (statik yükləmədə yalnız "E-QANUN" başlığı var) |
 | Vergi orqanı | https://www.taxes.gov.az/az | vergi, kommersiya reyestri | 1 | işləyir (HTML) |
 | tap.az | https://tap.az | qiymət, təklif həcmi | 6 | əlçatmaz (2026-12-02: real sessiyalarda 6 cəhdin hamısı 403) |
 | boss.az | https://boss.az | iş elanları, maaşlar | 6 | işləyir (HTML) |

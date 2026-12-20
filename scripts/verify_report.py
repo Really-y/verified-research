@@ -704,6 +704,16 @@ def looks_js_only(raw, text):
     return words < 80 and bool(marks)
 
 
+def looks_js_shell(raw, text):
+    """Statik HTML boş JS qabığıdır: çox az görünən mətn, kök div (root/app/__next) və bir neçə <script>."""
+    raw = raw or ""
+    if len((text or "").split()) >= 80:
+        return False
+    root = re.search(r'(?i)id=["\'](root|app|__next|__nuxt)["\']', raw)
+    scripts = len(re.findall(r"(?i)<script\b", raw))
+    return bool(root) and scripts >= 2
+
+
 def quote_in_scripts(quote, raw):
     """Sitat səhifənin skript datasında (məsələn, Next.js __NEXT_DATA__ JSON-u) keçirmi."""
     blobs = re.findall(r"(?is)<script\b[^>]{0,2000}>(.*?)</script>", raw or "") if "</script" in (raw or "").lower() else []
@@ -1025,18 +1035,45 @@ SNAP_MAX_DAYS = 14   # köhnə arxiv canlı yoxlanır
 SNAP_USED = {}    # url -> arxiv tarixi (bu yoxlamada arxivdən oxunanlar)
 
 
-def snap_path(url):
+def snap_path(url, render=False):
     import hashlib
-    return SNAP_DIR / (hashlib.sha256(str(strip_text_fragment(url)).encode("utf-8")).hexdigest()[:24] + ".json.gz")
+    key = ("render:js:" if render else "") + str(strip_text_fragment(url))
+    return SNAP_DIR / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:24] + ".json.gz")
 
 
-def fetch_snap(url, headers=None):
-    """fetch() kimi, amma əvvəlcə arxivə baxır; uğurlu (200) cavabı arxivə yazır.
-    headers (məs. API-lər üçün Accept) yalnız canlı yükləməyə gedir, arxiv açarı URL-in özüdür."""
+def fetch_rendered(url, timeout=30):
+    """fetch() kimi, amma səhifəni JavaScript render backend ilə yükləyir və HTML-i eyni mətn yoluna verir."""
+    orig_url = url
     url = strip_text_fragment(url)
+    import render_page
+    status, raw, note, final = render_page.render(url, timeout=timeout)
+    if status == 200 and note.startswith("HTTP statusu məlum deyil"):
+        note = ""   # Chrome ehtiyatı: status bilinmir, amma DOM mətni var
+    if final and host_of(final) and registrable(host_of(final)) != registrable(host_of(url)):
+        FINAL_URL[url] = final
+        if orig_url != url:
+            FINAL_URL[orig_url] = final
+    if final:
+        RESOLVED[url] = final
+        if orig_url != url:
+            RESOLVED[orig_url] = final
+    if status != 200 or note:
+        return status, "", note, raw
+    plain = html_to_text(raw)
+    if status == 200 and bot_check(plain):
+        return 202, "", "BOT YOXLAMASI (CAPTCHA səhifəsi)", ""
+    return status, plain, "", raw
+
+
+def fetch_snap(url, headers=None, render=False):
+    """fetch() kimi, amma əvvəlcə arxivə baxır; uğurlu (200) cavabı arxivə yazır.
+    headers (məs. API-lər üçün Accept) yalnız canlı yükləməyə gedir, arxiv açarı URL-in özüdür.
+    render=True: arxiv açarı ayrıdır (statik versiya ilə qarışmasın) və səhifə JS render ilə alınır."""
+    url = strip_text_fragment(url)
+    render = bool(render)
     if SNAP_DIR is not None and not LIVE:
         try:
-            d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
+            d = json.loads(gzip.decompress(snap_path(url, render).read_bytes()))
             if (today() - datetime.date.fromisoformat(d["fetched"])).days <= SNAP_MAX_DAYS:
                 if d.get("final"):
                     FINAL_URL[url] = d["final"]   # yönləndirmə yoxlaması arxivdə də işləsin (Fable: arxiv onu söndürürdü)
@@ -1044,12 +1081,15 @@ def fetch_snap(url, headers=None):
                 return d["status"], d["text"], d["note"], d["raw"]
         except Exception:   # pozuq və ya obyekt olmayan arxiv faylı: canlı yüklə
             pass
-    use_headers = headers is not None and _accepts_kwarg(fetch, "headers")
-    r = fetch(url, headers=headers) if use_headers else fetch(url)
+    if render:
+        r = fetch_rendered(url)
+    else:
+        use_headers = headers is not None and _accepts_kwarg(fetch, "headers")
+        r = fetch(url, headers=headers) if use_headers else fetch(url)
     if LIVE and SNAP_DIR is not None and (r[0] == 0 or r[0] >= 500):
         # sayt müvəqqəti cavab vermir (real sessiya: eeas.europa.eu 502): araşdırma zamanı saxlanmış nüsxə ilə yoxla, "ok-archive" kimi işarələ
         try:
-            d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
+            d = json.loads(gzip.decompress(snap_path(url, render).read_bytes()))
             if (today() - datetime.date.fromisoformat(d["fetched"])).days <= SNAP_MAX_DAYS:
                 SNAP_USED[url] = d["fetched"]
                 return d["status"], d["text"], d["note"], d["raw"]
@@ -1058,9 +1098,9 @@ def fetch_snap(url, headers=None):
     if SNAP_DIR is not None and r[0] == 200 and not r[2]:
         try:
             SNAP_DIR.mkdir(parents=True, exist_ok=True)
-            snap_path(url).write_bytes(gzip.compress(json.dumps(
+            snap_path(url, render).write_bytes(gzip.compress(json.dumps(
                 {"url": url, "fetched": today().isoformat(), "status": r[0], "note": r[2], "text": r[1], "raw": r[3],
-                 "final": FINAL_URL.get(url)}).encode("utf-8")))
+                 "final": FINAL_URL.get(url), "render": "js" if render else None}).encode("utf-8")))
         except OSError:
             pass
     return r
@@ -1421,15 +1461,17 @@ class Run:
     def ok(self, msg):
         self.lines.append("  ✔ " + msg)
 
-    def page(self, url):
+    def page(self, url, render=False):
         orig_url = url
         url = strip_text_fragment(url)
+        render = bool(render)
+        key = (url, render)
         landing_url = url if url in self.landing else orig_url
-        if url not in self.cache:
-            archived = SNAP_DIR is not None and not LIVE and snap_path(url).exists()
+        if key not in self.cache:
+            archived = SNAP_DIR is not None and not LIVE and snap_path(url, render).exists()
             if self.cache and not archived:
                 time.sleep(self.delay)
-            r = fetch_snap(url)
+            r = fetch_snap(url, render=True) if render else fetch_snap(url)
             if r[0] in (401, 403, 410) and signed_url(url) and self.landing.get(landing_url):
                 fresh = refresh_signed(url, self.landing[landing_url])
                 if fresh:
@@ -1443,8 +1485,8 @@ class Run:
             elif r[0] in (401, 403, 410) and signed_url(url):
                 r = (r[0], r[1], "%s; link imzalıdır və müddəti bitə bilər: tapıntıya sənədin göründüyü sabit səhifəni "
                      "source_page kimi yaz" % r[2], r[3])
-            self.cache[url] = r
-        return self.cache[url]
+            self.cache[key] = r
+        return self.cache[key]
 
     # "с 139 до 263 увеличила", "rose from 5 to 7": sözlə bağlanmış cüt dəyişmə fe'li ilə zaman dəyişməsidir, aralıq deyil
     # yalnız keçmiş zaman: "рост от 3 до 5%" / "expected to grow from 3 to 5" proqnoz aralığıdır və rədd olunmalıdır
@@ -1501,7 +1543,7 @@ class Run:
             return "DƏYƏR SİTATDA YALNIZ %s KİMİ KEÇİR: %s = %s, sitat: \"%s\"" % (kinds[0].upper(), label, value, quote[:120])
         return None
 
-    def check_source(self, label, value, url, quote):
+    def check_source(self, label, value, url, quote, render=False):
         """Rəqəm sitatda, sitat səhifədə. True/False."""
         cell_only = False
         if not url or not quote:
@@ -1538,7 +1580,7 @@ class Run:
             if why:
                 self.bad(why)
                 return False
-        status, text, note, raw = self.page(url)
+        status, text, note, raw = self.page(url, render=render)
         if status != 200:
             self.bad("LİNK İŞLƏMİR (%s): %s" % (note or status, url))
             return False
@@ -1556,9 +1598,13 @@ class Run:
                     return False
                 self.lines.append("  · qeyd: sitat səhifənin skript datasında tapıldı (JavaScript səhifəsi)")
                 return True
+            hint = ' səhifə JavaScript ilə qurulur; tapıntıya "render": "js" əlavə et'
             if looks_js_only(raw, text):
                 self.bad("SƏHİFƏ JAVASCRIPT İLƏ YÜKLƏNİR, sitat yoxlanıla bilmir: %s. Eyni datanın statik "
-                         "səhifəsini, PDF-ini və ya API-sini tap" % url)
+                         "səhifəsini, PDF-ini və ya API-sini tap.%s" % (url, "" if render else hint))
+                return False
+            if not render and looks_js_shell(raw, text):
+                self.bad("SİTAT TAPILMADI mənbə səhifəsində: %s \"%s\".%s" % (url, quote[:120], hint))
                 return False
             self.bad("SİTAT TAPILMADI mənbə səhifəsində: %s \"%s\"" % (url, quote[:120]))
             return False
@@ -1625,7 +1671,7 @@ class Run:
         if not raw_numbers(str(f.get("value", ""))) or not years or \
                 re.search(r"(?i)qüvvə|in force|действ|redaksiya|consolidated version|edition", per):
             return   # qanunun qüvvədə olan redaksiyası: səhifə ili rəqəmin yanında yazmır
-        status, text, note, raw = self.page(f.get("source_url", ""))
+        status, text, note, raw = self.page(f.get("source_url", ""), render=f.get("render") == "js")
         if status != 200 or note:
             return
         q = to_ascii(str(f.get("quote", "")))
@@ -2928,7 +2974,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if has_api_query:
             src_ok = R.check_data_query(name, f)   # sorğu yenidən işlədilir; sitat və dövr-mətn yoxlaması keçirilmir
         else:
-            src_ok = R.check_source(name, f.get("value"), f.get("source_url", ""), f.get("quote", ""))
+            src_ok = R.check_source(name, f.get("value"), f.get("source_url", ""), f.get("quote", ""),
+                                    render=f.get("render") == "js")
             if src_ok:
                 R.check_period(name, f)
         tier, how = R.check_tier(name, f)
@@ -2976,8 +3023,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             if has_api_query:   # API cavabı mətn sitatı daşımır: səhifə köçürmə yoxlaması API URL-ni əbəs yükləməsin
                 c_page = m_page = (0, "", "", "")
             else:
-                c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
-                m_page = R.page(f.get("source_url", "")) if f.get("source_url") else (0, "", "", "")
+                c_page = R.page(c.get("source_url", ""), render=c.get("render") == "js") if c.get("source_url") else (0, "", "", "")
+                m_page = R.page(f.get("source_url", ""), render=f.get("render") == "js") if f.get("source_url") else (0, "", "", "")
             if not has_api_query and c_page[0] == 200:
                 bad_indep = None
                 for ov in _name_list(c.get("origin")):
@@ -3017,7 +3064,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 R.bad("MÜSTƏQİL DEYİL: %s, sitat əsas mənbədəki sitatla eynidir (köçürmə əlaməti). "
                       "Rəqəmi özü ölçən başqa qurum tap" % lab)
                 continue
-            c_ok = R.check_source(lab, c.get("value"), c.get("source_url", ""), c.get("quote", ""))
+            c_ok = R.check_source(lab, c.get("value"), c.get("source_url", ""), c.get("quote", ""),
+                                  render=c.get("render") == "js")
             c_tier, c_how = R.check_tier(lab, c)
             if c_tier and c_how == "əsaslandırma":
                 st["manual_tier"].append("%s: %s (%s)" % (lab, host_of(c.get("source_url", "")), c.get("tier_reason")))
