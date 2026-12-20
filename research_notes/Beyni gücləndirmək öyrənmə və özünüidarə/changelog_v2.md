@@ -14,7 +14,7 @@
 - **İdman:** etiket "Orta (idrak üçün)"; LIFE (PMID 26305648) və DAPA (PMID 29769247) mənfi sınaqları əlavə olundu.
 - **Kreatin:** yuxusuzluq tövsiyəsi çıxarıldı (20 q-dan çox doza; Gordji-Nejad 2024 ilkin mənbə kimi).
 - **ACTIVE:** HR 0.75 (0.59–0.95) dəstəkləyici seanslarla, 1.01 onlarsız; "40% və 49%" çıxarıldı; maraq toqquşması qeydi.
-- **"Əgər–onda":** Cross & Sheffield əvəzinə Keller 2024 (d 0.27–0.66). **Hofmann, Vohs & Baumeister 2012** əks-nəticəsi əlavə olundu; "iradənin tükənməsi" laboratoriya forması və gündəlik yorğunluq ayrıldı.
+- **"Əgər–onda":** Cross & Sheffield əvəzinə Sheeran, Listrom & Gollwitzer 2024 (642 test, d 0.27–0.66; v2-də səhvən "Keller 2024" yazılmışdı, son yoxlamada düzəldildi). **Hofmann, Vohs & Baumeister 2012** əks-nəticəsi əlavə olundu; "iradənin tükənməsi" laboratoriya forması və gündəlik yorğunluq ayrıldı.
 - **CPAP** "icra funksiyalarının alt sahələrində kiçik-orta yaxşılaşma" kimi; **VITAL** iştirakçılarının normal D vitamini səviyyəsi qeydi; **B12**, **Prevagen**, **Lumosity** ("2 milyon ABŞ dolları", FTC + Science DOI) ifadələri düzəldildi.
 - **Omeqa-3** "Mif" əvəzinə "Zəif/şərti"; **soyuq vanna** "Rəqəm doğru, nəticə yanlış"; **ultradian** sətri yenidən yazıldı.
 - **Rəqəm formatı:** onluq kəsr nöqtə ilə, minliklər nazik boşluqla; işarəsiz effekt ölçüləri istiqaməti bildirən sözlə; qısa ingilis termini mötərizədə ilk istifadədə.
