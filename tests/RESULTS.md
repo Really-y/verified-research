@@ -1,5 +1,24 @@
 # Sınaq nəticələri
 
+## 2026-12-20, v0.6.29–0.6.37: yeni yoxlamalar və mənbələr (OpenCode işçiləri + Claude yoxlaması)
+
+Kodu OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı git worktree-lərdə yazdı; hər dəyişikliyi Claude oxudu, öz rəqib hallarını yazıb işlətdi, lazım gələndə digər modelə düzəltdirdi, sonra birləşdirdi. İşçilərin xərci tapşırıq başına təxminən 0,02–0,09 USD.
+
+| Versiya | Nə | Yoxlama |
+|---|---|---|
+| 0.6.29 | `data_query`: API rəqəmi sorğunu təkrarlayaraq yoxlanır (IMF SDMX, Dünya Bankı) | canlı: IMF AZE `NGDP_RPCH` 2025 = 1.4; WB AZ ÜDM 2023 = 72428470588.2353. 18 rəqib halı (yanlış göstərilən dəyər, ölkə, dövr, URL): 0 gözlənilməz nəticə |
+| 0.6.30 | `paper_check.py`: geri çağırma (Crossref + Retraction Watch), açıq mətn (Unpaywall) | canlı: Wakefield və Surgisphere məqalələri GERİ ÇAĞIRILIB (kod 2), Nature 12373 TƏMİZ + OA PDF |
+| 0.6.32 | axtarış nəticələrinin sıralanması (IDF uyğunluğu + mənbə səviyyəsi), `--official-sites` | real 141 nəticəlik GE hovuzu; görünməmiş AZ avtomobil idxalı sorğularında ilk 15 nəticənin hamısı rəsmi və mövzuya aid. Aralıq versiyada əsas Geostat sənədi #3-dən #12-yə düşmüşdü, düzəldildi |
+| 0.6.33 | mətn fraqmenti linkləri (`#:~:text=`) | real Chromium: az, ka, ru səhifələrində sitata sürüşür və sitat görünür |
+| 0.6.34 | `İL UYĞUN DEYİL`, `VALYUTA UYĞUN DEYİL` | `a30_wrong_year`, `z21_currency_swap` bağlandı. Claude-un 14 düzgün halından 3-ü əvvəlcə yanlış rədd edilirdi (2030 hədəfi, "2019 baseline", nəşr ili), düzəldildi. Bilinən məhdudiyyət: il rəqəmdən sonrakı ayrı cümlə hissəsindədirsə yoxlanmır |
+| 0.6.35 | təsdiq mənbəyinin müstəqilliyi: əsas quruma istinad, `origin`, səhifə surəti | `z74_mirror_headline` bağlandı. Claude-un halında "Dövlət Gömrük Komitəsi" "Dövlət Statistika Komitəsi" sayılırdı (ümumi sözlər), indi adın bütün mənalı sözləri tələb olunur |
+| 0.6.36 | JavaScript səhifələri: `fetch_text.py --render`, `"render": "js"` | canlı: e-qanun.az/framework/46946 statik yalnız "E-QANUN", render ilə Ailə Məcəlləsinin tam mətni, 6,9 san |
+| 0.6.37 | yoxlanılmış tapıntıların bilik bazası (`findings_kb.py`) | uçdan-uca: keçən token hesabatı `.verified.json` yazır və indeksə düşür; dəyişdirilmiş findings düşmür |
+
+Rəqib halları dəsti: 447 hal, 413 gözlənilən nəticə, 34 bilinən məhdudiyyət, 0 uğursuz.
+
+Bu konteynerdən əlçatmaz (2026-12-20): GDELT, ECB, Wayback CDX (vaxt aşımı); OpenSanctions açar tələb edir (401); Semantic Scholar və CORE 429. Wikidata (WDQS və API) bütün sorğulara 429 qaytarır ("aggressively rate-limiting to 1 req / min ... during active wdqs outage"), ona görə Wikidata-dan ölkə mənbə xəritəsi (`country_sources.py`) yarımçıq qalıb və birləşdirilməyib.
+
 ## 2026-12-02, müstəqil tənqidin 5-ci dövrəsi (v0.6.8)
 
 Müstəqil Fable sındırıcısı v0.6.7-ni yoxladı və **yeni kodun özünün də boşluq və regressiya gətirdiyini** göstərdi.
