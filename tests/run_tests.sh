@@ -190,6 +190,7 @@ python3 "$ROOT/tests/test_api_data.py" || FAIL=1
 python3 "$ROOT/tests/test_paper_check.py" || FAIL=1
 python3 "$ROOT/tests/test_wayback.py" || FAIL=1
 python3 "$ROOT/tests/test_searxng.py" || FAIL=1
+python3 "$ROOT/tests/test_rank.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
