@@ -30,6 +30,7 @@ import urllib.request
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
+import search_log as SL  # noqa: E402
 
 UA = "verified-research/0.5 (+report verification)"
 SPACES = "\u00a0\u2009\u202f\u2007"
@@ -2055,6 +2056,7 @@ Y_TOKEN = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")       # il, döv
 KT_TOKEN = re.compile(r"\{\{\s*key_table(?:\s*:\s*(\w+))?\s*\}\}")   # əsas rəqəmlər cədvəli tapıntılardan
 HYP_TOKEN = re.compile(r"\{\{\s*hypotheses(?:\s*:\s*(\w+))?\s*\}\}")   # hipotezlər cədvəli hypotheses.json-dan
 ANGLE_TOKEN = re.compile(r"\{\{\s*angles(?:\s*:\s*(\w+))?\s*\}\}")   # yanaşmalar cədvəli angles.json-dan
+SEARCH_TOKEN = re.compile(r"\{\{\s*search_appendix(?:\s*:\s*(\w+))?\s*\}\}")   # axtarış jurnalı əlavəsi
 _MON = (r"yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|"
         r"august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|январ\w*|феврал\w*|"
         r"март\w*|апрел\w*|ма[йя]|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*|ocak|şubat|nisan|mayıs|"
@@ -2333,6 +2335,38 @@ GAPS_HEAD = {"az": ("Bölmə", "Status", "Harada axtarıldı", "Dillər", "qism�
 def gap_items(coverage):
     items = (coverage or {}).get("items") if isinstance(coverage, dict) else None
     return [(k, v) for k, v in (items or {}).items() if isinstance(v, dict) and v.get("status") in ("partial", "not_found")]
+
+
+def check_search_refs(R, key, item, report_path):
+    """Token rejimində not_found/partial bəndi axtarış jurnalına istinad etməlidir (ən azı 2 dil)."""
+    refs = [str(x).strip() for x in _lst(item.get("searched_refs")) if str(x).strip()]
+    if not refs:
+        R.bad("AXTARIŞ JURNALI İSTİNADI YOXDUR: %s tapılmayıb və ya natamamdır; coverage.json-da "
+              "\"searched_refs\": [\"S1\", \"S2\"] yaz (searx_search.py hər axtarışı "
+              "research-data/search-log.jsonl-a yazır və sid çap edir)" % key)
+        return
+    log_path = SL.resolve_log_path(report_path)
+    if log_path is None or not Path(log_path).exists():
+        R.bad("AXTARIŞ JURNALI YOXDUR: %s. not_found/partial bəndləri üçün research-data/search-log.jsonl lazımdır. "
+              "Axtarışı searx_search.py ilə et — hər çağırış jurnala avtomatik yazılır "
+              "(VERIFIED_RESEARCH_SEARCH_LOG=off söndürür; mühit dəyişəni ilə yol dəyişir)"
+              % (log_path or "research-data/search-log.jsonl"))
+        return
+    entries = SL.read_log(log_path)
+    by_sid = {str(e.get("sid")): e for e in entries}
+    missing = [r for r in refs if r not in by_sid]
+    if missing:
+        R.bad("AXTARIŞ JURNALINDA İSTİNAD YOXDUR: %s -> %s. search-log.jsonl-da bu sid-lər tapılmadı "
+              "(mövcud: %s). searx_search.py çıxışındakı sid-i searched_refs-ə yaz"
+              % (key, ", ".join(missing), ", ".join(sorted(by_sid)) or "yoxdur"))
+        return
+    langs = set()
+    for r in refs:
+        langs |= SL.languages_of(by_sid[r])
+    if len(langs) < 2:
+        R.bad("AXTARIŞ JURNALINDA DİL AZDIR: %s üçün istinad edilən axtarışlar (%s) yalnız %d fərqli dildədir "
+              "(%s); not_found/partial üçün ən azı 2 dildə axtarış et və müvafiq sid-ləri searched_refs-də göstər"
+              % (key, ", ".join(refs), len(langs), ", ".join(sorted(langs)) or "yoxdur"))
 
 
 def gaps_table(coverage, lang="az"):
@@ -3795,7 +3829,7 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     return info
 
 
-def render_src(src, findings, coverage=None, hypotheses=None, angles=None):
+def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_path=None):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     errs, out = [], []
@@ -3809,6 +3843,13 @@ def render_src(src, findings, coverage=None, hypotheses=None, angles=None):
             if f.get("type") == "estimate":
                 est.append(1)
             return str(f.get("value", ""))
+        sat = SEARCH_TOKEN.search(ln)
+        if sat:
+            if SEARCH_TOKEN.sub("", ln).strip():
+                errs.append("{{search_appendix}} AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
+            entries = SL.read_log(log_path) if log_path else []
+            out.append(SL.search_appendix(entries))
+            continue
         gt = GAPS_TOKEN.search(ln)
         if gt:
             if GAPS_TOKEN.sub("", ln).strip():
@@ -4256,9 +4297,9 @@ def check_currency(R, findings, md, src=None, token_mode=False):
             R.bad(msg)
 
 
-def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None):
+def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None, log_path=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
-    rendered, errs = render_src(src, findings, coverage, hypotheses, angles)
+    rendered, errs = render_src(src, findings, coverage, hypotheses, angles, log_path=log_path)
     if gap_items(coverage) and not GAPS_TOKEN.search(src):
         R.bad("BOŞLUQLAR BÖLMƏSİ YOXDUR: coverage.json-da %d bölmə tapılmayıb və ya qismən tapılıb. src.md-də boşluqlar başlığının "
               "altına ayrıca sətirdə {{gaps}} yaz (cədvəl coverage.json-dan yaranır)" % len(gap_items(coverage)))
@@ -4332,7 +4373,7 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None)
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t))))))
+    t = SEARCH_TOKEN.sub(" ", ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))))))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = Y_TOKEN.sub(" ", t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
@@ -4790,7 +4831,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         src_text = src_path.read_text(encoding="utf-8")
         hyp_json = read_hypotheses(stem)
         ang_json = read_angles(stem)
-        nonq = check_src(R, src_text, findings, md, cov_json, hyp_json, ang_json)
+        nonq = check_src(R, src_text, findings, md, cov_json, hyp_json, ang_json,
+                         log_path=SL.resolve_log_path(report_path))
         check_hypotheses(R, stem, findings, md, src_text, token_mode)
         angle_info = check_angles(R, stem, findings, md, src_text, token_mode)
         _hyp_ids = {str(h.get("id")).strip() for h in (hyp_json.get("hypotheses") or [])
@@ -4910,6 +4952,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     R.bad("AXTARIŞ YERİ GÖSTƏRİLMƏYİB: %s tapılmayıb və ya natamamdır; ən azı 2 axtarış yeri yaz (searched)" % k)
                 else:
                     cov["gaps"].append("%s (%s): axtarılıb: %s" % (k, s, "; ".join(map(str, searched))))
+                if token_mode:
+                    check_search_refs(R, k, v, report_path)
         if items and not any("ƏHATƏ" in p or "AXTARIŞ" in p for p in R.problems):
             R.ok("əhatə siyahısı tamdır: %d tapıldı, %d qismən, %d tapılmadı" % (cov["found"], cov["partial"], cov["not_found"]))
         check_sizing(R, types, items, findings)

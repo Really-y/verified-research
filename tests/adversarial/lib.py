@@ -30,6 +30,12 @@ def html(p): return "<html><head><meta charset='utf-8'></head><body>%s</body></h
 DIMS = ["market_size","growth","segments","customers","competitors","pricing","channels","regulation","trade","entry_barriers","trends","risks"]
 # bu hallar başqa mexanizmləri sınayır: brief.json və bazar həcmi üsulları tələb olunmasın deyə "other"
 COV = {"type": "other", "items": {d: {"status": "found"} for d in DIMS[:3]}}
+DEFAULT_SEARCH_LOG = [
+    {"sid": "S1", "ts": "2026-12-01T00:00:00+00:00", "query": "bazar həcmi", "lang": "az",
+     "engines": ["bing"], "n_results": 1, "top_urls": ["https://example.az/a"], "round": 1},
+    {"sid": "S2", "ts": "2026-12-01T00:00:00+00:00", "query": "market size", "lang": "en",
+     "engines": ["yandex"], "n_results": 1, "top_urls": ["https://example.org/b"], "round": 1},
+]
 CRIT = {"author": "critic", "assumptions": [{"text": "Tələb növbəti üç ildə indiki tempdə artacaq", "weakest": True}],
  "counter_case": "Bazar artıq doymuş ola bilər: artım yalnız qiymət artımından gəlir.",
  "objections": [{"text": "Güclü rəqib artıq bazardadır və qiyməti aşağı sala bilər", "severity": "high", "response": "rejected", "response_note": "Rəqibin payı kiçikdir və başqa seqmentdə işləyir"},
@@ -91,9 +97,22 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     if cov is not None: (d / (name + ".coverage.json")).write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     if crit is not None: (d / (name + ".critique.json")).write_text(json.dumps(crit, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".md")).write_text(mdtext, encoding="utf-8")
-    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_attribution", "no_claims")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
+    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_attribution", "no_claims", ".search-log.jsonl")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
         if body is not None:
             (d / (name + suf)).write_text(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False), encoding="utf-8")
+    # axtarış jurnalı: açıq verilməyibsə, boşluqlu (not_found/partial) fixture-lar üçün kiçik log yaz
+    data_dir = d.parent / "research-data"
+    if ".search-log.jsonl" in (extra or {}):
+        lv = extra[".search-log.jsonl"]
+        if lv is not None:
+            data_dir.mkdir(parents=True, exist_ok=True)
+            txt = lv if isinstance(lv, str) else "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in lv)
+            (data_dir / "search-log.jsonl").write_text(txt, encoding="utf-8")
+    elif any(isinstance(v, dict) and v.get("status") in ("partial", "not_found")
+             for v in ((cov or {}).get("items") or {}).values()):
+        data_dir.mkdir(parents=True, exist_ok=True)
+        (data_dir / "search-log.jsonl").write_text(
+            "".join(json.dumps(x, ensure_ascii=False) + "\n" for x in DEFAULT_SEARCH_LOG), encoding="utf-8")
     fcp = d / (name + ".factcheck.json")
     if fcp.exists() and not (extra or {}).get("no_receipt"):   # fact-checker-in Write-ını hook qəbzlə təsdiqləyir; sınaqda bunu təqlid edirik
         sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.factcheck_receipt(fcp)

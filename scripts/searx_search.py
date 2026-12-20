@@ -25,6 +25,9 @@ import urllib.parse
 import urllib.request
 from pathlib import Path
 
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import search_log as SL  # noqa: E402
+
 # Hər yerdə soruşulan motorlar və region üzrə əlavələr (2026-11-29 ölçülərinə görə:
 # Yandex hər üç dildə ən çox "tək" domen verdi; Naver gov.az saytlarını da tapdı).
 BASE_ENGINES = ["yandex", "bing", "duckduckgo", "naver"]
@@ -788,6 +791,7 @@ def main():
     ap.add_argument("--top", type=int, default=None, help="yalnız ən yaxşı N nəticəni saxla (defolt: hamısı, balla sıralı)")
     ap.add_argument("--official-sites", action="store_true", help="ölkə xəritəsindəki rəsmi saytlarda site: sorğuları da işlət (--country lazımdır)")
     ap.add_argument("--out", help="JSON nəticə faylı (verilməsə stdout)")
+    ap.add_argument("--round", type=int, default=1, help="axtarış raundu (doyma hesabı üçün; defolt 1)")
     ap.add_argument("--check", action="store_true", help="yalnız SearXNG-nin işlədiyini yoxla (kod 0: işləyir, 1: yoxdur)")
     a = ap.parse_args()
     base, rx = resolve_base(), resolve_rustxng()
@@ -829,11 +833,17 @@ def main():
     doc = {"queries": qs, "engines": engines, "engine_stats": stats,
            "unique_urls": total_urls, "unique_domains": total_domains,
            "kept": len(results), "results": results}
+    lang_used = a.lang or SL.detect_language(qs)
+    sid = SL.append_search(qs, lang_used, engines, [r.get("url") for r in results],
+                           n_results=len(results), round_no=a.round)
+    if sid:
+        print("Sid: %s" % sid, file=sys.stderr)
     text = json.dumps(doc, ensure_ascii=False, indent=1)
     if a.out:
         Path(a.out).write_text(text, encoding="utf-8")
-        print("%d sorğu, %d motor -> %d unikal URL, %d domen. %s"
-              % (len(qs), len(engines), doc["unique_urls"], doc["unique_domains"], a.out))
+        print("%s%d sorğu, %d motor -> %d unikal URL, %d domen. %s"
+              % (("%s: " % sid) if sid else "", len(qs), len(engines),
+                 doc["unique_urls"], doc["unique_domains"], a.out))
         for e, s in stats.items():
             print("  %-11s %3d nəticə, %3d yeni URL  %s" % (e, s["results"], s["new_urls"], s["status"]))
     else:

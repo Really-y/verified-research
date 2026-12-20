@@ -10,6 +10,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_report as v  # noqa: E402
+import search_log as SL  # noqa: E402
 
 
 def main():
@@ -30,7 +31,8 @@ def main():
         coverage = None   # yoxlama skripti çatışmayan coverage.json-u ayrıca bildirir
     hyp = v.read_hypotheses(src.with_name(stem))
     angles = v.read_angles(src.with_name(stem))
-    out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [], coverage, hyp, angles)
+    out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [],
+                             coverage, hyp, angles, log_path=SL.resolve_log_path(src))
     for e in errs:
         print("✘ " + e)
     if errs:

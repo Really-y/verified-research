@@ -22,6 +22,8 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         return 0
+    if data.get("tool_name") == "WebSearch":
+        return log_websearch(data)
     rc = guard_factcheck(data)
     if rc:
         return rc
@@ -33,6 +35,47 @@ def main():
     for p in targets[:10]:
         worst = max(worst, check_one(p))
     return worst
+
+
+def research_workspace(cwd):
+    """Yalnız verified-research iş qovluğunda (research-data/ və ya sidecar-lı reports/) jurnal yazılır:
+    hook istifadəçinin bütün sessiyalarında işləyir, başqa layihələrə fayl qoymamalıdır."""
+    root = Path(cwd)
+    if (root / "research-data").is_dir():
+        return True
+    rep = root / "reports"
+    if rep.is_dir():
+        for sc in (".brief.json", ".coverage.json", ".findings.json", ".brainstorm.json", ".hypotheses.json"):
+            if any(rep.glob("*" + sc)):
+                return True
+    return False
+
+
+def log_websearch(data):
+    """Daxili WebSearch alətinin hər çağırışını axtarış jurnalına yazır (SearXNG olmasa da not_found/partial
+    bəndləri searched_refs ilə əsaslandırıla bilsin). Sid-i additionalContext ilə modelə qaytarır."""
+    try:
+        import search_log as SL
+        cwd = data.get("cwd") or str(Path.cwd())
+        if SL.env_value() is not None and SL.env_value().lower() in SL.OFF_VALUES:
+            return 0
+        if not research_workspace(cwd):
+            return 0
+        query = str((data.get("tool_input") or {}).get("query") or "").strip()
+        if not query:
+            return 0
+        resp = json.dumps(data.get("tool_response") or "", ensure_ascii=False)
+        urls = list(dict.fromkeys(re.findall(r"https?://[^\s\"'\\<>)\]]+", resp)))[:10]
+        target = Path(SL.env_value()) if SL.env_value() else Path(cwd) / SL.DEFAULT_REL
+        sid = SL.append_search(query, SL.detect_language([query]), ["websearch"], urls,
+                               n_results=len(urls), path=target)
+    except Exception:
+        return 0   # jurnal köməkçidir; xətası heç vaxt axtarışı pozmamalıdır
+    if sid:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
+              "verified-research axtarış jurnalı: bu axtarış %s kimi yazıldı (tapılmayan/qismən bəndlərdə "
+              "coverage.json searched_refs-ə yaz)." % sid}}, ensure_ascii=False))
+    return 0
 
 
 REPORT_EXT = (".md", ".markdown")

@@ -72,7 +72,8 @@ TK("u32_y_score", good + " Reytinq {{y:2025}} bal.", note="Fable n23: score in {
 TK("t12_y_month_after_price", good + " Qəhvənin pərakəndə qiyməti {{y:2025}}-in dekabrında artıb.", note="real A/B session: price word, then year + month")
 TK("u36_y_price_unit", good + " Qəhvənin qiyməti {{y:2025}} manat oldu.", note="price word + year-shaped amount + currency")
 def GC(**pricing):
-    gap = dict({"status": "not_found", "searched": ["stat.gov.az: qiymət cədvəli yoxdur", "rəqib saytları qiymət göstərmir"], "languages": ["az", "ru"]}, **pricing)
+    gap = dict({"status": "not_found", "searched": ["stat.gov.az: qiymət cədvəli yoxdur", "rəqib saytları qiymət göstərmir"],
+                "languages": ["az", "ru"], "searched_refs": ["S1", "S2"]}, **pricing)
     return {"type": "other", "items": {"market_size": {"status": "found"}, "growth": {"status": "found"}, "pricing": {k: v for k, v in gap.items() if v is not None}}}
 GAPS = good + "\n\n## Boşluqlar\n\n{{gaps}}\n"
 TK("t10_gaps_table", GAPS, cov=GC(), note="not-found section rendered from coverage.json")

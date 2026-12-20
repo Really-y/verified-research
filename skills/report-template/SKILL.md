@@ -40,4 +40,5 @@ Qaydalar:
 - Əsas rəqəm iki mənbədə fərqlidirsə, hər ikisini göstər.
 - Hipotezlər bölməsində `{{hypotheses}}` tokeni ayrıca sətirdə olmalıdır; cədvəli əl ilə yazma. `hypotheses.json`-da ən azı 3 rəqib hipotez (alternative və null daxil), hər biri üçün `refute_if` və proqnozlar, `supported` üçün ən azı 2 fərqli domen sübutu, maşın sınağında `calc` yalnız mənbəli tapıntı dəyərlərindən ibarət olmalıdır.
 - Fərqli yanaşmalar bölməsində `{{angles}}` tokeni ayrıca sətirdə olmalıdır; cədvəli əl ilə yazma. Hər yanaşma öz mənbələri ilə müstəqildir; eyni sübutun başqa adla təkrarlanması (`findings` id-ləri və ya hesablama eynidir) qəbul edilmir.
+- PRISMA-S üslubunda axtarış əlavəsi istəyəndə ayrıca sətirdə `{{search_appendix}}` yaz: axtarış sayı, dillər, motorlar, unikal URL-lər, raundlar üzrə yeni domen sayı və təkrarsız sorğular `research-data/search-log.jsonl`-dan yaranır. Token məcburi deyil; jurnal yoxdursa boş əlavə verir.
 - Hesabatın sonunda skriptin yaratdığı `<ad>.quality.md` faylına keçid ver.
