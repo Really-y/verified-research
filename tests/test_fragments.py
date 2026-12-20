@@ -174,10 +174,11 @@ srv = http.server.ThreadingHTTPServer(("127.0.0.1", 0), Handler)
 port = srv.server_address[1]
 thread = threading.Thread(target=srv.serve_forever, daemon=True)
 thread.start()
-old_env = {k: os.environ.get(k) for k in ("VERIFY_TODAY", "VERIFY_LEGACY_MD")}
+old_env = {k: os.environ.get(k) for k in ("VERIFY_TODAY", "VERIFY_LEGACY_MD", "VERIFIED_RESEARCH_KB")}
 old_snap_dir, old_live = V.SNAP_DIR, V.LIVE
 try:
     os.environ["VERIFY_TODAY"] = "2026-11-26"
+    os.environ["VERIFIED_RESEARCH_KB"] = str(Path(tempfile.mkdtemp(prefix="kb-frag-")) / "kb.jsonl")
     os.environ.pop("VERIFY_LEGACY_MD", None)
     V.LIVE = False
     with tempfile.TemporaryDirectory() as td:
@@ -234,6 +235,11 @@ try:
         rc = V.verify(md_path, delay=0, out=out)
         text = out.getvalue()
         assert rc == 0 and "YOXLAMA KEÇDİ" in text, text
+        # bilik bazası: keçən token hesabatı yan fayl yazır və indeksə düşür
+        assert (reports / "e2e.verified.json").exists(), "verified sidecar yoxdur"
+        kbp = Path(os.environ["VERIFIED_RESEARCH_KB"])
+        assert kbp.exists() and '"report": "e2e"' in kbp.read_text(encoding="utf-8").replace('"report":"', '"report": "'), kbp
+        print("bilik bazası e2e: OK")
 finally:
     srv.shutdown()
     srv.server_close()

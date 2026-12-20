@@ -3,6 +3,7 @@ from pathlib import Path
 import tempfile
 HERE = Path(os.environ.get("ADV_OUT") or tempfile.mkdtemp(prefix="adv-"))
 ROOT = str(Path(__file__).resolve().parent.parent.parent)
+os.environ.setdefault("VERIFIED_RESEARCH_KB", str(HERE / "kb.jsonl"))   # real ~/.claude-u çirkləndirmə
 PAGES = {}   # path -> (ctype, bytes) or ("redirect", url)
 class Hd(http.server.BaseHTTPRequestHandler):
     def log_message(self, *a): pass

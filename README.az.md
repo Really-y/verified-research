@@ -26,7 +26,7 @@ Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?
 - Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`
 - Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `report-editor`
 - Hook: `reports/*.md` yazılanda `scripts/verify_report.py` işə düşür; uğursuzluq Claude-a qaytarılır
-- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV)
+- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası)
 
 İş datası (`reports/`, `data/research.db`, `research-data/sources/`, `.env`) plugin qovluğunda deyil, işlədiyiniz qovluqda saxlanılır. **Claude-u plugin qovluğunun içindən yox, ayrıca iş qovluğundan işə salın:** Claude Code `--plugin-dir` qovluğunun içinə yazmağı həssas fayl dəyişikliyi sayır və başsız rejimdə (`claude -p`) bloklayır.
 
@@ -44,6 +44,18 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 - ayrı `critic` subagenti nəticəni sındırmağa çalışıb: ən azı üç etiraz, əks mövqe, ən zəif fərziyyə; hər etiraza yazılı cavab verilib. Rədd edilmiş ciddi etirazlar keyfiyyət xülasəsində sizə göstərilir.
 
 `trusted_domains.txt` faylını yalnız siz dəyişirsiniz. Öz bazarınızın rəsmi qurumlarını ora əlavə edin.
+
+## Təkrar istifadə: yoxlanılmış tapıntıların bilik bazası
+
+Hər uğurlu yoxlamadan sonra `verify_report.py` `<ad>.verified.json` yan faylını yazır (hökm, tarix, plugin versiyası, `findings.json` hash-ı) və həmin qovluqdakı keçmiş hesabatların fakt tapıntılarını lokal bilik bazasında indeksləyir: `~/.claude/verified-research/kb.jsonl` (`--kb` və ya `VERIFIED_RESEARCH_KB` ilə dəyişir; `VERIFIED_RESEARCH_KB=off` söndürür). Faylı sonradan dəyişilmiş hesabatın tapıntıları hash uyğun gəlmədiyi üçün indeksə düşmür.
+
+Axtarışdan əvvəl agent bazaya baxır:
+
+```bash
+python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings_kb.py" search "pərakəndə ticarət dövriyyəsi" --country AZ --period 2025 --json
+```
+
+Nəticə uyğunluq balı, yoxlamanın yaşı, mənbə səviyyəsi və köhnə yoxlama/dövr üçün xəbərdarlıq göstərir. Tapıntı yenidən istifadə olunanda da yeni `findings.json`-a düşür və `verify_report.py` onu yenidən yoxlayır (sitat yenə mənbə səhifəsindən təsdiqlənir); yoxlamasız etibar yoxdur.
 
 ## Ölkələr
 

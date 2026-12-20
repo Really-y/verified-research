@@ -4,6 +4,7 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"; mkdir -p "$W/site" "$W/reports"; cd "$W"
+export VERIFIED_RESEARCH_KB="$W/verified-research-kb.jsonl"   # sınaqlar real ~/.claude-u çirkləndirməsin
 # boş port: bir neçə sınaq dəsti (məs. paralel worktree-lər) eyni vaxtda işləyəndə bir-birinin serverini tutmasın
 PORT="${VR_TEST_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"; B="http://127.0.0.1:$PORT"
 export VERIFY_TODAY=2026-11-26
@@ -184,6 +185,7 @@ echo "--- səhifə arxivi"
 python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
 python3 "$ROOT/tests/test_render.py" || FAIL=1
 python3 "$ROOT/tests/test_merge.py" || FAIL=1
+python3 "$ROOT/tests/test_findings_kb.py" || FAIL=1
 python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 python3 "$ROOT/tests/test_fields.py" || FAIL=1

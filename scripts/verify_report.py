@@ -2788,6 +2788,26 @@ def check_src(R, src, findings, md, coverage=None):
     return nonq
 
 
+def plugin_version():
+    try:
+        p = Path(__file__).resolve().parent.parent / ".claude-plugin" / "plugin.json"
+        return str(json.loads(p.read_text(encoding="utf-8")).get("version") or "")
+    except Exception:
+        return ""
+
+
+def write_verified_sidecar(stem, findings_path):
+    """Yalnız keçmiş yoxlama üçün maşın-oxunaqlı yan fayl: <ad>.verified.json."""
+    try:
+        import hashlib
+        h = hashlib.sha256(Path(findings_path).read_bytes()).hexdigest()
+        d = {"verdict": "KEÇDİ", "date": today().isoformat(), "plugin_version": plugin_version(),
+             "findings_sha256": h}
+        Path(str(stem) + ".verified.json").write_text(json.dumps(d, ensure_ascii=False, indent=1), encoding="utf-8")
+    except Exception:
+        pass
+
+
 def report_hash(report_path):
     """Hesabat və yanındakı faylların məzmun hash-ı. Hook vaxt damğasına yox, buna baxır
     (müstəqil tənqiddə: Bash ilə hesabat yazıb quality.md-ni "touch" etmək yoxlamadan yayınırdı)."""
@@ -3426,6 +3446,15 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         Path(str(stem) + ".quality.md").write_text("\n".join(q), encoding="utf-8")
     except OSError:
         pass
+
+    if not R.problems and not legacy:
+        write_verified_sidecar(stem, findings_path)
+        try:
+            if os.environ.get("VERIFIED_RESEARCH_KB", "").strip().lower() != "off":
+                import findings_kb
+                findings_kb.index_dir(Path(report_path).resolve().parent)
+        except Exception:
+            pass
 
     print("\n".join(R.lines), file=out)
     print("\nNəticə: %d/%d fakt təsdiqləndi, %d problem. Keyfiyyət xülasəsi: %s.quality.md"
