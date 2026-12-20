@@ -26,7 +26,7 @@ PAGE = BODY.encode("utf-8")
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.split("?")[0] == "/js.html":
+        if self.path.split("?")[0] in ("/js.html", "/js2.html"):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(PAGE)))
@@ -92,8 +92,10 @@ try:
                        "source_tier": 1, "tier_reason": "sınaq rəsmi mənbəyi", "stale_note": "sınaq"}
             if render_js:
                 finding["render"] = "js"
+            angle_finding = dict(finding, id="a2", indicator="Dövlət rüsumu (ikinci baxış)", key=False,
+                                 source_url=URL.replace("/js.html", "/js2.html"))
             fpath = reports / ("%s.findings.json" % subdir)
-            fpath.write_text(json.dumps([finding], ensure_ascii=False), encoding="utf-8")
+            fpath.write_text(json.dumps([finding, angle_finding], ensure_ascii=False), encoding="utf-8")
             import subprocess
             r = subprocess.run([sys.executable, str(ROOT / "tests" / "make_factcheck.py"), str(fpath)],
                                capture_output=True, text=True)
@@ -130,10 +132,24 @@ try:
                      "predictions": [{"text": "Fərq yoxdur.", "evidence": [], "result": "inconclusive"}],
                      "verdict": "inconclusive", "note": "Müqayisə datası yoxdur."}],
                 "conclusion": "H1 təkzib olunur, qalanları üçün data yoxdur."}, ensure_ascii=False), encoding="utf-8")
+            (reports / ("%s.angles.json" % subdir)).write_text(json.dumps({
+                "question": "Dövlət rüsumu nə qədərdir?",
+                "angles": [
+                    {"id": "A1", "approach": "top_down", "question": "Ümumi göstəricidən payı necə hesablamaq olar?",
+                     "findings": ["r1"], "answer": "Rəsmi rüsum təyin olunub.", "status": "answered"},
+                    {"id": "A2", "approach": "bottom_up", "question": "Ayrıca hesablama hansı nəticəni verir?",
+                     "findings": ["a2"], "answer": "İkinci yoxlama aparılıb.", "status": "answered"},
+                    {"id": "A3", "approach": "analogue", "question": "Bənzər dövr nə göstərir?",
+                     "findings": [], "answer": "", "status": "not_found",
+                     "note": "Bənzər dövr üçün uyğun mənbə tapılmadı."}],
+                "rounds": [],
+                "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
+            }, ensure_ascii=False), encoding="utf-8")
             src = ("# Rüsum\n\nTarix: 2026-11-25\n\n## Xülasə\n"
                    "{{y:2025}}-ci ildə dövlət rüsumu {{fu:r1}} təşkil edir.\n\n"
                    "## Əsas rəqəmlər\n{{key_table}}\n\n"
                    "## Hipotezlər və sınaqlar\n{{hypotheses}}\n\n"
+                   "## Fərqli yanaşmalar\n{{angles}}\n\n"
                    "## Tənqid və əks mövqe\n"
                    "Ən zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, "
                    "artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər "

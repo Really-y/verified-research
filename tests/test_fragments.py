@@ -156,7 +156,7 @@ PAGE = ("<html><head><meta charset='utf-8'></head><body><p>%s</p></body></html>"
 
 class Handler(http.server.BaseHTTPRequestHandler):
     def do_GET(self):
-        if self.path.split("?")[0] == "/stat.html":
+        if self.path.split("?")[0] in ("/stat.html", "/stat2.html"):
             self.send_response(200)
             self.send_header("Content-Type", "text/html; charset=utf-8")
             self.send_header("Content-Length", str(len(PAGE)))
@@ -189,8 +189,10 @@ try:
         finding = {"id": "d1", "indicator": "Dövriyyə", "value": "57,4", "unit": "mlrd manat", "period": "2023",
                    "source_url": source_url, "quote": QUOTE, "type": "fact", "key": True,
                    "source_tier": 1, "tier_reason": "sınaq mənbəyi", "stale_note": "sınaq"}
+        angle_finding = dict(finding, id="a2", indicator="Dövriyyə (ikinci baxış)", key=False,
+                             source_url=source_url.replace("/stat.html", "/stat2.html"))
         fpath = reports / "e2e.findings.json"
-        fpath.write_text(json.dumps([finding], ensure_ascii=False), encoding="utf-8")
+        fpath.write_text(json.dumps([finding, angle_finding], ensure_ascii=False), encoding="utf-8")
         # make_factcheck.py naxışı: factcheck.json + qəbz
         r = subprocess.run([sys.executable, str(ROOT / "tests" / "make_factcheck.py"), str(fpath)],
                            capture_output=True, text=True)
@@ -227,9 +229,23 @@ try:
                  "predictions": [{"text": "Fərq yoxdur.", "evidence": [], "result": "inconclusive"}],
                  "verdict": "inconclusive", "note": "Müqayisə datası yoxdur."}],
             "conclusion": "H1 təkzib olunur, qalanları üçün data yoxdur."}, ensure_ascii=False), encoding="utf-8")
+        (reports / "e2e.angles.json").write_text(json.dumps({
+            "question": "Pərakəndə ticarət dövriyyəsi nə qədərdir?",
+            "angles": [
+                {"id": "A1", "approach": "top_down", "question": "Ümumi göstəricidən payı necə hesablamaq olar?",
+                 "findings": ["d1"], "answer": "Rəsmi dövriyyə təyin olunub.", "status": "answered"},
+                {"id": "A2", "approach": "bottom_up", "question": "Ayrıca hesablama hansı nəticəni verir?",
+                 "findings": ["a2"], "answer": "İkinci yoxlama aparılıb.", "status": "answered"},
+                {"id": "A3", "approach": "analogue", "question": "Bənzər dövr nə göstərir?",
+                 "findings": [], "answer": "", "status": "not_found",
+                 "note": "Bənzər dövr üçün uyğun mənbə tapılmadı."}],
+            "rounds": [],
+            "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
+        }, ensure_ascii=False), encoding="utf-8")
         src = ("# Pərakəndə ticarət\n\nTarix: 2026-11-25\n\n## Xülasə\n"
                "{{y:2023}}-cü ildə dövriyyə {{fu:d1}} olub.\n\n## Əsas rəqəmlər\n{{key_table}}\n\n"
                "## Hipotezlər və sınaqlar\n{{hypotheses}}\n\n"
+               "## Fərqli yanaşmalar\n{{angles}}\n\n"
                "## Tənqid və əks mövqe\n"
                "Ən zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, "
                "artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər "

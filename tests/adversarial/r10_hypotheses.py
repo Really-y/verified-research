@@ -49,17 +49,18 @@ def make_src(include_hyp=True, heading="## Hipotezlər və sınaqlar", token="{{
          "## Əsas rəqəmlər\n{{key_table}}\n\n" % BODY)
     if include_hyp:
         t += heading + "\n\n" + token + "\n\n"
-    return t + CRITSEC
+    return t + ANGLES_SECTION + "\n" + CRITSEC
 
 
 def case(name, hyps=HYPS, heading="## Hipotezlər və sınaqlar", token="{{hypotheses}}",
          include_hyp=True, note="", check_table=False):
     src = make_src(include_hyp, heading, token)
     data = hyps if hyps is not None else None
-    out, errs = V.render_src(src, FINDINGS, COV, data)
+    ang = minimal_angles(FINDINGS)
+    out, errs = V.render_src(src, FINDINGS, COV, data, ang)
     if check_table:
         assert "| Hipotez | Növ |" in out and "7.4 - 5.0 = 2.4 vs > 0" in out, out
-    extra = {".src.md": src}
+    extra = {".src.md": src, ".angles.json": ang}
     if data is not None:
         extra[".hypotheses.json"] = data
     run(name, out, clone(FINDINGS), cov=COV, crit=CRIT, extra=extra, note=note)

@@ -29,7 +29,8 @@ def main():
     except (OSError, ValueError):
         coverage = None   # yoxlama skripti çatışmayan coverage.json-u ayrıca bildirir
     hyp = v.read_hypotheses(src.with_name(stem))
-    out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [], coverage, hyp)
+    angles = v.read_angles(src.with_name(stem))
+    out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [], coverage, hyp, angles)
     for e in errs:
         print("✘ " + e)
     if errs:

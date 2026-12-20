@@ -23,11 +23,13 @@ def F(ind, v, q, fid, **kw):
 
 
 def S(name, findings, body, rows=None, note=""):
+    findings = ensure_angle_findings(findings)
     fid = findings[0]["id"]
-    src = md(body, rows or [["Göstərici", "{{f:%s}}" % fid, L]]) + HYP_SECTION
+    src = md(body, rows or [["Göstərici", "{{f:%s}}" % fid, L]]) + HYP_SECTION + ANGLES_SECTION
     hyp = minimal_hypotheses(fid)
-    out, _ = V.render_src(src, findings, None, hyp)
-    run(name, out, findings, extra={".src.md": src, ".hypotheses.json": hyp}, note=note)
+    ang = minimal_angles(findings)
+    out, _ = V.render_src(src, findings, None, hyp, ang)
+    run(name, out, findings, extra={".src.md": src, ".hypotheses.json": hyp, ".angles.json": ang}, note=note)
 
 
 def Lg(name, findings, body, rows=None, note=""):

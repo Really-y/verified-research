@@ -18,6 +18,7 @@ import io
 import json
 import os
 import logging
+import math
 logging.getLogger("pypdf").setLevel(logging.ERROR)   # PDF parser xəbərdarlıqları hook çıxışını doldururdu
 import re
 import sys
@@ -38,6 +39,12 @@ EST_MARKS = ["TƏXMİN", "ESTIMATE", "ОЦЕНКА", "TAHMİN"]
 KEY_MARK, CRIT_MARK, HYP_MARK = "key-figures", "critique", "hypotheses"
 CRIT_HEADINGS = ["Tənqid və əks mövqe", "Critique and counter-case", "Критика и контраргументы", "Eleştiri ve karşı görüş"]
 HYP_HEADINGS = ["Hipotezlər və sınaqlar", "Hypotheses and tests", "Гипотезы и проверки", "Hipotezler ve testler"]
+ANGLES_HEADINGS = ["Fərqli yanaşmalar", "Alternative approaches", "Разные подходы", "Farklı yaklaşımlar"]
+ANGLE_MARK = "angles"
+ANGLE_APPROACHES = {"top_down", "bottom_up", "analogue", "historical", "stakeholder", "mechanism",
+                    "inverse", "definitional", "extreme", "supply_side", "demand_side"}
+ANGLE_STATUSES = {"answered", "partial", "not_found"}
+ANGLE_TRIGGERS = {"divergence", "gap", "surprise"}
 SEVERITIES = {"high", "medium", "low"}
 RESPONSES = {"accepted", "partially", "rejected"}
 MIN_OBJECTIONS = 3
@@ -2034,7 +2041,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json")
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -2045,6 +2052,7 @@ FU_TOKEN = re.compile(r"\{\{\s*fu\s*:\s*([\w.-]+)\s*\}\}")          # dəyər + 
 Y_TOKEN = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")       # il, dövr, tarix
 KT_TOKEN = re.compile(r"\{\{\s*key_table(?:\s*:\s*(\w+))?\s*\}\}")   # əsas rəqəmlər cədvəli tapıntılardan
 HYP_TOKEN = re.compile(r"\{\{\s*hypotheses(?:\s*:\s*(\w+))?\s*\}\}")   # hipotezlər cədvəli hypotheses.json-dan
+ANGLE_TOKEN = re.compile(r"\{\{\s*angles(?:\s*:\s*(\w+))?\s*\}\}")   # yanaşmalar cədvəli angles.json-dan
 _MON = (r"yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|"
         r"august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|январ\w*|феврал\w*|"
         r"март\w*|апрел\w*|ма[йя]|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*|ocak|şubat|nisan|mayıs|"
@@ -2510,7 +2518,379 @@ def check_hypotheses(R, stem, findings, md, src, token_mode):
                   "rəqib hipotezlərin niyə uyğun olduğunu izah et və ya ən azı birinin hökmünü endir")
 
 
-def render_src(src, findings, coverage=None, hypotheses=None):
+ANGLE_HEAD = ("Yanaşma", "Sual", "Cavab", "Status", "Tapıntılar")
+
+
+def read_angles(stem):
+    """reports/<ad>.angles.json -> dict və ya None (pozuq/fayl yoxdursa)."""
+    try:
+        d = json.loads(Path(str(stem) + ".angles.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _angle_unit(f):
+    return re.sub(r"\s+", " ", str((f or {}).get("unit") or "").strip())
+
+
+def _angle_tier(f):
+    t = (f or {}).get("source_tier")
+    if isinstance(t, bool) or not isinstance(t, (int, float)):
+        return None
+    try:
+        x = float(t)
+    except (TypeError, ValueError):
+        return None
+    if not math.isfinite(x):
+        return None
+    return int(x) if x.is_integer() else None
+
+
+def _angle_num(f):
+    if not isinstance(f, dict):
+        return None
+    vn = f.get("value_num")
+    if isinstance(vn, (int, float)) and not isinstance(vn, bool):
+        try:
+            v = float(vn)
+        except (TypeError, ValueError):
+            v = None
+        if v is not None and math.isfinite(v):
+            return v
+    val = f.get("value")
+    if val in (None, ""):
+        return None
+    raws = raw_numbers(str(val))
+    if len(raws) != 1:
+        return None
+    cs = canon(raws[0])
+    if len(cs) != 1:
+        return None
+    try:
+        v = float(next(iter(cs)))
+    except (TypeError, ValueError):
+        return None
+    return v if math.isfinite(v) else None
+
+
+def _triangulate_fallback(items):
+    """triangulate.py hazır olmayanda eyni interfeysli ehtiyat: median, ±50% kənar, tier çəkili mərkəz."""
+    vals = []
+    for it in items or []:
+        if not isinstance(it, dict):
+            continue
+        try:
+            v = float(it.get("value"))
+        except (TypeError, ValueError):
+            continue
+        if math.isfinite(v):
+            vals.append((str(it.get("id") or ""), v, it.get("tier")))
+    n = len(vals)
+    if not n:
+        return {"n": 0, "median": 0.0, "lo": 0.0, "hi": 0.0, "spread_pct": 0.0, "outliers": [],
+                "converged": False, "weighted_center": 0.0}
+    vs = sorted(v for _, v, _ in vals)
+    med = vs[n // 2] if n % 2 else (vs[n // 2 - 1] + vs[n // 2]) / 2.0
+    lo, hi = vs[0], vs[-1]
+    spread = (hi - lo) / med * 100.0 if n >= 2 and med != 0 else 0.0
+    outliers = []
+    for aid, v, _ in vals:
+        if (aid not in outliers) and abs(v - med) > 0.5 * abs(med):
+            outliers.append(aid)
+        elif med == 0 and v != 0 and aid not in outliers:
+            outliers.append(aid)
+    converged = n >= 2 and spread <= 30 and not outliers
+    tw = sum((3 if t == 1 else 2 if t == 2 else 1) for _, _, t in vals)
+    wc = sum(v * (3 if t == 1 else 2 if t == 2 else 1) for _, v, t in vals) / tw if tw else 0.0
+    return {"n": n, "median": med, "lo": lo, "hi": hi, "spread_pct": spread, "outliers": outliers,
+            "converged": converged, "weighted_center": wc}
+
+
+def _triangulate_items(items):
+    """triangulate.py-ni tənbəl yüklə; modul hələ yazılmayıbsa ehtiyat funksiya işlədilir."""
+    try:
+        import triangulate as _tm
+        fn = getattr(_tm, "triangulate", None)
+        if callable(fn):
+            out = fn(items)
+            if isinstance(out, dict):
+                return _triangulate_fallback(items) if not out and items else out
+    except Exception:
+        pass
+    return _triangulate_fallback(items)
+
+
+def _angle_answer_items(angles, findings):
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    raw_items, units = [], set()
+    for a in (angles if isinstance(angles, list) else []):
+        if not isinstance(a, dict):
+            continue
+        aid = str(a.get("id") or "").strip()
+        ans = a.get("answer_id")
+        if ans in (None, ""):
+            continue
+        ansid = str(ans).strip()
+        f = by_id.get(ansid)
+        if f is None:
+            continue
+        num = _angle_num(f)
+        if num is None:
+            continue
+        u = _angle_unit(f)
+        units.add(u)
+        raw_items.append((aid or ansid, num, _angle_tier(f), u))
+    if len(units) > 1:
+        return None, True
+    items = [{"id": aid, "value": val, "tier": tier} for aid, val, tier, _ in raw_items]
+    return items, False
+
+
+def _tri_val(tri, key, default=0):
+    v = tri.get(key, default) if isinstance(tri, dict) else default
+    return v if isinstance(v, (int, float)) and not isinstance(v, bool) else default
+
+
+def _fmt_num(v):
+    return "%g" % v if isinstance(v, (int, float)) and not isinstance(v, bool) else str(v)
+
+
+def _tri_line(tri, mixed=False):
+    med, lo, hi, sp = _tri_val(tri, "median"), _tri_val(tri, "lo"), _tri_val(tri, "hi"), _tri_val(tri, "spread_pct")
+    conv = bool(tri.get("converged")) if isinstance(tri, dict) else False
+    line = ("Triangulation: median %s, range %s–%s, spread %s%%, converged: %s"
+            % (_fmt_num(med), _fmt_num(lo), _fmt_num(hi), _fmt_num(sp), "yes" if conv else "no"))
+    if mixed:
+        line += " (mixed units)"
+    return line
+
+
+def angles_table(angles, findings, lang="az"):
+    cell = lambda x: re.sub(r"\s+", " ", str(x or "")).replace("|", "/").strip()
+    arr = angles.get("angles") if isinstance(angles, dict) and isinstance(angles.get("angles"), list) else []
+    rows = ["| %s |" % " | ".join(ANGLE_HEAD), "|---|---|---|---|---|"]
+    for a in arr:
+        if not isinstance(a, dict):
+            continue
+        aid = str(a.get("id") or "").strip()
+        ap = cell(a.get("approach"))
+        name = ("**%s** — %s" % (cell(aid), ap)) if aid else ap
+        fl = a.get("findings")
+        fltxt = ", ".join(cell(str(x)) for x in fl if str(x).strip()) if isinstance(fl, list) else ""
+        rows.append("| %s | %s | %s | %s | %s |" % (
+            name, cell(a.get("question")), cell(a.get("answer")) or "—", cell(a.get("status")) or "—", fltxt or "—"))
+    items, mixed = _angle_answer_items(arr, findings)
+    tri = _triangulate_items(items or []) if not mixed else _triangulate_items([])
+    rows.append(_tri_line(tri, mixed))
+    return "\n".join(rows)
+
+
+def _angle_sentences(text):
+    return len([x for x in re.split(r"[.!?…]+", str(text or "")) if re.search(r"[^\W\d_]", x)])
+
+
+def check_angles(R, stem, findings, md, src, token_mode):
+    """Token rejimində <ad>.angles.json: ən azı 3 fərqli yanaşma, müstəqil sübut, rəqəmli trianqulyasiya, raundlar."""
+    if not token_mode:
+        return None
+    p = Path(str(stem) + ".angles.json")
+    data = read_angles(stem)
+    if not p.exists():
+        R.bad("YANAŞMA FAYLI YOXDUR: %s. Token rejimində ən azı 3 fərqli yanaşma (approaches) ilə angles.json yaz"
+              % p.name)
+    elif data is None:
+        R.bad("YANAŞMA FAYLI OXUNMUR: %s (obyekt JSON olmalıdır)" % p.name)
+
+    if not re.search("(?m)" + heading_re(ANGLES_HEADINGS, ANGLE_MARK), md):
+        R.bad("YANAŞMA BÖLMƏSİ YOXDUR: başlıq bunlardan biri olmalıdır: %s"
+              % ", ".join("## " + h for h in ANGLES_HEADINGS[:3]))
+    if not re.search(r"(?m)^\s*\{\{\s*angles(?:\s*:\s*\w+)?\s*\}\}\s*$", src):
+        R.bad("YANAŞMA TOKENİ YOXDUR: src.md-də ayrıca sətirdə {{angles}} yaz (cədvəl angles.json-dan yaranır)")
+
+    info = {"approaches": [], "tri": None, "mixed_units": False}
+    if data is None:
+        return info
+    angles = data.get("angles")
+    if not isinstance(angles, list):
+        R.bad("YANAŞMALAR SİYAHISI YOXDUR: angles.json-da \"angles\" siyahısı olmalıdır")
+        return info
+    if len(angles) < 3:
+        R.bad("YANAŞMA AZDIR: ən azı 3 yanaşma lazımdır (indiki: %d)" % len(angles))
+    orig_q = str(data.get("question") or "").strip()
+    orig_n = norm_text(orig_q) if orig_q else ""
+    if not orig_n:
+        R.bad("YANAŞMA SUALI YOXDUR: angles.json-da \"question\" yaz")
+
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    seen_ids, seen_q, approach_list = set(), set(), []
+    entries = []   # (label, status, approach, fset)
+    for i, a in enumerate(angles, 1):
+        if not isinstance(a, dict):
+            R.bad("YANAŞMA OBYEKT DEYİL: #%d" % i)
+            continue
+        aid = str(a.get("id") or "").strip()
+        label = aid or "#%d" % i
+        if not aid:
+            R.bad("YANAŞMA ID-Sİ YOXDUR: #%d" % i)
+        elif aid in seen_ids:
+            R.bad("YANAŞMA ID-Sİ TƏKRARLANIR: %s" % aid)
+        if aid:
+            seen_ids.add(aid)
+        approach = str(a.get("approach") or "").strip()
+        if approach not in ANGLE_APPROACHES:
+            R.bad("YANAŞMA ÜSULU TANINMIR: %s (%s; bunlardan biri olmalıdır: %s)"
+                  % (label, approach or "boş", ", ".join(sorted(ANGLE_APPROACHES))))
+        if approach and approach not in approach_list:
+            approach_list.append(approach)
+        q = str(a.get("question") or "").strip()
+        if not q:
+            R.bad("YANAŞMA SUALI YOXDUR: %s" % label)
+        else:
+            qn = norm_text(q)
+            if orig_n and qn == orig_n:
+                R.bad("YANAŞMA SUALI ORİJİNALLA EYNİDİR: %s (yanaşma sualı yenidən formalaşdırılmalıdır)" % label)
+            if "[YENİDƏN YAZ]" in q or (orig_n and len(qn) > len(orig_n) and qn.endswith(orig_n)):
+                R.bad("YANAŞMA SUALI ŞABLONDUR: %s sualı öz mövzuna uyğun yenidən yaz" % label)
+            if qn in seen_q:
+                R.bad("YANAŞMA SUALI TƏKRARLANIR: %s (başqa yanaşmanın sualı ilə eynidir)" % label)
+            seen_q.add(qn)
+        status = str(a.get("status") or "").strip()
+        if status not in ANGLE_STATUSES:
+            R.bad("YANAŞMA STATUSU YANLIŞDIR: %s (%s; answered / partial / not_found olmalıdır)" % (label, status or "boş"))
+        note = str(a.get("note") or "").strip()
+        if status in ("partial", "not_found") and not note:
+            R.bad("YANAŞMA QEYDİ YOXDUR: %s (%s üçün note yaz: nə çatışmır və ya harada axtarıldı)" % (label, status))
+        if status == "answered" and len(str(a.get("answer") or "").split()) < 2:
+            R.bad("YANAŞMA CAVABI YOXDUR: %s (\"answered\" yanaşma üçün ən azı 2 sözdən ibarət answer yaz)" % label)
+        fl = a.get("findings")
+        fset = set()
+        if isinstance(fl, list):
+            for x in fl:
+                if x not in (None, ""):
+                    fset.add(str(x).strip())
+        if status in ("answered", "partial"):
+            if not isinstance(fl, list) or not fset:
+                R.bad("YANAŞMA TAPINTILARI YOXDUR: %s (%s üçün findings siyahısı boş ola bilməz)" % (label, status))
+            else:
+                for fid in sorted(fset):
+                    if fid not in by_id:
+                        R.bad("YANAŞMA TAPINTISI TAPILMADI: %s, findings \"%s\" findings.json-da yoxdur" % (label, fid))
+        ans = a.get("answer_id")
+        if ans not in (None, ""):
+            if str(ans).strip() not in by_id:
+                R.bad("YANAŞMA CAVABI TAPILMADI: %s, answer_id \"%s\" findings.json-da yoxdur" % (label, ans))
+        entries.append((label, status, approach, fset))
+
+    if len(set(approach_list)) < 3:
+        R.bad("YANAŞMA ÜSULU AZDIR: ən azı 3 fərqli approach lazımdır (indiki: %d)" % len(set(approach_list)))
+    answered_n = sum(1 for _, st, _, _ in entries if st == "answered")
+    if answered_n < 2:
+        R.bad("YANAŞMA CAVABSIZDIR: ən azı 2 yanaşma \"answered\" olmalıdır (indiki: %d)" % answered_n)
+    for idx, (label, st, approach, fset) in enumerate(entries):
+        if st != "answered" or not fset:
+            continue
+        others = set()
+        for j, (_, _, _, fs) in enumerate(entries):
+            if j != idx:
+                others |= fs
+        if not (fset - others):
+            R.bad("YANAŞMA MÜSTƏQİL DEYİL: %s (%s) tapıntıları başqa yanaşmanın tapıntıları ilə eynidir; hər cavablı "
+                  "yanaşmanın ən azı bir unikal səbut tapıntısı olmalıdır" % (label, approach or "?"))
+    def _angle_page(fid):
+        u = str((by_id.get(fid) or {}).get("source_url") or "").strip()
+        return u.split("#", 1)[0] if u else ""
+    page_sets = [{_angle_page(fid) for fid in fset if _angle_page(fid)} for _, _, _, fset in entries]
+    for idx, (label, st, approach, fset) in enumerate(entries):
+        if st != "answered" or not fset:
+            continue
+        other_pages = set()
+        for j, ps in enumerate(page_sets):
+            if j != idx:
+                other_pages |= ps
+        if not (page_sets[idx] - other_pages):
+            R.bad("YANAŞMA MÜSTƏQİL DEYİL: %s bütün tapıntıları başqa bucaqların mənbə səhifələrindəndir" % label)
+
+    rounds = data.get("rounds")
+    if rounds is None:
+        rounds_list = []
+    elif not isinstance(rounds, list):
+        R.bad("YANAŞMA RAUNDLARI SİYAHI DEYİL: angles.json-da \"rounds\" siyahı olmalıdır")
+        rounds_list = []
+    else:
+        rounds_list = rounds
+    angle_ids = set(seen_ids)
+    for k, rd in enumerate(rounds_list, 1):
+        if not isinstance(rd, dict):
+            R.bad("YANAŞMA RAUNDU OBYEKT DEYİL: #%d" % k)
+            continue
+        if not str(rd.get("question") or "").strip():
+            R.bad("YANAŞMA RAUNDU SUALI YOXDUR: #%d (question lazımdır)" % k)
+        trig = str(rd.get("trigger") or "").strip()
+        if not trig:
+            R.bad("YANAŞMA RAUNDU TETİKİ YOXDUR: #%d (trigger lazımdır)" % k)
+        elif trig not in ANGLE_TRIGGERS:
+            R.bad("YANAŞMA RAUNDU TETİKİ YANLIŞDIR: #%d (%s; divergence / gap / surprise olmalıdır)" % (k, trig))
+        fr = rd.get("from")
+        fr_ids = [str(x).strip() for x in fr if x not in (None, "")] if isinstance(fr, list) else []
+        if not isinstance(fr, list) or not fr_ids:
+            R.bad("YANAŞMA RAUNDU MƏNBƏYİ YOXDUR: #%d (from: mövcud yanaşma id-ləri siyahısı lazımdır)" % k)
+        else:
+            for x in fr_ids:
+                if x not in angle_ids:
+                    R.bad("YANAŞMA RAUNDU MƏNBƏYİ TAPILMADI: #%d, from \"%s\" mövcud yanaşma id-si deyil" % (k, x))
+        rangle = str(rd.get("angle_id") or "").strip()
+        if not rangle:
+            R.bad("YANAŞMA RAUNDU YANAŞMASI YOXDUR: #%d (angle_id lazımdır)" % k)
+        elif rangle not in angle_ids:
+            R.bad("YANAŞMA RAUNDU YANAŞMASI TAPILMADI: #%d, angle_id \"%s\" mövcud yanaşma id-si deyil" % (k, rangle))
+
+    items, mixed = _angle_answer_items(angles, findings)
+    info["approaches"] = approach_list
+    info["mixed_units"] = mixed
+    tri_obj = data.get("triangulation") if isinstance(data.get("triangulation"), dict) else {}
+    expl_all = str(tri_obj.get("explanation") or "").strip()
+    if _angle_sentences(expl_all) < 1 or len(expl_all.split()) < 5:
+        R.bad("YANAŞMA İZAHI YOXDUR: triangulation.explanation ən azı 1 cümlə və 5 söz olmalıdır (converged olub-olmamasından asılı olmayaraq)")
+    if mixed:
+        return info   # qarışıq vahidlər: rəqəmli trianqulyasiya yoxlanmır, xülasədə qeyd olunur
+    if not items:
+        return info
+    tri = _triangulate_items(items)
+    info["tri"] = tri
+    computed = bool(tri.get("converged"))
+    written = tri_obj.get("converged")
+    if not isinstance(written, bool) or written != computed:
+        R.bad("YANAŞMA ÜST-ÜSTƏ DÜŞMƏ YANLIŞDIR: triangulation.converged hesablanmış \"%s\" ilə uyğun deyil (yazılıb: %s)"
+              % (str(computed).lower(), json.dumps(written, ensure_ascii=False)))
+    spread = _tri_val(tri, "spread_pct", 0.0)
+    outliers = [str(x) for x in (tri.get("outliers") if isinstance(tri.get("outliers"), list) else [])]
+    divergent = outliers if outliers else [str(it.get("id")) for it in items]
+    if spread > 30 or outliers:
+        expl = str(tri_obj.get("explanation") or "").strip()
+        missing = [did for did in divergent if did and not re.search(r"(?<![\w])" + re.escape(did) + r"(?![\w])", expl)]
+        if missing:
+            R.bad("YANAŞMA İZAHI NATAMAMDIR: divergent/outlier angle id-ləri izahda çəkilməlidir: %s (bütün divergent: %s)"
+                  % (", ".join(missing), ", ".join(divergent)))
+        if _angle_sentences(expl) < 2:
+            R.bad("YANAŞMA İZAHI QISADIR: divergence explanation ən azı 2 cümlə olmalıdır")
+        has_round = False
+        for rd in rounds_list:
+            if not isinstance(rd, dict) or str(rd.get("trigger") or "").strip() != "divergence":
+                continue
+            fr = rd.get("from")
+            fr_ids = [str(x).strip() for x in fr] if isinstance(fr, list) else []
+            rangle = str(rd.get("angle_id") or "").strip()
+            if (set(fr_ids) & set(divergent)) and rangle in angle_ids:
+                has_round = True
+                break
+        if not has_round:
+            R.bad("YANAŞMA FƏRQLİ NƏTİCƏSİ RAUNDSUZDUR: divergent angle(lar) %s üçün trigger \"divergence\", "
+                  "from-da divergent yanaşma və mövcud angle_id olan dərinləşdirmə raundu lazımdır" % ", ".join(divergent))
+    return info
+
+
+def render_src(src, findings, coverage=None, hypotheses=None, angles=None):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     errs, out = [], []
@@ -2542,6 +2922,12 @@ def render_src(src, findings, coverage=None, hypotheses=None):
             if HYP_TOKEN.sub("", ln).strip():
                 errs.append("HİPOTEZLƏR TOKENİ AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
             out.append(hypotheses_table(hypotheses, findings, ht.group(1) or "az"))
+            continue
+        at = ANGLE_TOKEN.search(ln)
+        if at:   # yanaşmalar cədvəli angles.json-dan yaranır (rəqəmlər triangulate-dan)
+            if ANGLE_TOKEN.sub("", ln).strip():
+                errs.append("YANAŞMA TOKENİ AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
+            out.append(angles_table(angles, findings, at.group(1) or "az"))
             continue
         kt = KT_TOKEN.search(ln)
         if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
@@ -2958,9 +3344,9 @@ def check_currency(R, findings, md, src=None, token_mode=False):
             R.bad(msg)
 
 
-def check_src(R, src, findings, md, coverage=None, hypotheses=None):
+def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
-    rendered, errs = render_src(src, findings, coverage, hypotheses)
+    rendered, errs = render_src(src, findings, coverage, hypotheses, angles)
     if gap_items(coverage) and not GAPS_TOKEN.search(src):
         R.bad("BOŞLUQLAR BÖLMƏSİ YOXDUR: coverage.json-da %d bölmə tapılmayıb və ya qismən tapılıb. src.md-də boşluqlar başlığının "
               "altına ayrıca sətirdə {{gaps}} yaz (cədvəl coverage.json-dan yaranır)" % len(gap_items(coverage)))
@@ -3034,7 +3420,7 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None):
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))))
+    t = ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t))))))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = Y_TOKEN.sub(" ", t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
@@ -3470,6 +3856,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     stray = sorted(stray) if not token_mode else []   # token rejimində mətn skanı əvəzinə check_src
     nonq = []
     src_text = None
+    angle_info = None
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
@@ -3478,8 +3865,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             cov_json = None
         src_text = src_path.read_text(encoding="utf-8")
         hyp_json = read_hypotheses(stem)
-        nonq = check_src(R, src_text, findings, md, cov_json, hyp_json)
+        ang_json = read_angles(stem)
+        nonq = check_src(R, src_text, findings, md, cov_json, hyp_json, ang_json)
         check_hypotheses(R, stem, findings, md, src_text, token_mode)
+        angle_info = check_angles(R, stem, findings, md, src_text, token_mode)
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:
@@ -3687,6 +4076,18 @@ def verify(report_path, delay=1.0, out=sys.stdout):
              "  **ZƏİF ƏHATƏ: bölmələrin yarıdan çoxu cavabsız və ya qismən qalıb; nəticələri ehtiyatla oxu**"
              if (cov["partial"] + cov["not_found"]) > cov["found"] else ""),
          "- Tənqid: %d etiraz; %d qəbul, %d qismən, %d rədd" % (crit["n"], crit["accepted"], crit["partially"], crit["rejected"]), ""]
+    if angle_info is not None:
+        _aps = ", ".join(angle_info.get("approaches") or []) or "yoxdur"
+        if angle_info.get("mixed_units"):
+            _atxt = "mixed units, skipped"
+        elif isinstance(angle_info.get("tri"), dict):
+            _tri = angle_info["tri"]
+            _atxt = ("median %s, range %s–%s, spread %s%%, converged: %s"
+                     % (_fmt_num(_tri_val(_tri, "median")), _fmt_num(_tri_val(_tri, "lo")), _fmt_num(_tri_val(_tri, "hi")),
+                        _fmt_num(_tri_val(_tri, "spread_pct")), "yes" if _tri.get("converged") else "no"))
+        else:
+            _atxt = "numeric answers yoxdur"
+        q.insert(len(q) - 1, "- Yanaşmalar: %s; triangulation: %s" % (_aps, _atxt))
     if crit["weakest"]:
         q += ["## Ən zəif fərziyyə", crit["weakest"], ""]
     if crit["counter"]:

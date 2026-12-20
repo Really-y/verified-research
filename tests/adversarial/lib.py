@@ -83,6 +83,8 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
 
 HYP_SECTION = "\n\n## Hipotezlər və sınaqlar\n\n{{hypotheses}}\n"
 
+ANGLES_SECTION = "\n\n## Fərqli yanaşmalar\n\n{{angles}}\n"
+
 
 def minimal_hypotheses(fid="d1"):
     """Token rejimli sınaq hesabatları üçün minimal düzgün hypotheses.json (bir rədd edilmiş, iki qeyri-müəyyən hipotez)."""
@@ -105,4 +107,103 @@ def minimal_hypotheses(fid="d1"):
                               "evidence": [], "result": "inconclusive"}],
              "verdict": "inconclusive", "note": "Fərqi ölçən data yoxdur."}],
         "conclusion": "Sübut H1-i təkzib edir; H2 və H3 üçün data çatışmır, ona görə nəticə qeyri-müəyyəndir.",
+    }
+
+
+def ensure_angle_findings(findings):
+    """Token sınaqlarında 2 cavablı yanaşmaya 2 unikal tapıntı id-si lazımdır; azdırsa bir nüsxə əlavə olunur.
+
+    İki cavablı yanaşmanın tapıntıları həm fərqli id-li, həm fərqli mənbə səhifəli olmalıdır
+    (eyni səhifədən iki tapıntı müstəqil sübut sayılmır), ona görə lazım olanda ilk tapıntının
+    eyni məzmunlu ayrıca səhifədə nüsxəsi ikinci tapıntı yerinə əlavə olunur."""
+    if not isinstance(findings, list):
+        return []
+    try:
+        findings = json.loads(json.dumps(findings))
+    except (TypeError, ValueError):
+        findings = list(findings)
+    ids = {str(f.get("id")) for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    src = next((f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")), None)
+    if src is None:
+        return findings
+
+    def page_of(f):
+        return str(f.get("source_url") or "").split("#", 1)[0]
+
+    def distinct_clone(template):
+        url = str(template.get("source_url") or "")
+        parts = urllib.parse.urlsplit(url) if url else None
+        path = parts.path if parts else ""
+        if path in PAGES:
+            body = PAGES[path][1]
+        elif template.get("quote"):
+            body = html("<p>%s</p>" % template["quote"]).encode("utf-8")
+        else:
+            return None
+        stem, dot, ext = path.rpartition(".")
+        base = stem + "-angle." + ext if dot and stem and "/" not in ext else path.rstrip("/") + "-angle.html"
+        new_path, n = base, 2
+        while new_path in PAGES and PAGES[new_path][1] != body:
+            new_path = "%s%d%s" % (base.rsplit(".", 1)[0], n, "." + base.rsplit(".", 1)[1] if "." in base else "")
+            n += 1
+        page(new_path, body)
+        extra = json.loads(json.dumps(template))
+        nid, k = "angle_extra", 2
+        while nid in ids:
+            nid = "angle_extra%d" % k
+            k += 1
+        extra["id"] = nid
+        extra["key"] = False
+        extra["source_url"] = urllib.parse.urlunsplit(
+            ((parts.scheme or "http") if parts else "http",
+             (parts.netloc if parts and parts.netloc else A.split("://", 1)[-1]), new_path, "", ""))
+        return extra
+
+    distinct = []
+    for f in findings:
+        if isinstance(f, dict) and f.get("id") not in (None, "") and str(f.get("id")) not in {str(x.get("id")) for x in distinct}:
+            distinct.append(f)
+    if len(distinct) < 2:
+        extra = distinct_clone(src) or dict(json.loads(json.dumps(src)), id="angle_extra", key=False)
+        return findings + [extra]
+    first, second = distinct[0], distinct[1]
+    if page_of(first) and page_of(second) and page_of(first) != page_of(second):
+        return findings
+    extra = distinct_clone(first if page_of(first) else second)
+    if extra is None:
+        return findings
+    findings.insert(findings.index(second), extra)
+    return findings
+
+
+def minimal_angles(ids="d1"):
+    """Token rejimli sınaq hesabatları üçün minimal düzgün angles.json (2 cavablı, 1 qeydli not_found)."""
+    if isinstance(ids, dict):
+        ids = [ids.get("id")]
+    elif isinstance(ids, str):
+        ids = [ids]
+    elif isinstance(ids, list):
+        ids = [str(f.get("id")) if isinstance(f, dict) else str(f) for f in ids]
+    else:
+        ids = []
+    ids = [str(x) for x in ids if x not in (None, "", "None")]
+    uniq = []
+    for x in ids:
+        if x not in uniq:
+            uniq.append(x)
+    while len(uniq) < 2:
+        nxt = "angle_extra" if "angle_extra" not in uniq else "angle_extra2"
+        uniq.append(nxt)
+    return {
+        "question": "Sınaq sualına fərqli yanaşmalarla cavab axtarılır.",
+        "angles": [
+            {"id": "A1", "approach": "top_down", "question": "Ümumi göstəricidən payı necə hesablamaq olar?",
+             "findings": [uniq[0]], "answer": "Əsas rəqəm təyin olunub.", "status": "answered"},
+            {"id": "A2", "approach": "bottom_up", "question": "Vahid və məzənnə ilə ayrıca hesablama nə göstərir?",
+             "findings": [uniq[1]], "answer": "İkinci müstəqil yoxlama aparılıb.", "status": "answered"},
+            {"id": "A3", "approach": "analogue", "question": "Bənzər bazar və ya dövr hansı nəticəni verir?",
+             "findings": [], "answer": "", "status": "not_found",
+             "note": "Bənzər bazar üçün uyğun mənbə tapılmadı."}],
+        "rounds": [],
+        "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
     }
