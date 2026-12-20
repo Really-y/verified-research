@@ -2067,6 +2067,377 @@ Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TR
 Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro|bal\b|xal\b|points?\b|баллов|балла?\b|puan)")   # "In 2025 customers..." il ola bilər
 
 
+YEAR_TOKEN_RE = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")
+ANY_F_TOKEN_RE = re.compile(r"\{\{\s*(f|fu)\s*:\s*([\w.-]+)\s*\}\}")
+SRC_YEAR_TOK_RE = re.compile(r"\{\{\s*(y|f|fu|n)\s*:\s*([^{}\n]{1,80}?)\s*\}\}")
+REPORT_YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+_NONPERIOD_AFTER_RE = re.compile(
+    r"(?i)^\s*[-–]?\s*(?:c[ıiuü]|ci)?\s*(?:strateg\w*|plan\w*|proqram\w*|hədəf\w*|vision\w*|baxış\w*|sənəd\w*|"
+    r"qanun\w*|law\w*|acts?\b|directive\w*|regulation\w*|model\w*|target\w*|mağaza\w*|store\w*|outlet\w*|"
+    r"employees?|customers?|ton\w*|tonne\w*|usd|eur|azn|dollar\w*|manat\w*|avro\w*|euro\w*|rubl\w*|"
+    r"lir[ae]\w*|lari|tenge|dirham\w*|riyal\w*|nəfər|ədəd|filial\w*|milyon\w*|milyard\w*|mln|mlrd|min|"
+    r"thousand|faiz|percent|процент|"
+    r"buraxılış\w*|hesabat\w*|nəşr\w*|bülleten\w*|sorğu\w*|"
+    r"report\w*|release\w*|edition\w*|bulletin\w*|survey\w*|publication\w*|"
+    r"выпуск\w*|отч[её]т\w*|издан\w*|бюллетен\w*|обзор\w*|опрос\w*|релиз\w*|"
+    r"rapor\w*|bülten\w*|yayın\w*|baskı\w*|sürüm\w*|anket\w*|dergi\w*|neşir\w*|"
+    r"yanvar\w*|fevral\w*|mart\w*|aprel\w*|may\w*|iyun\w*|iyul\w*|avqust\w*|sentyabr\w*|oktyabr\w*|noyabr\w*|dekabr\w*|"
+    r"january\w*|february\w*|march\w*|april\w*|june\w*|july\w*|august\w*|september\w*|october\w*|november\w*|december\w*|"
+    r"ocak\w*|şubat\w*|nisan\w*|mayıs\w*|haziran\w*|temmuz\w*|ağustos\w*|eylül\w*|ekim\w*|kasım\w*|aralık\w*|"
+    r"январ\w*|феврал\w*|март\w*|апрел\w*|ма[йя]\w*|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*)")
+
+
+def _period_years(f):
+    per = str(f.get("period", ""))
+    ys = set(REPORT_YEAR_RE.findall(per))
+    ys |= {y[:2] + z for y, z in re.findall(r"((?:19|20)\d{2})/(\d{2})\b", per)}
+    return ys
+
+
+def _year_allowed(f):
+    return {y for y in _period_years(f) if int(y) < today().year}
+
+
+def _year_is_period_like(text, m):
+    before = to_ascii(text[max(0, m.start() - 30):m.start()])
+    after = to_ascii(text[m.end():m.end() + 60])
+    if re.search(r"(?i)(?:©|\(c\)|copyright)\s*$", before):
+        return False
+    if re.search(r"(?i)\b(?:since|bəri|бəri)\s*$", before):
+        return False
+    if re.search(r"(?i)(?:\d{1,2}\s+(?:%s)\.?\s+|\b(?:%s)\.?\s+\d{1,2}(?:st|nd|rd|th)?,?\s+|\d{1,2}[./-]\d{1,2}[./-])\s*$"
+                 % (MONTHS, MONTHS), before):
+        return False
+    if re.search(r"\d{2}[-./]$", before) or re.match(r"[-./]\d{2}[-./]\d{2}", after) or re.match(r"-\d{2}-\d{2}", after):
+        return False
+    return not _NONPERIOD_AFTER_RE.match(after)
+
+
+def _year_unit_context(text, pos):
+    ls = text.rfind("\n", 0, pos) + 1
+    le = text.find("\n", pos)
+    le = len(text) if le < 0 else le
+    line = text[ls:le]
+    if line.lstrip().startswith("|"):
+        return line, line, pos - ls
+    rel = pos - ls
+    s = 0
+    for m in re.finditer(r"[.!?](?:\s|$)", line[:rel]):
+        s = m.end()
+    mm = re.search(r"[.!?](?:\s|$)", line[rel:])
+    e = rel + mm.start() + 1 if mm else len(line)
+    sent = line[s:e]
+    srel = rel - s
+    cs, ce = 0, len(sent)
+    for m in re.finditer(r";\s*|,\s+", sent):
+        if m.end() <= srel:
+            cs = m.end()
+        elif m.start() >= srel:
+            ce = m.start()
+            break
+    clause = sent[cs:ce]
+    return clause, sent, srel
+
+
+def _year_ctx_for(clause, sent, allowed, fig_pos=None):
+    if REPORT_YEAR_RE.search(clause):
+        return clause
+    if not any(int(y) < today().year for y in allowed):
+        return ""
+    return sent[:fig_pos] if fig_pos is not None else sent
+
+
+_REL_PREV_YEAR_RE = re.compile(
+    r"(?i)əvvəlki il|ötən il|keçən il|bir il əvvəl|il əvvəl|previous year|prior year|a year earlier|a year before|"
+    r"year earlier|year before|last year|годом ранее|прошл\w* год|предыдущ\w* год|geçen yıl|önceki yıl|bir önceki")
+
+
+def _year_problem(R, label, f, ctx, allowed, seen):
+    years = REPORT_YEAR_RE.findall(ctx)
+    if not years or any(y in allowed for y in years):
+        return
+    if _REL_PREV_YEAR_RE.search(ctx) and any(str(int(y) - 1) in allowed for y in years):
+        return
+    like = [y for m in REPORT_YEAR_RE.finditer(ctx) for y in [m.group()] if _year_is_period_like(ctx, m)]
+    if not like:
+        return
+    ys = ", ".join(dict.fromkeys(years))
+    msg = ("İL UYĞUN DEYİL: %s, hesabatda %s, tapıntının dövrü %s. Cümlədəki ili tapıntının dövrü ilə "
+           "uyğunlaşdır və ya düzgün tapıntıya istinad et" % (label, ys, f.get("period")))
+    key = (label, ys, str(f.get("period")), str(f.get("value")))
+    if key not in seen:
+        seen.add(key)
+        R.bad(msg)
+
+
+def check_report_years(R, findings, md, src=None, token_mode=False):
+    seen = set()
+    if token_mode and src is not None:
+        out, toks, pos = [], [], 0
+        cur = 0
+        for m in SRC_YEAR_TOK_RE.finditer(src):
+            out.append(src[cur:m.start()])
+            pos += m.start() - cur
+            kind, body = m.group(1), m.group(2).strip()
+            if kind == "y":
+                out.append(body)
+                pos += len(body)
+            elif kind == "n":
+                b = re.sub(r"\d", " ", body)
+                out.append(b)
+                pos += len(b)
+            else:
+                out.append("\x01")
+                toks.append((pos, pos + 1, body))
+                pos += 1
+            cur = m.end()
+        out.append(src[cur:])
+        work = "".join(out)
+        by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+        for st, en, fid in toks:
+            f = by_id.get(fid)
+            if not f:
+                continue
+            if f.get("type") == "estimate" and not _period_years(f):
+                continue
+            allowed = _year_allowed(f)
+            if not allowed:
+                continue
+            clause, sent, fpos = _year_unit_context(work, st)
+            ctx = _year_ctx_for(clause, sent, allowed, fpos)
+            _year_problem(R, f.get("indicator", fid), f, ctx, allowed, seen)
+        return
+    clean = drop_comments(md)
+    clean = re.sub(r"\]\((?:https?://|www\.|/)[^)]*\)", "]", clean)
+    clean = re.sub(r"https?://\S+|\bwww\.\S+", " ", clean)
+    groups = {}
+    for f in findings:
+        if not isinstance(f, dict):
+            continue
+        if not _period_years(f):
+            continue
+        raws = raw_numbers(str(f.get("value", "")))
+        if len(raws) != 1:
+            continue
+        key = norm_num(raws[0])
+        if key:
+            groups.setdefault(key, []).append(f)
+    if not groups:
+        return
+    for m in NUM_RE.finditer(to_ascii(clean)):
+        raw = m.group()
+        if len(raw) > 80:
+            continue
+        grp = None
+        for k, fs in groups.items():
+            if same_number(raw, str(fs[0].get("value", ""))):
+                grp = fs
+                break
+        if not grp:
+            continue
+        allowed = set()
+        for f in grp:
+            allowed |= _year_allowed(f)
+        if not allowed:
+            continue
+        clause, sent, fpos = _year_unit_context(clean, m.start())
+        ctx = _year_ctx_for(clause, sent, allowed, fpos)
+        _year_problem(R, grp[0].get("indicator", "?"), grp[0], ctx, allowed, seen)
+
+
+CUR_PATTERNS = [
+    ("AZN", r"manat[a-zəöüğışç]*|(?<![a-zəöüğışç])azn(?![a-zəöüğışç])|₼|манат[a-zа-я]*"),
+    ("USD", r"(?<![a-zəöüğışç])usd(?![a-zəöüğışç])|(?:abş|azərbaycan)\s+dollar[a-zəöüğışç]*|dollar[a-zəöüğışç]*|доллар[a-zа-я]*|\$"),
+    ("EUR", r"(?<![a-zəöüğışç])eur(?![a-zəöüğışç])|avro[a-zəöüğışç]*|euro[a-zəöüğışç]*|евро|€"),
+    ("RUB", r"(?<![a-zəöüğışç])rub(?![a-zəöüğışç])|rubl[a-zəöüğışç]*|рубл[a-zа-я]*|₽"),
+    ("TRY", r"(?<![a-zəöüğışç])try(?![a-zəöüğışç])|(?<![a-zəöüğışç])tl(?![a-zəöüğışç])|lir[ae][a-zəöüğışç]*|лир[a-zа-я]*|₺"),
+    ("GEL", r"(?<![a-zəöüğışç])gel(?![a-zəöüğışç])|(?<![a-zəöüğışç])lari(?![a-zəöüğışç])|(?<![а-я])лари(?![а-я])|₾"),
+    ("KZT", r"(?<![a-zəöüğışç])kzt(?![a-zəöüğışç])|tenge|теңге|тенге|₸"),
+    ("UZS", r"(?<![a-zəöüğışç])uzs(?![a-zəöüğışç])|so['’ʻ‘]?m|(?<![а-я])сум(?![а-я])"),
+    ("GBP", r"(?<![a-zəöüğışç])gbp(?![a-zəöüğışç])|£"),
+    ("AED", r"(?<![a-zəöüğışç])aed(?![a-zəöüğışç])|dirham[a-zəöüğışç]*|дирхам[a-zа-я]*"),
+    ("SAR", r"(?<![a-zəöüğışç])sar(?![a-zəöüğışç])|riyal[a-zəöüğışç]*|риял[a-zа-я]*"),
+]
+_CUR_RES = [(code, re.compile(pat, re.I)) for code, pat in CUR_PATTERNS]
+CUR_ANY_RE = re.compile("(?i)(?:%s)" % "|".join("(?:%s)" % p for _, p in CUR_PATTERNS))
+_CUR_SCALE_PREFIX = re.compile(
+    r"(?i)[\s\-–—:()\[\]*,]*(?:(?:trilyon|trillion|milyard|billion|mlrd|bn|milyon|million|mln|min|thousand|"
+    r"тыс|млрд|млн|трлн|milyar)\w*[\s\-–—]*)*")
+_RATE_RE = re.compile(
+    r"(?i)məzənnə|exchange\s*rate|валютн\w*\s+курс|конверс|conversion\s+rate|valyuta\s+kəsi|"
+    r"курс\s+валют|usd\s*/\s*azn|azn\s*/\s*usd|dollar\w*\s*/\s*manat|manat\w*\s*/\s*dollar")
+
+
+def _currencies_in(text):
+    s = to_ascii(str(text or ""))
+    return {code for code, rx in _CUR_RES if rx.search(s)}
+
+
+def _strip_md_local(s):
+    return re.sub(r"[*_`~]", "", s)
+
+
+def _currency_adjacent(before, after):
+    res = set()
+    s = _strip_md_local(to_ascii(after))
+    for m in CUR_ANY_RE.finditer(s[:120]):
+        if _CUR_SCALE_PREFIX.fullmatch(s[:m.start()]):
+            res |= _currencies_in(m.group())
+            break
+    b = _strip_md_local(to_ascii(before))[-80:]
+    for m in reversed(list(CUR_ANY_RE.finditer(b))):
+        if re.fullmatch(r"[\s\-–—:()\[\]*,]*", b[m.end():]):
+            res |= _currencies_in(m.group())
+            break
+    return res
+
+
+def _currencies_near(text, m):
+    return _currency_adjacent(text[max(0, m.start() - 40):m.start()], text[m.end():m.end() + 50])
+
+
+def _quote_currencies(f):
+    q = f.get("quote")
+    if not isinstance(q, str) or not q or f.get("data_query"):
+        return set()
+    raws = raw_numbers(str(f.get("value", "")))
+    if len(raws) != 1:
+        return set()
+    core = raws[0]
+    qa = to_ascii(q)
+    res = set()
+    for m in NUM_RE.finditer(qa):
+        if len(m.group()) > 80:
+            continue
+        if same_number(m.group(), core):
+            res |= _currencies_near(qa, m)
+    return res
+
+
+def _declared_currencies(f):
+    cur = f.get("currency")
+    if isinstance(cur, str) and cur.strip():
+        cs = _currencies_in(cur)
+        if cs:
+            return cs
+    unit = f.get("unit")
+    return _currencies_in(unit) if isinstance(unit, str) else set()
+
+
+def _is_rate_finding(g):
+    txt = " ".join(str(g.get(k) or "") for k in ("indicator", "unit", "currency", "quote", "formula"))
+    if _RATE_RE.search(txt):
+        return True
+    return len(_currencies_in(txt)) >= 2
+
+
+def _estimate_rate_conversion(f, findings):
+    if f.get("type") != "estimate" or not f.get("calc"):
+        return False
+    res, lits, err = safe_calc(f.get("calc"))
+    if err or not lits:
+        return False
+    for g in findings:
+        if g is f or not isinstance(g, dict) or g.get("type") == "estimate":
+            continue
+        if not _is_rate_finding(g):
+            continue
+        for raw in raw_numbers(str(g.get("value", ""))):
+            for c in canon(raw):
+                try:
+                    rv = float(c)
+                except ValueError:
+                    continue
+                if any(abs(abs(x) - abs(rv)) <= 1e-6 * max(1.0, abs(rv)) or _scaled_eq(abs(x), abs(rv)) for x in lits):
+                    return True
+    return False
+
+
+def _cur_msg(label, where, got, want):
+    return ("VALYUTA UYĞUN DEYİL: %s, %s %s, mənbə sitatında %s. Rəqəmi mənbədəki valyutada yaz "
+            "və ya məzənnə tapıntısı ilə açıq çevirmə et"
+            % (label, where, "/".join(sorted(got)), "/".join(sorted(want))))
+
+
+def check_currency(R, findings, md, src=None, token_mode=False):
+    reported, seen = set(), set()
+    for f in findings:
+        if not isinstance(f, dict) or _estimate_rate_conversion(f, findings):
+            continue
+        qc = _quote_currencies(f)
+        if not qc:
+            continue
+        dc = _declared_currencies(f)
+        if dc and not (dc & qc):
+            msg = _cur_msg(f.get("indicator", "?"), "tapıntı vahidi/valyutası", dc, qc)
+            if msg not in seen:
+                seen.add(msg)
+                R.bad(msg)
+            reported.add(id(f))
+    if token_mode and src is not None:
+        by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+        for m in ANY_F_TOKEN_RE.finditer(src):
+            f = by_id.get(m.group(2))
+            if not f or id(f) in reported or _estimate_rate_conversion(f, findings):
+                continue
+            qc = _quote_currencies(f)
+            if not qc:
+                continue
+            before = src[max(0, m.start() - 40):m.start()]
+            after = src[m.end():m.end() + 50]
+            if m.group(1) == "fu":
+                after = " " + str(f.get("unit") or "") + " " + after
+            rc = _currency_adjacent(before, after)
+            if rc and not (rc & qc):
+                msg = _cur_msg(f.get("indicator", m.group(2)), "hesabatda", rc, qc)
+                if msg not in seen:
+                    seen.add(msg)
+                    R.bad(msg)
+                reported.add(id(f))
+        return
+    clean = drop_comments(md)
+    clean = re.sub(r"\]\((?:https?://|www\.|/)[^)]*\)", "]", clean)
+    clean = re.sub(r"https?://\S+|\bwww\.\S+", " ", clean)
+    ta = to_ascii(clean)
+    groups = {}
+    for f in findings:
+        if not isinstance(f, dict) or id(f) in reported or _estimate_rate_conversion(f, findings):
+            continue
+        qc = _quote_currencies(f)
+        if not qc:
+            continue
+        raws = raw_numbers(str(f.get("value", "")))
+        if len(raws) != 1:
+            continue
+        key = norm_num(raws[0])
+        if key:
+            groups.setdefault(key, []).append((f, qc))
+    if not groups:
+        return
+    for m in NUM_RE.finditer(ta):
+        raw = m.group()
+        if len(raw) > 80:
+            continue
+        items = None
+        for k, arr in groups.items():
+            if same_number(raw, str(arr[0][0].get("value", ""))):
+                items = arr
+                break
+        if not items:
+            continue
+        rc = _currencies_near(ta, m)
+        if not rc:
+            continue
+        qall = set().union(*(qc for _, qc in items))
+        if rc & qall:
+            continue
+        f = items[0][0]
+        msg = _cur_msg(f.get("indicator", "?"), "hesabatda", rc, qall)
+        if msg not in seen:
+            seen.add(msg)
+            R.bad(msg)
+
+
 def check_src(R, src, findings, md, coverage=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
     rendered, errs = render_src(src, findings, coverage)
@@ -2526,13 +2897,17 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         stray.add(n)
     stray = sorted(stray) if not token_mode else []   # token rejimində mətn skanı əvəzinə check_src
     nonq = []
+    src_text = None
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
             cov_json = json.loads(coverage_path.read_text(encoding="utf-8"))
         except (OSError, ValueError):
             cov_json = None
-        nonq = check_src(R, src_path.read_text(encoding="utf-8"), findings, md, cov_json)
+        src_text = src_path.read_text(encoding="utf-8")
+        nonq = check_src(R, src_text, findings, md, cov_json)
+    check_report_years(R, findings, md, src_text, token_mode)
+    check_currency(R, findings, md, src_text, token_mode)
     for n in stray:
         R.bad("MƏNBƏSİZ RƏQƏM hesabatda (findings.json-da yoxdur): %s" % n)
     # Miqyas: mənbədə "57,4 milyard", hesabatda "57,4 trilyon" (müstəqil tənqid a01)
