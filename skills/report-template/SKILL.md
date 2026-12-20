@@ -13,6 +13,8 @@ Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 
 - **Tənqid bölməsinin başlığı:** `## Tənqid və əks mövqe`, `## Critique and counter-case`, `## Критика и контраргументы` və ya `## Eleştiri ve karşı görüş`.
 - **Hipotezlər bölməsinin başlığı:** `## Hipotezlər və sınaqlar`, `## Hypotheses and tests`, `## Гипотезы и проверки` və ya `## Hipotezler ve testler`. Token rejimində `reports/<ad>.hypotheses.json` məcburidir və bölmədə ayrıca sətirdə `{{hypotheses}}` yazılır: skript hipotezlər, proqnozlar, `calc` sınaqları, nəticələr və hökmlərdən cədvəl yaradır (rəqəmlər `calc`-dan gəlir, əl ilə yazılmır).
+- **Fərqli yanaşmalar bölməsinin başlığı:** `## Fərqli yanaşmalar`, `## Different approaches`, `## Разные подходы` və ya `## Farklı yaklaşımlar`. Token rejimində `reports/<ad>.angles.json` məcburidir və bölmə hipotezlərdən sonra gəlir; ayrıca sətirdə `{{angles}}` yazılır: skript yanaşmaları, qısa cavabları, statusları, dərinləşdirmə raundlarını və trianqulyasiyanı cədvəl kimi yaradır.
+- **Xülasədə uyğunluq:** yanaşmalar üst-üstə düşürsə, bunu aralıqla deyin, məs. "3 müstəqil yanaşma 52–58 mlrd aralığında üst-üstə düşür." Divergence varsa, yanaşmaların niyə ayrıldığını və hansının fərqli səbəbi olduğunu qeyd et.
 
 ## Token rejimi (standart yol)
 Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın mənbəyini `reports/<ad>.src.md` faylına yaz və rəqəmləri token ilə qoy:
@@ -35,4 +37,5 @@ Qaydalar:
 - Tapılmayan data boşluqlar bölməsində yazılır: başlığın altına ayrıca sətirdə `{{gaps}}` (və ya `{{gaps:en}}`, `ru`, `tr`) yaz. Cədvəl `coverage.json`-dan yaranır: hər `partial`/`not_found` bölmə, harada və hansı dillərdə axtarıldığı. Tapılmayan bölmə varsa və `{{gaps}}` yoxdursa, yoxlama skripti hesabatı rədd edir. Cədvəlin altında öz sözlərinlə nəyin qərara təsir etdiyini yaz.
 - Əsas rəqəm iki mənbədə fərqlidirsə, hər ikisini göstər.
 - Hipotezlər bölməsində `{{hypotheses}}` tokeni ayrıca sətirdə olmalıdır; cədvəli əl ilə yazma. `hypotheses.json`-da ən azı 3 rəqib hipotez (alternative və null daxil), hər biri üçün `refute_if` və proqnozlar, `supported` üçün ən azı 2 fərqli domen sübutu, maşın sınağında `calc` yalnız mənbəli tapıntı dəyərlərindən ibarət olmalıdır.
+- Fərqli yanaşmalar bölməsində `{{angles}}` tokeni ayrıca sətirdə olmalıdır; cədvəli əl ilə yazma. Hər yanaşma öz mənbələri ilə müstəqildir; eyni sübutun başqa adla təkrarlanması (`findings` id-ləri və ya hesablama eynidir) qəbul edilmir.
 - Hesabatın sonunda skriptin yaratdığı `<ad>.quality.md` faylına keçid ver.

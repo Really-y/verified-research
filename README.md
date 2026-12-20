@@ -109,7 +109,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (14)</th><th>Agents (12)</th><th>Scripts</th></tr>
+<tr><th>Skills (15)</th><th>Agents (12)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research-method` (entry point)
@@ -122,6 +122,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `target-markets`
 - `competitor-watch`
 - `critical-review`
+- `multi-angle` (independent approaches + triangulation)
 - `report-template`
 - `global-regional-research`
 - `marketing-research`
@@ -142,6 +143,7 @@ sources. Only `report-editor` can write files.
 - `verify_report.py`: the verifier
 - `fetch_text.py`: shows a source exactly as the verifier sees it (HTML, PDF, JSON), so quotes match
 - `save_findings.py`: SQLite + CSV export
+- `reframe.py` / `triangulate.py`: angle skeleton and triangulation
 - `hook_verify.py`: PostToolUse hook
 
 Standard library + `pypdf` only.
@@ -158,7 +160,9 @@ Standard library + `pypdf` only.
 - ✅ sources that disagree by more than 10% need an explanation, and both numbers are shown;
 - ✅ stale data is flagged, estimates are marked (`ESTIMATE`) and need a formula and inputs;
 - ✅ coverage per research type: every type (`market`, `business`, `target_markets`, `company`, `academic`, `legal`, `technical`, `policy`, `due_diligence`, or a mix such as `["market", "legal"]`) has its own mandatory checklist (12 dimensions for a market study, 6–8 for the others), and each gap names at least two places that were searched;
-- ✅ critique: at least 3 objections, a counter-case, the weakest assumption, and a written response to each objection.
+- ✅ critique: at least 3 objections, a counter-case, the weakest assumption, and a written response to each objection;
+- ✅ rival hypotheses written before searching: at least 3 (main, alternative, null), each with a `refute_if`, predictions and a verdict from machine-checked tests;
+- ✅ multiple approaches: the question is reframed into independent angles (`top_down`, `bottom_up`, `analogue`, `historical`, …), each researched by its own agent, then triangulated; a divergence (`spread_pct > 30` or an outlier) or a gap starts a deepening round (round 2, max 3).
 
 It also detects JavaScript-only pages instead of silently failing, reads quotes from Next.js data blobs, and
 tolerates PDF text where extraction splits words (`pə rakəndə`).

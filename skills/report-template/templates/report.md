@@ -19,6 +19,9 @@ Tarix: <YYYY-AA-GG>
 ## Hipotezlər və sınaqlar
 {{hypotheses}}
 
+## Fərqli yanaşmalar
+{{angles}}
+
 ## Boşluqlar və risklər
 ## Metod
 ## Mənbələr

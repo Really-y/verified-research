@@ -27,6 +27,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar sö
 
 Bir səhifədə bir neçə şey axtarırsansa, hamısını bir çağırışda ver (`--grep` bir neçə dəfə). Sayt bloklayırsa (403, boş mətn), həmin saytın başqa səhifələrini sınama; başqa mənbəyə keç.
 
+**Yanaşma tapşırığı:** tapşırıqda `Yanaşma: <approach>` verilirsə, həmin yanaşmanın çərçivəsində qal: məsələn, `bottom_up` üçün vahid sayı × vahidə düşən məbləğ (hər iki girişi ayrıca tapıntı kimi topla), `top_down` üçün ümumi statistika → pay. Başqa yanaşmanın mənbələrini təkrar istifadə etmə (müstəqillik trianqulyasiyanın əsasıdır). Yanaşma verilən suala cavab vermirsə, bunu qısa yaz və çatışmayan girişi göstər. Tapıntı `id`-lərini və yanaşmanın bir sətirlik cavabını qaytar ki, `angles.json`-dakı `findings` və `answer`-ə bağlana bilsin.
+
 **Hipotez tapşırığı:** tapşırıqda konkret hipotez (`H1`, `H2` ...) verilirsə, əvvəlcə onu **təkzib edən** sübutu axtar (disconfirming evidence first), sonra lehinə sübutu topla; hər iki istiqaməti ayrıca qeyd et və tapıntıların `id`-lərini qaytar ki, hesabat `hypotheses.json`-dakı `evidence` siyahısına bağlana bilsin. Rəqib hipotezin lehinə də sübut varsa, onu gizlətmə.
 
 **Ən son dövr:** həmişə ən son mövcud dövrü götür. İllik rəqəm hələ dərc olunmayıbsa, rüblük və ya aylıq rəqəmlər varsa, onları tapıntı kimi ayrıca yaz (illik cəmi əsas agent təxmin kimi hesablayır); köhnə illik rəqəmi "ən son" kimi təqdim etmə.

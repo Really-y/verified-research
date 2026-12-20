@@ -8,7 +8,7 @@ description: Use before finalising any report that draws conclusions or makes re
 Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagent aparır və hər etiraza yazılı cavab verilir.
 
 ## Addımlar
-1. Hesabatın qaralaması, `findings.json` və `coverage.json` hazır olanda `verified-research:critic` subagentini çağır. Ona öz nəticəni müdafiə edən izahat vermə; yalnız faylları ver.
+1. Hesabatın qaralaması, `findings.json`, `coverage.json`, `hypotheses.json` və `angles.json` hazır olanda `verified-research:critic` subagentini çağır. Ona öz nəticəni müdafiə edən izahat vermə; yalnız faylları ver.
 2. Onun cavabını `reports/<ad>.critique.json` kimi saxla.
 3. Hər etiraza cavab ver:
    - `accepted`: etiraz haqlıdır. Hesabatı dəyiş (nəticəni yumşalt, rəqəmi çıxar, ssenari əlavə et) və `response_note`-da nə dəyişdiyini yaz.
@@ -38,6 +38,9 @@ Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagen
 - əks mövqe yazılıb; ən zəif fərziyyə işarələnib;
 - hesabatda tənqid bölməsi var (başlıq: `## Tənqid və əks mövqe`, `## Critique and counter-case`, `## Критика и контраргументы` və ya `## Eleştiri ve karşı görüş`);
 - rədd edilmiş `high` etirazlar `quality.md`-də "insan baxmalıdır" bölməsində göstərilir.
+
+## Fərqli yanaşmaların tənqidi
+Critic `angles.json`-u da yoxlayır və etiraz yazır: aşkar yanaşmanın buraxılması, eyni sübutun başqa adla təkrarlanması, divergence və ya boşluğun izahsız örtülməsi. Əminlik tək yanaşmaya söykənirsə, critic ən azı bir əlavə yanaşma təklif edir (`approach`, `question`). Təklif olunan yanaşma yeni raund kimi `angles.json`-a əlavə olunur və ayrıca researcher ilə araşdırılır.
 
 Skript etirazın və ya cavabın **haqlı** olduğunu yoxlamır; bunu istifadəçi qərar verir.
 
