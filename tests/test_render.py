@@ -188,6 +188,9 @@ try:
             r = subprocess.run([sys.executable, str(ROOT / "scripts" / "render_report.py"), str(spath)],
                                capture_output=True, text=True)
             assert r.returncode == 0, (r.stdout, r.stderr)
+            r = subprocess.run([sys.executable, str(ROOT / "tests" / "make_attribution.py"), str(spath)],
+                               capture_output=True, text=True)
+            assert r.returncode == 0, (r.stdout, r.stderr)
             md_path = reports / ("%s.md" % subdir)
             out = io.StringIO()
             rc = V.verify(md_path, delay=0, out=out)

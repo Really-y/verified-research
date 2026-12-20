@@ -1,7 +1,7 @@
 ---
 name: research-method
 description: Use FIRST for any question that asks for facts or figures from external sources (for example "how big is the X market in Baku?", "how has Y changed?"), in any country, language or field (market, business, academic, regulatory, technical, financial, policy). Also use for every follow-up after a report (a new question, a hypothesis such as "I think X because Y", or an objection): it is a new research question, not a chat answer. Also use when the user wants "just a quick number" or says no source is needed: never give a statistic from memory, find it in a source first. Requires a source and a verbatim quote for every figure and machine-verifies the report.
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/paper_check.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings_kb.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/country_sources.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/reframe.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/triangulate.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snowball.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/brainstorm.py" *)
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/paper_check.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/findings_kb.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/country_sources.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/reframe.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/triangulate.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snowball.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/brainstorm.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/extract_claims.py" *)
 ---
 
 # Araşdırma metodu
@@ -61,6 +61,11 @@ Hesabatdan sonra istifadəçinin yeni sualı, fərziyyəsi ("məncə X, çünki 
 16. Böyük və ya qarışıq suallarda alt sualları subagentlərə **paralel** ver (bir mesajda bir neçə `Agent` çağırışı), hamısı `verified-research:researcher` agentinə, tapşırığın əvvəlində sahəni yazaraq (`Sahə: market` / `competitor` / `customer` / `marketing` / `company` / `literature` / `regulatory` / `technical` / `policy`; uyğun sahəni `research-types` cədvəli göstərir). Hər subagentə ölkəni, dövrü, alt sualı, `research-types`-dakı həmin bölmələri və tapıntı faylını (`research-data/findings/<sahə>.json`) ver. Subagentlər tapıntıları o fayla özləri yazır və qısa xülasə qaytarır; sən onları yenidən yazma, birləşdir: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" -o reports/<ad>.findings.json research-data/findings/*.json` (dublikatları atır, id verir). Yekunu `verified-research:report-editor` yığır.
 17. Hesabatın "Təhlil" bölməsini `research-types`-dakı növə uyğun təhlil üsulu ilə yaz; faktlar, təhlil və tövsiyələr ayrı bölmələrdə.
 18. **Hesabatı token rejimində yaz (standart):** mətni `reports/<ad>.src.md`-yə yaz, hər kəmiyyəti `{{f:<id>}}`/`{{fu:<id>}}` ilə tapıntıdan götür (tapıntılara `"id"` ver), illəri `{{y:2025}}`, adları `{{n:G20}}` ilə yaz, Əsas rəqəmlər cədvəlini `{{key_table}}` ilə yarat, sonra `render_report.py reports/<ad>.src.md` ilə `<ad>.md`-ni yarat. Ətraflı: `report-template`. Rəqəmi əl ilə köçürmək yazı xətası riskidir; token rejimində hər kəmiyyət tapıntıdan gəlir.
+19. **Cümlə-sübut yoxlaması (token rejimində məcburidir; final yoxlamadan ƏVVƏL).** Hesabat `src.md` yazılanda rəqəm düzgün olsa belə, cümlə onu başqa göstərici/dövr/vahid/ölkə üçün işlədə və ya sitatda olmayan səbəb, artım, "ən böyük", "ilk", "rekord", "dəfə" deyə bilər. Bunu yoxlamaq üçün:
+   1. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/extract_claims.py" reports/<ad>.src.md` işlət — hər tokenli cümlə və onun tapıntı sübutları `reports/<ad>.claims.json`-a yazılır;
+   2. `verified-research:attribution-judge` subagentini çağır — o **yalnız** claims faylını görür (qaralamanın izahını yox), hər cümləyə `supported` / `partial` / `unsupported` hökmü və bir cümləlik səbəb yazıb `reports/<ad>.attribution.json`-a qoyur;
+   3. `unsupported` olan cümlələri düzəlt və ya yumşalt (`src.md`-ni Edit ilə dəyiş, yenidən render et), sonra 1-2-ci addımları **yenidən** işlət: claim köhnədirsə yoxlama skripti hesabatı rədd edir. `partial` hökmü hesabatı rədd etmir, amma `quality.md`-də "insan baxmalıdır" kimi qalır — qəbul etmirsənsə cümləni ona uyğun yumşalt.
+   `attribution.json`-u özün yazma və dəyişmə: hook yalnız attribution-judge-in Write-ına qəbz verir, qalanını skript rədd edir (factcheck-dəki kimi).
 
 ## Alətlər və icazələr
 - Skriptlərin mənbə kodunu (`verify_report.py` və s.) oxuma: hər xəta mesajı nəyi düzəltməli olduğunu deyir. Mesaj aydın deyilsə, istifadəçiyə yaz.
@@ -87,6 +92,8 @@ Eyni fakt üçün həmişə ən yuxarı səviyyəni seç:
 - `reports/<tarix>-<mövzu>.hypotheses.json`: rəqib hipotezlər, proqnozlar, maşın sınaqları və hökmlər.
 - `reports/<tarix>-<mövzu>.angles.json`: fərqli yanaşmalar, dərinləşdirmə raundları və trianqulyasiya nəticəsi (token rejimində məcburidir).
 - `reports/<tarix>-<mövzu>.brainstorm.json`: beyin fırtınası ideyaları, seçilmişlər və `used_in` bağları (token rejimində məcburidir).
+- `reports/<tarix>-<mövzu>.claims.json`: tokenli cümlələr və hər tapıntının sübut sahələri (`extract_claims.py` yaradır; token rejimində məcburidir, `src.md` dəyişəndə yenidən işlət).
+- `reports/<tarix>-<mövzu>.attribution.json`: cümlə-sübut hökmləri (`attribution-judge` subagenti yazır; token rejimində məcburidir).
 - `reports/<tarix>-<mövzu>.critique.json`: tənqid və cavablar (`critical-review`).
 - `reports/<tarix>-<mövzu>.findings.json`: tapıntılar. Format:
 
@@ -145,7 +152,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" reports/<fayl>.md
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" reports/<fayl>.findings.json
 ```
 
-Token rejimində (`report-template`) əvvəl `render_report.py reports/<fayl>.src.md` işə sal; tapıntılara `"id"` sahəsi ver.
+Token rejimində (`report-template`) əvvəl `render_report.py reports/<fayl>.src.md` işə sal; tapıntılara `"id"` sahəsi ver. Sonra 19-cu addımdakı cümlə-sübut yoxlamasını (`extract_claims.py` + `attribution-judge`) bitir və yalnız bundan sonra `verify_report.py` işlət.
 
 `fetch_text.py` və yoxlama skripti açdıqları səhifənin mətnini `research-data/pages/` arxivində saxlayır; təkrar yoxlama internetə getmir və mənbə sonradan dəyişsə də audit mümkündür. İstifadəçiyə təhvil verməzdən əvvəl son dəfə `verify_report.py reports/<fayl>.md --live` ilə canlı yoxla.
 

@@ -114,7 +114,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (15)</th><th>Agents (4)</th><th>Scripts</th></tr>
+<tr><th>Skills (15)</th><th>Agents (5)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research-method` (entry point)
@@ -139,6 +139,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `fact-checker`
 - `critic`
 - `report-editor`
+- `attribution-judge` (sentence ↔ quote check; sees only the claims file)
 
 Researcher agents cannot write files (no Write/Edit): they get web search and fetch, Read, Grep, Glob, and Bash for fetching
 sources. Only `report-editor` can write files.

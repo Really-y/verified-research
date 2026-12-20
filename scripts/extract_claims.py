@@ -1,0 +1,232 @@
+#!/usr/bin/env python3
+"""reports/<ad>.src.md -> reports/<ad>.claims.json: tokenli hər cümlə bir iddia.
+
+İstifadə: python3 extract_claims.py reports/<ad>.src.md
+
+Hər cümlə (bölmənin mətni; {{key_table}}/{{hypotheses}}/{{angles}}/{{gaps}} və
+əl ilə yazılmış cədvəl sətirləri buraxılır) {"cid", "sentence", "findings",
+"evidence"} olur: sentence tokenlərin render olunmuş mətni, evidence isə
+həmin tapıntıların judge-un görəcəyi sahələridir. Cümlə bölgüsü onluq
+ayırıcılara (57,4 / 57.4 / 1.234.567,89), qısaltmalara (mln., mlrd., məs.,
+və s.) və {{...}} tokenlərinin içindəki nöqtələrə görə bölünmür.
+"""
+import json
+import re
+import sys
+from pathlib import Path
+
+FINDING_TOKEN_RE = re.compile(r"\{\{\s*(?:f|fu)\s*:\s*([\w.-]+)\s*\}\}")
+ANY_TOKEN_RE = re.compile(r"\{\{\s*(f|fu|n|y)\s*:\s*([^{}]*?)\s*\}\}|\{\{\s*(key_table|hypotheses|angles|gaps)(?:\s*:\s*\w+)?\s*\}\}")
+DIRECTIVE_ONLY_RE = re.compile(r"^\s*\{\{\s*(key_table|hypotheses|angles|gaps)(?:\s*:\s*\w+)?\s*\}\}\s*$")
+DIRECTIVE_RE = re.compile(r"\{\{\s*(key_table|hypotheses|angles|gaps)(?:\s*:\s*\w+)?\s*\}\}")
+EVIDENCE_FIELDS = ("indicator", "value", "unit", "period", "country", "quote", "source_url")
+
+# Nöqtəsi cümlə sonu olmayan qısaltmalar (nöqtəsiz, kiçik hərflə). Tək hərfli
+# qısaltmalar ayrıca qorunur ("və s.", baş hərflər: "A. ...").
+ABBREVIATIONS = {
+    "mln", "mlrd", "trln", "min", "məs", "örn", "vb", "vs", "vss", "sn", "no", "nr",
+    "etc", "eg", "ie", "dr", "mr", "mrs", "ms", "prof", "sr", "jr", "st", "fig",
+    "approx", "ca", "al", "jan", "feb", "mar", "apr", "jun", "jul", "aug", "sep",
+    "sept", "oct", "nov", "dec", "mm", "cm", "km", "kg", "gr", "pp",
+    "td", "tp", "te", "млн", "млрд", "тыс", "руб", "стр", "пр",
+}
+_DOT = "\x01"       # qorunan nöqtə (qısaltma/onluq)
+_ELLIPSIS = "\x02"  # üçnöqtə cümlə sonu işarəsi kimi
+
+
+def _protect_dots(s):
+    """Cümlə sonu olmayan nöqtələri \\x01-ə çevir; ...-i \\x02 et."""
+    s = s.replace("...", _ELLIPSIS).replace("…", _ELLIPSIS)
+    out = list(s)
+    # \\x02 ətrafındakı nöqtələr ayrıca işlənmir (ellipsis artıq bir işarədir)
+    i = 0
+    while i < len(s):
+        if s[i] != ".":
+            i += 1
+            continue
+        prev = s[i - 1] if i else ""
+        nxt = s[i + 1] if i + 1 < len(s) else ""
+        if prev.isdigit() and nxt.isdigit():
+            out[i] = _DOT
+            i += 1
+            continue
+        m = re.search(r"([^\W\d_]+(?:\.[^\W\d_]+)*)$", s[:i], re.UNICODE)
+        word = m.group(1).lower() if m else ""
+        bare = word.replace(".", "")
+        seg = bare.split(".")[-1] if "." in word else word
+        after = s[i + 1:].lstrip()
+        if (bare in ABBREVIATIONS or seg in ABBREVIATIONS or len(seg) == 1
+                or (after and after[0].islower())):
+            out[i] = _DOT
+        i += 1
+    return "".join(out)
+
+
+def split_sentences(text):
+    """Mətn blokunu cümlələrə bölür (tokenlər toxunulmaz qalır, \\x01/\\x02 bərpa olunur)."""
+    tokens = []
+
+    def stash(m):
+        tokens.append(m.group())
+        return "\x00%d\x00" % (len(tokens) - 1)
+
+    s = re.sub(r"\{\{[^{}]*\}\}", stash, " ".join(str(text).split()))
+    s = _protect_dots(s)
+    parts, start, i = [], 0, 0
+    while i < len(s):
+        if s[i] in ".!?" or s[i] == _ELLIPSIS:
+            j = i + 1
+            while j < len(s) and s[j] in "\"”»'’)]":
+                j += 1
+            if j >= len(s) or s[j].isspace():
+                parts.append(s[start:j])
+                start = j
+                while start < len(s) and s[start].isspace():
+                    start += 1
+                i = start
+                continue
+        i += 1
+    if s[start:].strip():
+        parts.append(s[start:])
+    out = []
+    for p in parts:
+        p = p.strip().replace(_DOT, ".").replace(_ELLIPSIS, "...")
+        p = re.sub(r"\x00(\d+)\x00", lambda m: tokens[int(m.group(1))], p)
+        p = re.sub(r"\s+", " ", p).strip()
+        if p:
+            out.append(p)
+    return out
+
+
+def body_blocks(text):
+    """Hesabat mətnini məntiqi bloklara ayırır: başlıq/cədvəl/direktiv sətirləri atlanır,
+    abzas sətirləri birləşir, hər siyahı bəndi öz bloku olur."""
+    text = re.sub(r"(?s)```.*?```", " ", str(text))
+    text = re.sub(r"(?s)~~~.*?~~~", " ", text)
+    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    blocks, buf = [], []
+
+    def flush():
+        if buf:
+            blocks.append(" ".join(buf))
+            buf.clear()
+
+    for ln in text.splitlines():
+        st = re.sub(r"<[^>]+>", " ", ln).strip() if re.search(r"</?[A-Za-z]", ln) and "{{" not in ln.split("<", 1)[0] else ln.strip()
+        if not st:
+            flush()
+            continue
+        if st.startswith("#") or st.startswith("|") or re.fullmatch(r"[-*_]{3,}", st):
+            flush()
+            continue
+        if re.match(r"^\[[^\]]+\]:\s*https?://", st):   # istinad sətri
+            flush()
+            continue
+        if DIRECTIVE_ONLY_RE.match(st):
+            flush()
+            continue
+        st = DIRECTIVE_RE.sub(" ", st)
+        if not st.strip():
+            flush()
+            continue
+        m = re.match(r"^(?:[-*+•]|\d+[.)])\s+(.*)$", st)
+        if m:
+            flush()
+            blocks.append(m.group(1))
+            continue
+        buf.append(st)
+    flush()
+    return blocks
+
+
+def split_report_sentences(src_text):
+    """src.md mətnindən bütün cümlələr (tokenlərlə birlikdə, sətir ardıcıllığında)."""
+    out = []
+    for block in body_blocks(src_text):
+        out.extend(split_sentences(block))
+    return out
+
+
+def _finding_unit(f):
+    u = str((f or {}).get("unit") or "").strip()
+    return u
+
+
+def render_sentence(sentence, by_id):
+    """Tokenləri render olunmuş mətnlə əvəz edir ({{f:}} dəyər, {{fu:}} dəyər+vahid)."""
+    def sub(m):
+        if m.group(3):   # key_table və s. direktivlər cümlədə olmur
+            return ""
+        kind, arg = m.group(1), m.group(2).strip()
+        if kind in ("n", "y"):
+            return arg
+        f = by_id.get(arg)
+        if f is None:
+            return m.group()   # bilinməyən id: token görünən qalır (check_src ayrıca rədd edəcək)
+        v = str(f.get("value", ""))
+        if kind == "fu":
+            u = _finding_unit(f)
+            return v + ("" if not u else ("%" if u == "%" else " " + u))
+        return v
+    rendered = ANY_TOKEN_RE.sub(sub, sentence)
+    return re.sub(r"\s+", " ", rendered).strip()
+
+
+def extract_claims(src_text, findings):
+    """{{f:id}}/{{fu:id}} olan hər cümlə -> claim siyahısı [{cid, sentence, findings, evidence}]."""
+    findings = findings if isinstance(findings, list) else []
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    claims = []
+    for sent in split_report_sentences(src_text):
+        ids = []
+        for fid in FINDING_TOKEN_RE.findall(sent):
+            if str(fid) not in ids:
+                ids.append(str(fid))
+        if not ids:
+            continue
+        evidence = []
+        for fid in ids:
+            f = by_id.get(fid)
+            ev = {"id": fid}
+            for k in EVIDENCE_FIELDS:
+                ev[k] = f.get(k) if isinstance(f, dict) else None
+            evidence.append(ev)
+        claims.append({"cid": "C%d" % (len(claims) + 1),
+                       "sentence": render_sentence(sent, by_id),
+                       "findings": ids, "evidence": evidence})
+    return claims
+
+
+def claims_document(src_text, findings):
+    return {"claims": extract_claims(src_text, findings)}
+
+
+def main():
+    if len(sys.argv) != 2 or not sys.argv[1].endswith(".src.md"):
+        print("İstifadə: extract_claims.py reports/<ad>.src.md")
+        return 2
+    src = Path(sys.argv[1])
+    stem = src.name[:-len(".src.md")]
+    fp = src.with_name(stem + ".findings.json")
+    try:
+        findings = json.loads(fp.read_text(encoding="utf-8"))
+    except (OSError, ValueError) as e:
+        print("✘ findings.json oxunmadı: %s" % e)
+        return 1
+    if not isinstance(findings, list):
+        print("✘ findings.json siyahı olmalıdır")
+        return 1
+    try:
+        src_text = src.read_text(encoding="utf-8")
+    except OSError as e:
+        print("✘ src.md oxunmadı: %s" % e)
+        return 1
+    dst = src.with_name(stem + ".claims.json")
+    doc = claims_document(src_text, findings)
+    dst.write_text(json.dumps(doc, ensure_ascii=False, indent=1), encoding="utf-8")
+    print("yazıldı: %s (%d iddia)" % (dst, len(doc["claims"])))
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

@@ -45,6 +45,32 @@ def md(body, rows, crit=CRITSEC, key="## Əsas rəqəmlər", pre="Tarix: 2026-12
     for r in rows: t += "| %s |\n" % " | ".join(r)
     return t + crit
 RESULTS = []
+def minimal_claims(src, findings):
+    """Token fixture-ları üçün minimal claims.json: extract_claims.py-nin öz məntiqi ilə."""
+    sys.path.insert(0, ROOT + "/scripts"); import extract_claims as _EC
+    if not isinstance(src, str):
+        return {"claims": []}
+    return {"claims": _EC.extract_claims(src, findings if isinstance(findings, list) else [])}
+def minimal_attribution(claims_doc, verdict="supported", reason="Sitat cümlədəki rəqəmi həmin göstərici, dövr və vahidlə dəstəkləyir.", overrides=None):
+    """attribution-judge-in minimal hökm faylı: cid/sentence/findings iddia ilə hərfi eyni."""
+    claims = []
+    if isinstance(claims_doc, dict):
+        claims = claims_doc.get("claims") or []
+    elif isinstance(claims_doc, list):
+        claims = claims_doc
+    elif isinstance(claims_doc, str):
+        try:
+            claims = (json.loads(claims_doc) or {}).get("claims") or []
+        except Exception:
+            claims = []
+    verdicts = []
+    for c in claims:
+        v = {"cid": c.get("cid"), "sentence": c.get("sentence"), "findings": list(c.get("findings") or []),
+             "verdict": verdict, "reason": reason}
+        if overrides and c.get("cid") in overrides:
+            v.update(overrides[c.get("cid")])
+        verdicts.append(v)
+    return {"author": "attribution-judge", "verdicts": verdicts}
 def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, note="", extra=None):
     extra = dict(extra or {})
     if ".src.md" in extra and ".brainstorm.json" not in extra:   # bütün token fixture-ları dövriyyə əhatəsinə düşür; konkrete hallar öz brainstorm-unu verir (və ya None ilə gizlədir)
@@ -57,16 +83,23 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
         fc = [dict({k: f.get(k) for k in ("quote", "value", "unit", "period", "indicator", "country", "source_url")}, id=f["id"], verdict="confirmed", checks={k: True for k in ("indicator", "period", "unit", "country")})
               for f in findings if isinstance(f, dict) and f.get("key") and f.get("type") != "estimate" and isinstance(f.get("quote"), str)]
         (d / (name + ".factcheck.json")).write_text(json.dumps({"author": "fact-checker", "checked": fc}, ensure_ascii=False), encoding="utf-8")
+    if ".src.md" in extra and ".claims.json" not in extra and not extra.get("no_claims"):   # token rejimində claims+attribution məcburidir (factcheck kimi); hallar öz faylını verə və ya None/no_claims ilə gizlədə bilər
+        extra[".claims.json"] = minimal_claims(extra[".src.md"], findings)
+    if ".src.md" in extra and ".attribution.json" not in extra and not extra.get("no_attribution") and extra.get(".claims.json") is not None:
+        extra[".attribution.json"] = minimal_attribution(extra.get(".claims.json"))
     (d / (name + ".findings.json")).write_text(json.dumps(findings, ensure_ascii=False, indent=1), encoding="utf-8")
     if cov is not None: (d / (name + ".coverage.json")).write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     if crit is not None: (d / (name + ".critique.json")).write_text(json.dumps(crit, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".md")).write_text(mdtext, encoding="utf-8")
-    for suf, body in ((k, v) for k, v in (extra or {}).items() if k != "no_receipt"):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
+    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_attribution", "no_claims")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
         if body is not None:
             (d / (name + suf)).write_text(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False), encoding="utf-8")
     fcp = d / (name + ".factcheck.json")
     if fcp.exists() and not (extra or {}).get("no_receipt"):   # fact-checker-in Write-ını hook qəbzlə təsdiqləyir; sınaqda bunu təqlid edirik
         sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.factcheck_receipt(fcp)
+    atp = d / (name + ".attribution.json")
+    if atp.exists() and not (extra or {}).get("no_attribution_receipt"):   # attribution-judge-in Write-ını hook qəbzlə təsdiqləyir
+        sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.attribution_receipt(atp)
     env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""

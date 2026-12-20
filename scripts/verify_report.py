@@ -2043,7 +2043,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json", ".brainstorm.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json", ".brainstorm.json", ".claims.json", ".attribution.json")
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -2101,10 +2101,22 @@ def receipt_path(fc):
 
 def _mac(fc):
     import hmac
-    return hmac.new(_receipt_key(), Path(fc).read_bytes(), "sha256").hexdigest()
+    fc = Path(fc)
+    data = fc.read_bytes()
+    if fc.name.endswith(".attribution.json"):
+        # Hökmlər hansı iddialara (cümlə + sitat + dəyər) verilibsə, qəbz o claims.json-a da bağlıdır: tapıntı dəyişib
+        # extract_claims yenidən işlədilsə, köhnə "supported" hökmü yeni sübuta keçmir, judge yenidən çağırılmalıdır.
+        cl = fc.with_name(fc.name[:-len(".attribution.json")] + ".claims.json")
+        data += b"\0claims\0" + (cl.read_bytes() if cl.exists() else b"")
+    return hmac.new(_receipt_key(), data, "sha256").hexdigest()
 
 
 def factcheck_receipt(fc):
+    receipt_path(fc).write_text(_mac(fc), encoding="utf-8")
+
+
+def attribution_receipt(fc):
+    """attribution.json üçün də eyni qəbz (hook yalnız attribution-judge-in Write-ına verir)."""
     receipt_path(fc).write_text(_mac(fc), encoding="utf-8")
 
 
@@ -2165,6 +2177,150 @@ def check_factcheck(R, stem, findings):
     if ok == len(keyf):
         R.ok("%d əsas rəqəmin mənası (göstərici, dövr, vahid, ölkə) fact-checker tərəfindən təsdiqlənib" % ok)
     return ok, len(keyf)
+
+
+# ---------- cümlə-sübut (attribution) yoxlaması: claims.json + attribution.json ----------
+ATTR_VERDICTS = ("supported", "partial", "unsupported")
+
+
+def _sidecar_list(data, keys):
+    """claims/attribution faylı siyahı və ya {keys[0]: [...]} ola bilər."""
+    if isinstance(data, list):
+        return data
+    if isinstance(data, dict):
+        for k in keys:
+            if isinstance(data.get(k), list):
+                return data.get(k)
+    return None
+
+
+def _attr_norm_claim(c):
+    if not isinstance(c, dict):
+        return None
+    ev = []
+    for e in (c.get("evidence") if isinstance(c.get("evidence"), list) else []):
+        if isinstance(e, dict):
+            ev.append((str(e.get("id") or ""),) + tuple(
+                norm_text(str(strip_text_fragment(str(e.get(k) or "")))) if k == "source_url"
+                else norm_text(str(e.get(k) or "")) for k in
+                ("indicator", "value", "unit", "period", "country", "quote", "source_url")))
+    return (str(c.get("cid") or ""), re.sub(r"\s+", " ", str(c.get("sentence") or "")).strip(),
+            tuple(str(x) for x in (c.get("findings") or [])), tuple(ev))
+
+
+def check_attribution(R, stem, findings, src_text):
+    """Token rejimində cümlə↔sitat məna yoxlaması (factcheck nümunəsi ilə): claims.json src-dən
+    yenidən çıxarılan iddialarla müqayisə olunur (köhnədirsə rədd), attribution.json qəbzli
+    olmalıdır və əsas tapıntılı hər cümlə üçün hökm olmalıdır. `unsupported` əsas cümlədə rədd
+    səbəbidir, `partial` və əsas olmayan tapıntılardakı `unsupported` keyfiyyət xülasəsinə
+    "insan baxmalıdır" kimi düşür. Qaytarır: {"claims", "key_claims", "supported", "manual"}."""
+    info = {"claims": 0, "key_claims": 0, "supported": 0, "key_ok": 0, "manual": []}
+    import extract_claims as _ec
+    expected = _ec.extract_claims(src_text, findings)
+    info["claims"] = len(expected)
+    by_fid = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    key_ids = {c["cid"] for c in expected if any((by_fid.get(fid) or {}).get("key") for fid in c["findings"])}
+    info["key_claims"] = len(key_ids)
+    cpath = Path(str(stem) + ".claims.json")
+    if not cpath.exists():
+        R.bad("İDDİA FAYLI YOXDUR: %s. Cümlə-sübut yoxlaması məcburidir: extract_claims.py-ni işlət "
+              "(python3 \"${CLAUDE_PLUGIN_ROOT}/scripts/extract_claims.py\" reports/<ad>.src.md), "
+              "sonra attribution-judge-i çağır" % cpath.name)
+        return info
+    try:
+        filed = _sidecar_list(json.loads(cpath.read_text(encoding="utf-8")), ("claims", "sentences"))
+    except ValueError as e:
+        R.bad("claims.json oxunmadı: %s. extract_claims.py-ni yenidən işlət" % e)
+        return info
+    if filed is None:
+        R.bad("claims.json yanlış formadadır ([{...}] və ya {\"claims\": [...]} olmalıdır). "
+              "extract_claims.py-ni yenidən işlət")
+        return info
+    exp_norm = [_attr_norm_claim(c) for c in expected]
+    got_norm = [_attr_norm_claim(c) for c in filed]
+    stale_at = next((i for i, (a, b) in enumerate(zip(exp_norm, got_norm)) if a != b), None)
+    if stale_at is None and len(exp_norm) != len(got_norm):
+        stale_at = min(len(exp_norm), len(got_norm))
+    if stale_at is not None:
+        cid = expected[stale_at]["cid"] if stale_at < len(expected) else (str((filed[stale_at] or {}).get("cid")) if stale_at < len(filed) and isinstance(filed[stale_at], dict) else "?")
+        R.bad("İDDİALAR KÖHNƏDİR: %s (claims.json src.md-dəki cümlələrlə uyğun gəlmir, ilk fərq %s). "
+              "extract_claims.py-ni yenidən işlət və attribution-judge-i yenidən çağır" % (cpath.name, cid))
+        return info
+    apath = Path(str(stem) + ".attribution.json")
+    if not apath.exists():
+        if key_ids:
+            R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ YOXDUR: %s. verified-research:attribution-judge-i çağır; "
+                  "o hər əsas tapıntılı cümlə üçün hökmü bu fayla yazır" % apath.name)
+        return info
+    try:
+        adata = json.loads(apath.read_text(encoding="utf-8"))
+    except ValueError as e:
+        R.bad("attribution.json oxunmadı: %s" % e)
+        return info
+    if not receipt_ok(apath):
+        R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ ATTRIBUTION-JUDGE-DƏN DEYİL: %s attribution-judge subagentinin Write aləti ilə "
+              "yazılmayıb, sonra dəyişib və ya hökmdən sonra claims.json yenilənib (sübut dəyişib). Faylı özün yazma və dəyişmə; verified-research:attribution-judge-i "
+              "yenidən çağır" % apath.name)
+        return info
+    verdicts = _sidecar_list(adata, ("verdicts", "checked", "attribution", "judgements", "judgments"))
+    if verdicts is None:
+        R.bad("attribution.json yanlış formadadır ({\"verdicts\": [...]} olmalıdır)")
+        return info
+    exp_by_cid = {c["cid"]: c for c in expected}
+    by_cid, dups = {}, []
+    for v in verdicts:
+        if isinstance(v, dict) and str(v.get("cid") or ""):
+            cid = str(v["cid"])
+            if cid in by_cid:
+                dups.append(cid)
+            by_cid.setdefault(cid, v)
+    for cid in dict.fromkeys(dups):
+        R.bad("CÜMLƏ-SÜBUT HÖKMÜ TƏKRARLANIR: %s" % cid)
+    for cid in by_cid:
+        if cid not in exp_by_cid:
+            R.bad("CÜMLƏ-SÜBUT HÖKMÜNÜN CİD-Sİ İDDİAYA AİD DEYİL: %s" % cid)
+    R.lines.append("[cümlə-sübut yoxlaması]")
+    for c in expected:
+        cid, is_key = c["cid"], c["cid"] in key_ids
+        lab = '%s ("%s")' % (cid, re.sub(r"\s+", " ", c["sentence"])[:100])
+        v = by_cid.get(cid)
+        if v is None:
+            if is_key:
+                R.bad("CÜMLƏ-SÜBUT HÖKMÜ YOXDUR: %s. Əsas tapıntılı cümlə üçün attribution-judge hökmü lazımdır" % lab)
+            continue
+        bind_miss = []
+        if re.sub(r"\s+", " ", str(v.get("sentence") or "")).strip() != re.sub(r"\s+", " ", c["sentence"]).strip():
+            bind_miss.append("sentence")
+        if [str(x) for x in (v.get("findings") or [])] != [str(x) for x in c["findings"]]:
+            bind_miss.append("findings")
+        if bind_miss:
+            R.bad("CÜMLƏ-SÜBUT HÖKMÜ KÖHNƏDİR: %s. Hökmdə köçürülməyib və ya dəyişib: %s; "
+                  "attribution-judge-i yenidən çağır" % (lab, ", ".join(bind_miss)))
+            continue
+        verdict = str(v.get("verdict") or "").strip().lower()
+        reason = str(v.get("reason") or v.get("note") or "").strip()
+        if verdict not in ATTR_VERDICTS:
+            R.bad("CÜMLƏ-SÜBUT HÖKMÜ TANINMIR: %s, hökm \"%s\" (supported / partial / unsupported olmalıdır)" % (lab, v.get("verdict")))
+            continue
+        if verdict in ("partial", "unsupported") and not reason:
+            R.bad("CÜMLƏ-SÜBUT HÖKMÜ SƏBƏBSİZDİR: %s, \"%s\" hökmü üçün bir cümləlik səbəb yazılmalıdır" % (lab, verdict))
+            continue
+        if verdict == "supported":
+            info["supported"] += 1
+            if is_key:
+                info["key_ok"] += 1
+        elif verdict == "partial":
+            if is_key:
+                info["key_ok"] += 1
+            info["manual"].append("%s: partial — %s. Səbəb: %s" % (cid, c["sentence"], reason))
+        elif is_key:
+            R.bad("CÜMLƏ-SÜBUT UYUĞUNSUZLUĞU: %s, hökm \"unsupported\": %s. Cümləni düzəlt və ya yumşalt, "
+                  "sonra attribution-judge-i yenidən çağır" % (lab, reason))
+        else:
+            info["manual"].append("%s (əsas olmayan tapıntı): unsupported — %s. Səbəb: %s" % (cid, c["sentence"], reason))
+    if key_ids and info["key_ok"] == len(key_ids):
+        R.ok("%d əsas tapıntılı cümlənin cümlə-sübut əlaqəsi attribution-judge tərəfindən yoxlanıb" % len(key_ids))
+    return info
 
 
 GAPS_TOKEN = re.compile(r"\{\{\s*gaps(?:\s*:\s*(\w+))?\s*\}\}")   # boşluqlar cədvəli coverage.json-dan
@@ -4624,6 +4780,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     src_text = None
     angle_info = None
     brain_info = None
+    attr_info = None
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
@@ -4642,6 +4799,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     if isinstance(a, dict) and str(a.get("id") or "").strip()} if isinstance(ang_json, dict) else set()
         _cov_secs = set((cov_json.get("items") or {}).keys()) if isinstance(cov_json, dict) and isinstance(cov_json.get("items"), dict) else set()
         brain_info = check_brainstorm(R, stem, token_mode, _hyp_ids, _ang_ids, _cov_secs)
+        attr_info = check_attribution(R, stem, findings, src_text)
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:
@@ -4886,6 +5044,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     if st.get("fc_total"):
         q += ["## Fakt yoxlaması", "- %d/%d əsas rəqəmin göstəricisi, dövrü, vahidi və ölkəsi fact-checker subagenti tərəfindən "
               "yoxlanıb (<ad>.factcheck.json). Bu, modelin hökmüdür, skriptin sübutu deyil." % (st["fc_ok"], st["fc_total"]), ""]
+    if attr_info and attr_info.get("claims"):
+        q += ["## Cümlə-sübut yoxlaması", "- %d iddiadan %d əsas tapıntılı cümlə attribution-judge tərəfindən yoxlanıb "
+              "(<ad>.attribution.json); %d supported. Bu, modelin hökmüdür, skriptin sübutu deyil."
+              % (attr_info["claims"], attr_info["key_claims"], attr_info["supported"]), ""]
     if SNAP_USED:
         dates = sorted(set(SNAP_USED.values()))
         q += ["## Səhifə arxivi", "- %d mənbə səhifəsi arxivdən yoxlandı (research-data/pages, tarix: %s). "
@@ -4900,12 +5062,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
                        ("İnsan baxmalıdır: {{n:}} ilə kəmiyyət olmayan kimi işarələnmiş rəqəmlər", nonq[:60]),
+                       ("İnsan baxmalıdır: cümlədəki deyim sitatdan tam çıxmayan cümlə-sübut hökmü (partial / unsupported)",
+                        ((attr_info or {}).get("manual") or [])[:60]),
                        ("Köhnə data", st["stale"]), ("Mənbələr arası fərqlər", st["discrepancies"]),
                        ("Boşluqlar", cov["gaps"]), ("Problemlər", R.problems)):
         if arr:
             q += ["## " + title] + ["- " + a for a in arr] + [""]
     q += ["## Skript nəyi yoxlamır",
-          "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu (bunu fact-checker modeli yoxlayır; skript yalnız hökmün mövcudluğunu və dövrün ilini yoxlayır)",
+          "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu (bunu fact-checker modeli yoxlayır; skript yalnız hökmün mövcudluğunu və dövrün ilini yoxlayır)", "- Cümlədə rəqəm haqqında deyilənin sitatdan çıxıb-çıxmadığını (bunu attribution-judge modeli yoxlayır; skript yalnız claims-in təzəliyini, hökmün qəbzini və iddia ilə bağını yoxlayır)",
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
     try:

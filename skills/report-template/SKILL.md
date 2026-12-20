@@ -28,6 +28,7 @@ Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın m�
 - Tokensiz yalnız ISO tarixlər (`2026-03-31`), istinad nömrələri (`[1]`), siyahı və başlıq nömrələri qala bilər. İllər də daxil olmaqla qalan hər rəqəm rədd edilir.
 
 Sonra `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/render_report.py" reports/<ad>.src.md` işə sal: `<ad>.md`-ni yaradır. `<ad>.md`-ni əl ilə dəyişmə: skript onu `src.md`-nin render nəticəsi ilə müqayisə edir. `src.md` yoxdursa hesabat rədd edilir (`HESABAT MƏNBƏSİ YOXDUR`); aşağıdakı qaydalar render olunmuş `<ad>.md`-yə də aiddir.
+- **Cümlə-sübut yoxlaması (renderdən sonra, final yoxlamadan əvvəl məcburidir):** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/extract_claims.py" reports/<ad>.src.md` işlət (hər tokenli cümlə + tapıntı sübut sahələri `<ad>.claims.json`-a yazılır), sonra `verified-research:attribution-judge` subagentini çağır — o yalnız claims faylını görür, hər cümləyə `supported`/`partial`/`unsupported` hökmü və səbəb yazıb `<ad>.attribution.json`-a qoyur. `unsupported` cümləni düzəlt və ya yumşalt, `src.md`-ni dəyişəndə render + extract + judge üçünü də yenidən işlət (köhnə claims rədd edilir). `partial` rədd deyil, `quality.md`-də "insan baxmalıdır" kimi qalır.
 
 Qaydalar:
 - Hesabatdakı hər rəqəm `findings.json`-dakı bir tapıntıya uyğun gəlməlidir (eyni yazılışla).
