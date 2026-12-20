@@ -46,6 +46,9 @@ def md(body, rows, crit=CRITSEC, key="## Əsas rəqəmlər", pre="Tarix: 2026-12
     return t + crit
 RESULTS = []
 def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, note="", extra=None):
+    extra = dict(extra or {})
+    if ".src.md" in extra and ".brainstorm.json" not in extra:   # bütün token fixture-ları dövriyyə əhatəsinə düşür; konkrete hallar öz brainstorm-unu verir (və ya None ilə gizlədir)
+        extra[".brainstorm.json"] = minimal_brainstorm()
     d = HERE / "cases" / name / "reports"; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
     if ".factcheck.json" not in (extra or {}):   # fact-checker-in təsdiqi (yoxlamanın özünü sınayan hallar öz faylını verir)
         for i, f in enumerate(findings):
@@ -206,4 +209,76 @@ def minimal_angles(ids="d1"):
              "note": "Bənzər bazar üçün uyğun mənbə tapılmadı."}],
         "rounds": [],
         "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
+    }
+
+
+def minimal_brainstorm(hyp_ids=("H1", "H2", "H3"), angle_ids=("A1", "A2", "A3"),
+                       cov_sections=("market_size", "growth", "segments"),
+                       question="Sınaq sualına beyin fırtınası ideyaları."):
+    """Token rejimli sınaq hesabatları üçün minimal düzgün brainstorm.json.
+
+    15 ideya, 8 növ, 8 texnika, 6 seçilmiş (counter/risk/assumption daxil),
+    hər seçilmişin used_in-i mövcud hipotez/yanaşma/coverage bölməsinə aparır,
+    hər atılmışın why-si var."""
+    hyp = [str(x) for x in hyp_ids] or ["H1"]
+    ang = [str(x) for x in angle_ids] or ["A1"]
+    cov = [str(x) for x in cov_sections] or ["market_size"]
+    h = lambda i: hyp[i] if i < len(hyp) else hyp[0]
+    a = lambda i: ang[i] if i < len(ang) else ang[0]
+    c = "coverage:%s" % (cov[0],)
+    specs = [
+        # (kind, technique, selected, used_in, text, why)
+        ("subquestion", "5w1h", True, c,
+         "Bazar həcmi hansı təriflə ölçülür və hansı seqmentlər daxildir?",
+         "Əhatə bölməsini dəqiqləşdirmək üçün seçildi."),
+        ("hypothesis", "five_whys", True, h(0),
+         "Artımın əsas sürücüsü qiymət artımıdır, yoxsa həcm artımı?",
+         "Rəqib hipotez formalaşdırmaq üçün seçildi."),
+        ("angle", "analogy", True, a(0),
+         "Oxşar şəhərdə adambaşına göstərici hansı səviyyədədir?",
+         "Yanaşma bucağı kimi seçildi."),
+        ("counter", "premortem", True, h(1),
+         "Nəticə səhv çıxa bilər, çünki artım yalnız qiymət təsiri ola bilər.",
+         "Təsdiq qərəzinə qarşı əks fikir kimi seçildi."),
+        ("risk", "inversion", True, a(1),
+         "Əks ssenari: tənzimləmə dəyişərsə bazar darala bilər.",
+         "Risk ssenarisi yanaşmada yoxlanacağı üçün seçildi."),
+        ("assumption", "assumption_check", True, h(2),
+         "Tələb növbəti ildə indiki templə artacaq fərziyyəsi yoxlanmalıdır.",
+         "Gizli fərziyyəni hipotez sınağına bağlamaq üçün seçildi."),
+        ("data_source", "first_principles", False, None,
+         "Hansı əsas komponentlərin hasili bazar həcmini verir?",
+         "Rəsmi statistika ilə əhatə olundu, ayrıca ideya lazım olmadı."),
+        ("stakeholder", "stakeholder_map", False, None,
+         "Kiçik operatorlar bu dəyişikliyi necə qarşılayır?",
+         "Əhatədə saxlanıldı, ayrıca ideya kimi seçilmədi."),
+        ("subquestion", "5w1h", False, None,
+         "Hansı dövr üçün müqayisə aparılmalıdır?",
+         "Birinci ideya ilə eyni alt sualdır, təkrarlandığı üçün atıldı."),
+        ("hypothesis", "five_whys", False, None,
+         "Mövsümilik artımı izah edə bilərmi?",
+         "Proqnoz üçün data yoxdur, hipotez kimi saxlanılmadı."),
+        ("angle", "analogy", False, None,
+         "Region ölkələri ilə müqayisə nə göstərir?",
+         "Uyğun analoq tapılmadı, bucaq kimi seçilmədi."),
+        ("risk", "premortem", False, None,
+         "Ən böyük uğursuzluq səbəbi nə ola bilər?",
+         "Beşinci ideyada əhatə olundu, ayrıca risk kimi yazılmadı."),
+        ("data_source", "assumption_check", False, None,
+         "Əvvəlki hesabatların tapıntıları hansı bölmələri bağlaya bilər?",
+         "Bilik bazasında hazır tapıntı var, yeni mənbəyə ehtiyac yoxdur."),
+        ("stakeholder", "stakeholder_map", False, None,
+         "Tənzimləyici hansı mövqedədir və qərarı necə izah edir?",
+         "Bucaq mövqeləri kifayət qədər əhatə etdi, ayrıca seçilmədi."),
+        ("counter", "inversion", False, None,
+         "Nəticənin tam əksi hansı dəlillərlə dəstəklənərdi?",
+         "Dördüncü ideya əks mövqeni kifayət qədər əhatə edir."),
+    ]
+    return {
+        "question": question,
+        "ideas": [
+            {"id": "I%d" % (n + 1), "text": text, "kind": kind, "technique": technique,
+             "selected": selected, "used_in": used_in, "why": why}
+            for n, (kind, technique, selected, used_in, text, why) in enumerate(specs)
+        ],
     }

@@ -145,6 +145,34 @@ try:
                 "rounds": [],
                 "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."},
             }, ensure_ascii=False), encoding="utf-8")
+            _bk = ["subquestion", "hypothesis", "angle", "counter", "risk", "assumption", "data_source",
+                   "stakeholder", "subquestion", "hypothesis", "angle", "risk", "data_source", "stakeholder", "counter"]
+            _bt = ["5w1h", "five_whys", "analogy", "premortem", "inversion", "assumption_check",
+                   "first_principles", "stakeholder_map", "5w1h", "five_whys", "analogy", "premortem",
+                   "first_principles", "stakeholder_map", "inversion"]
+            _bu = ["coverage:a", "H1", "A1", "H2", "A2", "H3"]
+            _btx = ["Bazar həcmi hansı təriflə ölçülür və hansı seqmentlər daxildir?",
+                    "Artımın əsas sürücüsü qiymət artımıdır, yoxsa həcm artımı?",
+                    "Oxşar şəhərdə adambaşına göstərici hansı səviyyədədir?",
+                    "Nəticə səhv çıxa bilər, çünki artım yalnız qiymət təsiri ola bilər.",
+                    "Əks ssenari: tənzimləmə dəyişərsə bazar darala bilər.",
+                    "Tələb növbəti ildə indiki templə artacaq fərziyyəsi yoxlanmalıdır.",
+                    "Hansı əsas komponentlərin hasili bazar həcmini verir?",
+                    "Kiçik operatorlar bu dəyişikliyi necə qarşılayır?",
+                    "Hansı dövr üçün müqayisə aparılmalıdır?",
+                    "Mövsümilik artımı izah edə bilərmi?",
+                    "Region ölkələri ilə müqayisə nə göstərir?",
+                    "Ən böyük uğursuzluq səbəbi nə ola bilər?",
+                    "Əvvəlki hesabatların tapıntıları hansı bölmələri bağlaya bilər?",
+                    "Tənzimləyici hansı mövqedədir və qərarı necə izah edir?",
+                    "Nəticənin tam əksi hansı dəlillərlə dəstəklənərdi?"]
+            (reports / ("%s.brainstorm.json" % subdir)).write_text(json.dumps({
+                "question": "Dövlət rüsumu nə qədərdir?",
+                "ideas": [{"id": "I%d" % (n + 1), "text": _btx[n],
+                           "kind": _bk[n], "technique": _bt[n], "selected": n < 6,
+                           "used_in": _bu[n] if n < 6 else None,
+                           "why": "Seçildi və araşdırma xəttinə bağlandı." if n < 6 else "Təkrar və ya az dəyərlidir, atıldı."}
+                          for n in range(15)]}, ensure_ascii=False), encoding="utf-8")
             src = ("# Rüsum\n\nTarix: 2026-11-25\n\n## Xülasə\n"
                    "{{y:2025}}-ci ildə dövlət rüsumu {{fu:r1}} təşkil edir.\n\n"
                    "## Əsas rəqəmlər\n{{key_table}}\n\n"

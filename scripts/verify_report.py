@@ -2041,7 +2041,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json", ".brainstorm.json")
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -2887,6 +2887,165 @@ def check_angles(R, stem, findings, md, src, token_mode):
         if not has_round:
             R.bad("YANAŞMA FƏRQLİ NƏTİCƏSİ RAUNDSUZDUR: divergent angle(lar) %s üçün trigger \"divergence\", "
                   "from-da divergent yanaşma və mövcud angle_id olan dərinləşdirmə raundu lazımdır" % ", ".join(divergent))
+    return info
+
+
+BRAIN_KINDS = {"subquestion", "hypothesis", "angle", "risk", "data_source",
+               "stakeholder", "counter", "assumption"}
+BRAIN_TECHNIQUES = {"5w1h", "five_whys", "premortem", "inversion", "first_principles",
+                    "analogy", "stakeholder_map", "assumption_check"}
+BRAIN_COUNTER_KINDS = {"counter", "risk", "assumption"}
+BRAIN_MIN_IDEAS, BRAIN_MIN_KINDS, BRAIN_MIN_TECHNIQUES, BRAIN_MIN_SELECTED = 15, 4, 4, 5
+BRAIN_MIN_WORDS, BRAIN_MIN_WHY_WORDS = 5, 4
+BRAIN_NEAR_JACCARD = 0.8
+BRAIN_MAX_SELECTED = (3, 5)   # seçilənlər ideyaların ən çox 3/5-i (60%) ola bilər
+
+
+def _brain_word_list(text):
+    """Hərfli sözlər (rəqəmlər atılır): az/tr i-qatlanması ilə kiçik hərflə. 'İdeya 1' -> ['ideya']."""
+    folded = str(text or "").replace("İ", "i").replace("I", "i").replace("ı", "i")
+    return re.findall(r"[^\W\d_]+", folded.lower(), flags=re.UNICODE)
+
+
+def read_brainstorm(stem):
+    """reports/<ad>.brainstorm.json -> dict və ya None (pozuq/fayl yoxdursa)."""
+    try:
+        d = json.loads(Path(str(stem) + ".brainstorm.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sections=None):
+    """Token rejimində <ad>.brainstorm.json: divergent faza — geniş ideya siyahısı və seçim.
+
+    Yoxlanır: >=15 ideya, hər mətn >=5 hərfli söz, >=4 növ (kind), >=4 texnika,
+    təkrar / yaxın-təkrar (söz dəsti Jaccard >=0.8) mətn yox, >=5 və <=60% seçilmiş,
+    hər seçilmiş ideyanın `used_in`-i mövcud hipotez/yanaşma/əhatə bölməsinə aparır,
+    hər atılmış ideyanın >=4 sözlü `why`-si var, ən azı bir seçilmiş counter/risk/assumption.
+    Qaytarır: {"n": ideya sayı, "selected": seçilən sayı, "techniques": [...]}.
+    """
+    info = {"n": 0, "selected": 0, "techniques": []}
+    if not token_mode:
+        return info
+    hyp_ids = {str(x).strip() for x in (hyp_ids or set()) if str(x).strip()}
+    angle_ids = {str(x).strip() for x in (angle_ids or set()) if str(x).strip()}
+    cov_sections = {str(x).strip() for x in (cov_sections or set()) if str(x).strip()}
+    p = Path(str(stem) + ".brainstorm.json")
+    if not p.exists():
+        R.bad("BEYİN FIRTINASI FAYLI YOXDUR: %s. Token rejimində divergent faza məcburidir: "
+              "brainstorm.py-ni işə sal, ən azı 15 ideya yaz, ən dəyərlilərini seçib "
+              "`used_in` ilə əhatə/hipotez/yanaşmaya bağla" % p.name)
+        return info
+    data = read_brainstorm(stem)
+    if data is None:
+        R.bad("BEYİN FIRTINASI FAYLI OXUNMUR: %s (obyekt JSON olmalıdır)" % p.name)
+        return info
+    if not str(data.get("question", "")).strip():
+        R.bad("BEYİN FIRTINASI SUALI YOXDUR: brainstorm.json-da \"question\" yaz")
+    ideas = data.get("ideas")
+    if not isinstance(ideas, list):
+        R.bad("BEYİN FIRTINASI İDEYALARI YOXDUR: brainstorm.json-da \"ideas\" siyahısı olmalıdır")
+        return info
+    info["n"] = len(ideas)
+    if len(ideas) < BRAIN_MIN_IDEAS:
+        R.bad("BEYİN FIRTINASI AZDIR: ən azı %d ideya lazımdır (indiki: %d)"
+              % (BRAIN_MIN_IDEAS, len(ideas)))
+    seen_ids, seen_texts, kinds, techniques = set(), set(), set(), []
+    seen_wordsets = []   # [(id, hərfli söz dəsti)] yaxın-təkrar (Jaccard) yoxlaması üçün
+    selected_n, has_counter = 0, False
+    for i, idea in enumerate(ideas, 1):
+        if not isinstance(idea, dict):
+            R.bad("BEYİN FIRTINASI İDEYASI OBYEKT DEYİL: #%d" % i)
+            continue
+        iid = str(idea.get("id") or "").strip() or "#%d" % i
+        if not str(idea.get("id") or "").strip():
+            R.bad("BEYİN FIRTINASI ID-Sİ YOXDUR: #%d" % i)
+        elif str(idea.get("id")).strip() in seen_ids:
+            R.bad("BEYİN FIRTINASI ID-Sİ TƏKRARLANIR: %s" % iid)
+        seen_ids.add(str(idea.get("id") or "").strip())
+        text = str(idea.get("text") or "").strip()
+        if not text:
+            R.bad("BEYİN FIRTINASI MƏTNİ YOXDUR: %s" % iid)
+        else:
+            wtoks = _brain_word_list(text)
+            if len(wtoks) < BRAIN_MIN_WORDS:
+                R.bad("BEYİN FIRTINASI MƏTNI QISADIR: %s (ən azı %d hərfli söz lazımdır, rəqəmlər sayılmır; indiki: %d)"
+                      % (iid, BRAIN_MIN_WORDS, len(wtoks)))
+            nt = norm_text(text.replace("İ", "i").replace("I", "i").replace("ı", "i"))   # az/tr: i/ı/İ/I hamısı "i"-yə yığılır (Python upper() i ilə ı-nı I-da birləşdirir)
+            exact_dup = nt in seen_texts
+            if exact_dup:
+                R.bad("BEYİN FIRTINASI MƏTNI TƏKRARLANIR: %s (eyni mətnli ideya var; ideyalar fərqli olmalıdır)" % iid)
+            seen_texts.add(nt)
+            wset = set(wtoks)
+            if wset and not exact_dup:
+                for pid, pset in seen_wordsets:
+                    if not pset:
+                        continue
+                    inter, union = len(wset & pset), len(wset | pset)
+                    if union and inter / union >= BRAIN_NEAR_JACCARD:
+                        R.bad("BEYİN FIRTINASI MƏTNI OXŞARDIR: %s (%s ilə söz oxşarlığı %.2f >= %.1f; "
+                              "durğu/rəqəm/registr fərqi ideyanı fərqli etmir)" % (iid, pid, inter / union, BRAIN_NEAR_JACCARD))
+                        break
+            seen_wordsets.append((iid, wset))
+        kind = str(idea.get("kind") or "").strip()
+        if kind not in BRAIN_KINDS:
+            R.bad("BEYİN FIRTINASI NÖVÜ YANLIŞDIR: %s (%s; bunlardan biri olmalıdır: %s)"
+                  % (iid, kind or "boş", ", ".join(sorted(BRAIN_KINDS))))
+        if kind:
+            kinds.add(kind)
+        technique = str(idea.get("technique") or "").strip()
+        if technique not in BRAIN_TECHNIQUES:
+            R.bad("BEYİN FIRTINASI TEXNİKASI YANLIŞDIR: %s (%s; bunlardan biri olmalıdır: %s)"
+                  % (iid, technique or "boş", ", ".join(sorted(BRAIN_TECHNIQUES))))
+        if technique and technique not in techniques:
+            techniques.append(technique)
+        sel = idea.get("selected")
+        if not isinstance(sel, bool):
+            R.bad("BEYİN FIRTINASI SEÇİMİ YANLIŞDIR: %s (selected true/false olmalıdır, yazılıb: %s)"
+                  % (iid, json.dumps(sel, ensure_ascii=False)))
+            sel = False
+        why = str(idea.get("why") or "").strip()
+        used_in = str(idea.get("used_in") or "").strip() if idea.get("used_in") is not None else ""
+        if sel:
+            selected_n += 1
+            if kind in BRAIN_COUNTER_KINDS:
+                has_counter = True
+            if not used_in:
+                R.bad("BEYİN FIRTINASI İSTİFADƏ YERİ YOXDUR: %s (seçilmiş ideya `used_in` ilə "
+                      "mövcud hipotez id-sinə, yanaşma id-sinə və ya \"coverage:<bölmə>\"-yə bağlanmalıdır)" % iid)
+            else:
+                ok = False
+                if used_in.startswith("coverage:"):
+                    ok = used_in[len("coverage:"):].strip() in cov_sections
+                elif used_in in hyp_ids or used_in in angle_ids or used_in in cov_sections:
+                    ok = True
+                if not ok:
+                    R.bad("BEYİN FIRTINASI İSTİFADƏ YERİ TANINMIR: %s, used_in \"%s\" mövcud "
+                          "hipotez/yanaşma id-si və ya coverage bölməsi deyil" % (iid, used_in))
+        else:
+            if len(_brain_word_list(why)) < BRAIN_MIN_WHY_WORDS:
+                R.bad("BEYİN FIRTINASI ƏSASLANDIRMASI YOXDUR: %s (atılmış ideya üçün ən azı %d hərfli sözdən "
+                      "ibarət `why` yaz: nəyə görə atıldı; indiki: %d söz)"
+                      % (iid, BRAIN_MIN_WHY_WORDS, len(_brain_word_list(why))))
+    info["selected"], info["techniques"] = selected_n, techniques
+    if len(kinds) < BRAIN_MIN_KINDS:
+        R.bad("BEYİN FIRTINASI NÖVLƏRİ AZDIR: ən azı %d fərqli kind lazımdır (indiki: %d: %s)"
+              % (BRAIN_MIN_KINDS, len(kinds), ", ".join(sorted(kinds)) or "yoxdur"))
+    if len(techniques) < BRAIN_MIN_TECHNIQUES:
+        R.bad("BEYİN FIRTINASI TEXNİKALARI AZDIR: ən azı %d fərqli technique lazımdır (indiki: %d: %s)"
+              % (BRAIN_MIN_TECHNIQUES, len(techniques), ", ".join(techniques) or "yoxdur"))
+    if selected_n < BRAIN_MIN_SELECTED:
+        R.bad("BEYİN FIRTINASI SEÇİMİ AZDIR: ən azı %d selected ideya lazımdır (indiki: %d)"
+              % (BRAIN_MIN_SELECTED, selected_n))
+    _mxn, _mxd = BRAIN_MAX_SELECTED
+    if ideas and selected_n * _mxd > len(ideas) * _mxn:
+        R.bad("BEYİN FIRTINASI SEÇİMİ ÇOXDUR: %d/%d ideya selected-dir (ən çox %d%% seçilə bilər; "
+              "divergent faza daraltma tələb edir, ən azı hər 3 ideyadan 1-i atılmalıdır)"
+              % (selected_n, len(ideas), _mxn * 100 // _mxd))
+    if not has_counter:
+        R.bad("BEYİN FIRTINASI ƏKS FİKİRİ YOXDUR: ən azı bir selected counter/risk/assumption "
+              "ideyası lazımdır (təsdiq qərəzinə qarşı)")
     return info
 
 
@@ -3857,6 +4016,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     nonq = []
     src_text = None
     angle_info = None
+    brain_info = None
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
@@ -3869,6 +4029,12 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         nonq = check_src(R, src_text, findings, md, cov_json, hyp_json, ang_json)
         check_hypotheses(R, stem, findings, md, src_text, token_mode)
         angle_info = check_angles(R, stem, findings, md, src_text, token_mode)
+        _hyp_ids = {str(h.get("id")).strip() for h in (hyp_json.get("hypotheses") or [])
+                    if isinstance(h, dict) and str(h.get("id") or "").strip()} if isinstance(hyp_json, dict) else set()
+        _ang_ids = {str(a.get("id")).strip() for a in (ang_json.get("angles") or [])
+                    if isinstance(a, dict) and str(a.get("id") or "").strip()} if isinstance(ang_json, dict) else set()
+        _cov_secs = set((cov_json.get("items") or {}).keys()) if isinstance(cov_json, dict) and isinstance(cov_json.get("items"), dict) else set()
+        brain_info = check_brainstorm(R, stem, token_mode, _hyp_ids, _ang_ids, _cov_secs)
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:
@@ -4088,6 +4254,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         else:
             _atxt = "numeric answers yoxdur"
         q.insert(len(q) - 1, "- Yanaşmalar: %s; triangulation: %s" % (_aps, _atxt))
+    if brain_info is not None:
+        q.insert(len(q) - 1, "- Beyin fırtınası: %d ideya, %d seçildi, texnikalar: %s"
+                 % (brain_info.get("n", 0), brain_info.get("selected", 0),
+                    ", ".join(brain_info.get("techniques") or []) or "yoxdur"))
     if crit["weakest"]:
         q += ["## Ən zəif fərziyyə", crit["weakest"], ""]
     if crit["counter"]:

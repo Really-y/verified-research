@@ -36,7 +36,7 @@ Regional sualda (bir region, bir neçə ölkə) eyni siyahı işlədilir: `globa
 6. **Araşdırma şirkətlərinin "qlobal bazar X mlrd" rəqəmi** 4-cü səviyyədir və çox vaxt bir-birindən iki dəfə fərqlənir. Əsas rəqəm kimi işlətmə; işlədirsənsə, ən azı ikisini yanaşı göstər və tərif fərqini yaz.
 
 ## Mənbələr
-`${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/regions.md`: regionların üzv siyahısı, regional statistika qurumları və statusları. Hər ölkə üçün ölkə mənbə xəritəsi qaydası qüvvədədir (`research-method`, addım 2): müqayisə cədvəlindəki hər ölkənin `country` kodu tapıntıda yazılır.
+`${CLAUDE_PLUGIN_ROOT}/skills/source-map/references/regions.md`: regionların üzv siyahısı, regional statistika qurumları və statusları. Hər ölkə üçün ölkə mənbə xəritəsi qaydası qüvvədədir (`research-method`, addım 5): müqayisə cədvəlindəki hər ölkənin `country` kodu tapıntıda yazılır.
 
 ## Təhlil
 - Bazarın harada böyüdüyü: həcm × artım matrisi (böyük və böyüyən, böyük və durğun, kiçik və sürətli).

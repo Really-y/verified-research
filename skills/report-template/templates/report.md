@@ -24,4 +24,5 @@ Tarix: <YYYY-AA-GG>
 
 ## Boşluqlar və risklər
 ## Metod
+<brainstorm: nəzərdən keçirilən və seçilən ideya sayı, məs. "15 ideya nəzərdən keçirildi, 6-sı seçildi">
 ## Mənbələr
