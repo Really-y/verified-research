@@ -4,7 +4,8 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"; mkdir -p "$W/site" "$W/reports"; cd "$W"
-PORT=8765; B="http://127.0.0.1:$PORT"
+# boş port: bir neçə sınaq dəsti (məs. paralel worktree-lər) eyni vaxtda işləyəndə bir-birinin serverini tutmasın
+PORT="${VR_TEST_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"; B="http://127.0.0.1:$PORT"
 export VERIFY_TODAY=2026-11-26
 export VERIFY_LEGACY_MD=1   # köhnə mətn skanının regressiya sınaqları; token rejiminin məcburiliyi aşağıda ayrıca sınanır
 python3 - << 'EOF'
