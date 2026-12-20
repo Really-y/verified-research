@@ -27,6 +27,8 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<açar sö
 
 Bir səhifədə bir neçə şey axtarırsansa, hamısını bir çağırışda ver (`--grep` bir neçə dəfə). Sayt bloklayırsa (403, boş mətn), həmin saytın başqa səhifələrini sınama; başqa mənbəyə keç.
 
+**Hipotez tapşırığı:** tapşırıqda konkret hipotez (`H1`, `H2` ...) verilirsə, əvvəlcə onu **təkzib edən** sübutu axtar (disconfirming evidence first), sonra lehinə sübutu topla; hər iki istiqaməti ayrıca qeyd et və tapıntıların `id`-lərini qaytar ki, hesabat `hypotheses.json`-dakı `evidence` siyahısına bağlana bilsin. Rəqib hipotezin lehinə də sübut varsa, onu gizlətmə.
+
 **Ən son dövr:** həmişə ən son mövcud dövrü götür. İllik rəqəm hələ dərc olunmayıbsa, rüblük və ya aylıq rəqəmlər varsa, onları tapıntı kimi ayrıca yaz (illik cəmi əsas agent təxmin kimi hesablayır); köhnə illik rəqəmi "ən son" kimi təqdim etmə.
 
 Əmri tək, sadə əmr kimi çağır (`cd`, `;`, `&&`, `|`, `for` olmadan): məhdud icazəli sessiyada birləşdirilmiş əmrlər rədd edilir. Bir əmr rədd edilsə, sadə formada yenidən cəhd et.

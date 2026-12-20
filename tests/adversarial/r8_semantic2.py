@@ -24,9 +24,10 @@ def F(ind, v, q, fid, **kw):
 
 def S(name, findings, body, rows=None, note=""):
     fid = findings[0]["id"]
-    src = md(body, rows or [["Göstərici", "{{f:%s}}" % fid, L]])
-    out, _ = V.render_src(src, findings)
-    run(name, out, findings, extra={".src.md": src}, note=note)
+    src = md(body, rows or [["Göstərici", "{{f:%s}}" % fid, L]]) + HYP_SECTION
+    hyp = minimal_hypotheses(fid)
+    out, _ = V.render_src(src, findings, None, hyp)
+    run(name, out, findings, extra={".src.md": src, ".hypotheses.json": hyp}, note=note)
 
 
 def Lg(name, findings, body, rows=None, note=""):

@@ -35,8 +35,9 @@ SPACES = "\u00a0\u2009\u202f\u2007"
 KEY_HEADINGS = ["Əsas rəqəmlər", "Key figures", "Ключевые показатели", "Temel rakamlar"]
 EST_MARKS = ["TƏXMİN", "ESTIMATE", "ОЦЕНКА", "TAHMİN"]
 # Başqa dillərdə başlıq dil-neytral işarə ilə tanınır: "## Chiffres clés <!-- key-figures -->"
-KEY_MARK, CRIT_MARK = "key-figures", "critique"
+KEY_MARK, CRIT_MARK, HYP_MARK = "key-figures", "critique", "hypotheses"
 CRIT_HEADINGS = ["Tənqid və əks mövqe", "Critique and counter-case", "Критика и контраргументы", "Eleştiri ve karşı görüş"]
+HYP_HEADINGS = ["Hipotezlər və sınaqlar", "Hypotheses and tests", "Гипотезы и проверки", "Hipotezler ve testler"]
 SEVERITIES = {"high", "medium", "low"}
 RESPONSES = {"accepted", "partially", "rejected"}
 MIN_OBJECTIONS = 3
@@ -2033,7 +2034,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json")
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -2043,6 +2044,7 @@ N_TOKEN = re.compile(r"\{\{\s*n\s*:\s*([^{}\n]{1,80}?)\s*\}\}")
 FU_TOKEN = re.compile(r"\{\{\s*fu\s*:\s*([\w.-]+)\s*\}\}")          # dəyər + vahid tapıntıdan
 Y_TOKEN = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")       # il, dövr, tarix
 KT_TOKEN = re.compile(r"\{\{\s*key_table(?:\s*:\s*(\w+))?\s*\}\}")   # əsas rəqəmlər cədvəli tapıntılardan
+HYP_TOKEN = re.compile(r"\{\{\s*hypotheses(?:\s*:\s*(\w+))?\s*\}\}")   # hipotezlər cədvəli hypotheses.json-dan
 _MON = (r"yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|"
         r"august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|январ\w*|феврал\w*|"
         r"март\w*|апрел\w*|ма[йя]|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*|ocak|şubat|nisan|mayıs|"
@@ -2229,7 +2231,286 @@ def key_table(findings, lang="az"):
     return "\n".join(rows)
 
 
-def render_src(src, findings, coverage=None):
+HYP_HEAD = {
+    "az": ("Hipotez", "Növ", "Proqnoz", "Sınaq", "Nəticə", "Hökm"),
+    "en": ("Hypothesis", "Kind", "Prediction", "Test", "Result", "Verdict"),
+    "ru": ("Гипотеза", "Вид", "Прогноз", "Проверка", "Результат", "Вердикт"),
+    "tr": ("Hipotez", "Tür", "Öngörü", "Test", "Sonuç", "Karar"),
+}
+
+
+def read_hypotheses(stem):
+    """reports/<ad>.hypotheses.json -> dict və ya None (pozuq/fayl yoxdursa)."""
+    try:
+        d = json.loads(Path(str(stem) + ".hypotheses.json").read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def _expect_holds(value, expect):
+    """expect: '> 0', '< 5', '>= 1.1', '<= 2', 'between 2 and 5'. True/False və ya None (pozuq)."""
+    t = to_ascii(str(expect or "")).replace("≥", ">=").replace("≤", "<=").strip()
+    m = re.fullmatch(r"(>=|<=|>|<)\s*(-?\d+(?:[.,]\d+)?)", t)
+    m2 = re.fullmatch(r"(?i)between\s+(-?\d+(?:[.,]\d+)?)\s+and\s+(-?\d+(?:[.,]\d+)?)", t)
+    if m:
+        op, x = m.group(1), float(m.group(2).replace(",", "."))
+        return {">": value > x, "<": value < x, ">=": value >= x, "<=": value <= x}[op]
+    if m2:
+        lo, hi = (float(x.replace(",", ".")) for x in m2.groups())
+        return lo <= value <= hi
+    return None
+
+
+def _hyp_sourcing_values(findings):
+    vals = []
+    for f in findings:
+        if isinstance(f, dict) and f.get("value") not in (None, ""):
+            for raw in raw_numbers(str(f.get("value"))):
+                for c in canon(raw):
+                    try:
+                        vals.append(float(c))
+                    except ValueError:
+                        pass
+    return vals
+
+
+def _hyp_additive_consts(calc):
+    """Toplama/çıxmada birbaşa operand olan sabitlər ("5.0 - 7.4 + 100"): sınağı istənilən nəticəyə itələyə bilər."""
+    import ast
+    out = []
+    try:
+        tree = ast.parse(to_ascii(str(calc)).replace(",", "."), mode="eval")
+    except SyntaxError:
+        return out
+    for node in ast.walk(tree):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub)):
+            for side in (node.left, node.right):
+                if isinstance(side, ast.Constant) and isinstance(side.value, (int, float)):
+                    out.append(float(side.value))
+    return out
+
+
+def _hyp_calc(calc, findings, evidence=None):
+    """(nəticə, xəta). safe_calc ilə hesablanır; hər ədəd proqnozun sübut tapıntılarının dəyəri (miqyas/faiz
+    icazəli) və ya sabitdir (1, 100, 10ⁿ; toplama/çıxmada yalnız 1: "(7.4 / 5.0 - 1) * 100")."""
+    result, lits, err = safe_calc(calc)
+    if err:
+        return None, "calc oxunmur (%s): %s" % (calc, err)
+    pool = findings
+    if evidence:
+        ids = {str(e) for e in evidence}
+        pool = [f for f in findings if isinstance(f, dict) and str(f.get("id")) in ids]
+    vals = _hyp_sourcing_values(pool)
+    loose = []
+    for v in lits:
+        if any(_scaled_eq(v, x) or _scaled_eq(v * 100, x) or _scaled_eq(v / 100, x) for x in vals):
+            continue
+        if abs(v - 1.0) < 1e-12 or _is_constant(abs(v)) and abs(v) >= 1:
+            continue
+        loose.append("%g" % v)
+    if loose:
+        return None, ("calc-dakı %s proqnozun sübut tapıntılarının (evidence) dəyəri deyil" % ", ".join(loose[:6])
+                      if evidence else "calc-dakı %s heç bir tapıntının dəyəri deyil" % ", ".join(loose[:6]))
+    bad_add = [c for c in _hyp_additive_consts(calc)
+               if abs(c - 1.0) > 1e-12 and not any(_scaled_eq(c, x) for x in vals)]
+    if bad_add:
+        return None, "calc-da toplanan/çıxılan sabit %s sınağın nəticəsini dəyişir (yalnız 1 icazəlidir)" % ", ".join("%g" % c for c in bad_add[:4])
+    return result, None
+
+
+def hypotheses_table(hypotheses, findings, lang="az"):
+    h = HYP_HEAD.get(lang, HYP_HEAD["en"])
+    cell = lambda x: re.sub(r"\s+", " ", str(x or "")).replace("|", "/").strip()
+    rows = ["| %s |" % " | ".join(h), "|---|---|---|---|---|---|"]
+    hyps = hypotheses.get("hypotheses") if isinstance(hypotheses, dict) else None
+    for hyp in (hyps if isinstance(hyps, list) else []):
+        if not isinstance(hyp, dict):
+            continue
+        preds = [p for p in _lst(hyp.get("predictions")) if isinstance(p, dict)]
+        name = cell(hyp.get("statement"))
+        if str(hyp.get("id") or "").strip():
+            name = "**%s** — %s" % (cell(hyp.get("id")), name)
+        tests = []
+        for p in preds:
+            t = p.get("test")
+            if isinstance(t, dict) and str(t.get("calc") or "").strip():
+                calc = cell(t.get("calc"))
+                res, err = _hyp_calc(t.get("calc"), findings, p.get("evidence") if isinstance(p.get("evidence"), list) else None)
+                val = ("%g" % res) if err is None and res is not None else "?"
+                tests.append("%s = %s vs %s" % (calc, val, cell(t.get("expect"))))
+        rows.append("| %s | %s | %s | %s | %s | %s |" % (
+            name, cell(hyp.get("kind")), "; ".join(cell(p.get("text")) for p in preds),
+            "; ".join(tests) or "—", "; ".join(cell(p.get("result")) for p in preds), cell(hyp.get("verdict"))))
+    return "\n".join(rows)
+
+
+def _note_present(note):
+    """Sübutsuz proqnoz üçün nəyin çatışmadığını deyən qısa qeyd."""
+    return len(re.findall(r"[^\W\d_]{2,}", str(note or ""))) >= 2
+
+
+def _note_ok(note):
+    """Supported hipotezdə zidd proqnozu izah edən ən azı bir cümlə."""
+    return _note_present(note) and len(str(note or "").strip()) >= MIN_NOTE
+
+
+COMPAT_RE = re.compile(r"(?i)(uyğun\w*|birlikdə|eyni\s+vaxtda|hər\s+ikisi\s+mümkün|kompat\w*|compatib\w*|coexist\w*|"
+                       r"both\s+(?:can|may|are|hold)|same\s+time|совмест\w*|одновремен\w*|оба\s+(?:могут|верн)|"
+                       r"birlikte|uyumlu|birlikte\s+geçerli)")
+
+
+def check_hypotheses(R, stem, findings, md, src, token_mode):
+    """Token rejimində <ad>.hypotheses.json: rəqib hipotezlər, proqnozlar, maşın sınaqları, hökmlər, bölmə/token."""
+    if not token_mode:
+        return
+    p = Path(str(stem) + ".hypotheses.json")
+    if not p.exists():
+        R.bad("HİPOTEZ FAYLI YOXDUR: %s. Token rejimində ən azı 3 rəqib hipotez (alternative və null daxil) yaz: "
+              "statement, refute_if, predictions, verdict, conclusion" % p.name)
+        hdata = None
+    else:
+        try:
+            hdata = json.loads(p.read_text(encoding="utf-8"))
+            assert isinstance(hdata, dict)
+        except Exception as e:
+            R.bad("HİPOTEZ FAYLI OXUNMUR: %s (%s)" % (p.name, e))
+            hdata = None
+
+    # Bölmə başlığı və tokeni
+    if not re.search("(?m)" + heading_re(HYP_HEADINGS, HYP_MARK), md):
+        R.bad("HİPOTEZLƏR BÖLMƏSİ YOXDUR: başlıq bunlardan biri olmalıdır: %s"
+              % ", ".join("## " + h for h in HYP_HEADINGS[:3]))
+    if not re.search(r"(?m)^\s*\{\{\s*hypotheses(?:\s*:\s*\w+)?\s*\}\}\s*$", src):
+        R.bad("HİPOTEZLƏR TOKENİ YOXDUR: src.md-də ayrıca sətirdə {{hypotheses}} yaz (cədvəl hypotheses.json-dan yaranır)")
+
+    if hdata is None:
+        return
+    if not str(hdata.get("question", "")).strip():
+        R.bad("HİPOTEZ SUALI YOXDUR: hypotheses.json-da \"question\" yaz")
+    hyps = hdata.get("hypotheses")
+    if not isinstance(hyps, list):
+        R.bad("HİPOTEZLER SİYAHISI YOXDUR: hypotheses.json-da \"hypotheses\" siyahısı olmalıdır")
+        return
+    if len(hyps) < 3:
+        R.bad("HİPOTEZ AZDIR: ən azı 3 rəqib hipotez lazımdır (indiki: %d)" % len(hyps))
+    kinds = {str(h.get("kind", "")).strip() for h in hyps if isinstance(h, dict)}
+    badk = kinds - {"main", "alternative", "null"}
+    if badk:
+        R.bad("HİPOTEZ NÖVÜ YANLIŞDIR: %s (main / alternative / null olmalıdır)" % ", ".join(sorted(badk)))
+    if "alternative" not in kinds:
+        R.bad("HİPOTEZ ALTERNATİVİ YOXDUR: ən azı bir \"alternative\" hipotez lazımdır")
+    if "null" not in kinds:
+        R.bad("HİPOTEZ NULL YOXDUR: ən azı bir \"null\" (effekt yoxdur / status-kvo) hipotez lazımdır")
+
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
+    verdicts = []
+    for i, h in enumerate(hyps, 1):
+        if not isinstance(h, dict):
+            R.bad("HİPOTEZ OBYEKT DEYİL: #%d" % i)
+            continue
+        hid = str(h.get("id") or "").strip() or "#%d" % i
+        if not str(h.get("statement", "")).strip():
+            R.bad("HİPOTEZ BƏYANI YOXDUR: %s" % hid)
+        if not str(h.get("refute_if", "")).strip():
+            R.bad("HİPOTEZ İNKAR ŞƏRTİ YOXDUR: %s (refute_if yaz)" % hid)
+        preds = h.get("predictions")
+        if not isinstance(preds, list) or not preds:
+            R.bad("HİPOTEZ PROQNOZU YOXDUR: %s (ən azı bir prediction lazımdır)" % hid)
+            preds = []
+        verdict = str(h.get("verdict", "")).strip()
+        if verdict not in {"supported", "refuted", "inconclusive"}:
+            R.bad("HİPOTEZ HÖKMÜ YANLIŞDIR: %s (%s; supported / refuted / inconclusive olmalıdır)" % (hid, verdict or "boş"))
+        verdicts.append(verdict)
+        results, ev_ids, missing_ev_note = [], [], []
+        for j, pr in enumerate(preds, 1):
+            lab = "%s proqnoz %d" % (hid, j)
+            if not isinstance(pr, dict):
+                R.bad("HİPOTEZ PROQNOZU OBYEKT DEYİL: %s" % lab)
+                continue
+            if not str(pr.get("text", "")).strip():
+                R.bad("HİPOTEZ PROQNOZ MƏTNİ YOXDUR: %s" % lab)
+            res = str(pr.get("result", "")).strip()
+            if res not in {"supports", "contradicts", "inconclusive"}:
+                R.bad("HİPOTEZ PROQNOZ NƏTİCƏSİ YANLIŞDIR: %s (%s)" % (lab, res or "boş"))
+            else:
+                results.append(res)
+            ev = pr.get("evidence")
+            if not isinstance(ev, list):
+                R.bad("HİPOTEZ SÜBUT SİYAHISI YOXDUR: %s (evidence: [\"<tapıntı id>\"] və ya [])" % lab)
+                ev = []
+            if not ev:
+                if res != "inconclusive":
+                    R.bad("HİPOTEZ SÜBUTSUZDUR: %s, evidence [] yalnız result \"inconclusive\" üçün ola bilər" % lab)
+                else:
+                    note = str(pr.get("note") or h.get("note") or "").strip()
+                    if not _note_present(note):
+                        missing_ev_note.append(lab)
+            else:
+                for eid in ev:
+                    sid = str(eid)
+                    f = by_id.get(sid)
+                    if f is None:
+                        R.bad("HİPOTEZ SÜBUTU TAPILMADI: %s, evidence \"%s\" findings.json-da yoxdur" % (lab, sid))
+                    elif f.get("type") not in ("fact", "estimate"):
+                        R.bad("HİPOTEZ SÜBUTU FAYL NÖVÜ YANLIŞDIR: %s, \"%s\" fact və ya estimate olmalıdır" % (lab, sid))
+                    else:
+                        ev_ids.append(sid)
+            t = pr.get("test")
+            if t is not None:
+                if not isinstance(t, dict):
+                    R.bad("HİPOTEZ SINAĞI OBYEKT DEYİL: %s (test {\"calc\": ..., \"expect\": ...} olmalıdır)" % lab)
+                else:
+                    calc = str(t.get("calc") or "").strip()
+                    expect = str(t.get("expect") or "").strip()
+                    if not calc or not expect:
+                        R.bad("HİPOTEZ SINAĞI NATAMAMDIR: %s (calc və expect lazımdır)" % lab)
+                    else:
+                        val, cerr = _hyp_calc(calc, findings, ev if ev else None)
+                        if cerr:
+                            R.bad("HİPOTEZ SINAĞI MƏNBƏSİZDİR: %s; %s" % (lab, cerr))
+                        else:
+                            holds = _expect_holds(val, expect)
+                            if holds is None:
+                                R.bad("HİPOTEZ SINAĞI ŞƏRTİ YANLIŞDIR: %s, expect \"%s\"" % (lab, expect))
+                            else:
+                                want = "supports" if holds else "contradicts"
+                                if res != want:
+                                    R.bad("HİPOTEZ SINAĞI UYĞUN DEYİL: %s, calc %s = %g, expect %s -> result \"%s\" olmalıdır, "
+                                          "yazılıb \"%s\"" % (lab, calc, val, expect, want, res))
+        for lab in missing_ev_note:
+            R.bad("HİPOTEZ QEYDİ YOXDUR: %s, evidence [] üçün nəyin çatışmadığını note-da yaz" % lab)
+
+        if verdict == "supported":
+            if "supports" not in results:
+                R.bad("HİPOTEZ HÖKMÜ SÜBUTSUZDUR: %s, \"supported\" üçün ən azı bir supports proqnoz lazımdır" % hid)
+            if "contradicts" in results and not _note_ok(h.get("note")):
+                R.bad("HİPOTEZ HÖKMÜ İZAHSIZDIR: %s, supported hipotezdə contradicts proqnoz var; note-da izah et" % hid)
+            domains = set()
+            for sid in ev_ids:
+                f = by_id.get(sid) or {}
+                host = origin_host(f.get("source_url", ""))
+                reg = registrable(host) if host else ""
+                if reg and not reg.startswith("arxiv:"):
+                    domains.add(reg)
+            if len(domains) < 2:
+                R.bad("HİPOTEZ TƏK MƏNBƏYƏ SÖYKƏNİR: %s, \"supported\" hipotez ən azı 2 fərqli domen sübutuna söykənməlidir "
+                      "(indiki: %s). İkinci sübut xətti tap və ya hökmü endir (refuted/inconclusive)"
+                      % (hid, ", ".join(sorted(domains)) or "yoxdur"))
+        elif verdict == "refuted":
+            if "contradicts" not in results:
+                R.bad("HİPOTEZ HÖKMÜ UYĞUN DEYİL: %s, \"refuted\" üçün ən azı bir contradicts proqnoz lazımdır" % hid)
+
+    conclusion = str(hdata.get("conclusion", "")).strip()
+    if not conclusion:
+        R.bad("HİPOTEZ NƏTİCƏSİ YOXDUR: hypotheses.json-da \"conclusion\" yaz")
+    elif len(hyps) >= 3 and verdicts and all(v == "supported" for v in verdicts):
+        if len(re.findall(r"[^\W\d_]{2,}", conclusion)) < 8 or not COMPAT_RE.search(conclusion):
+            R.bad("HİPOTEZ HÖKMLƏRİ BİTTƏRƏF SÜBUT OLUNUB: bütün hipotezlər \"supported\" ola bilməz; conclusion-da "
+                  "rəqib hipotezlərin niyə uyğun olduğunu izah et və ya ən azı birinin hökmünü endir")
+
+
+def render_src(src, findings, coverage=None, hypotheses=None):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     errs, out = [], []
@@ -2255,6 +2536,12 @@ def render_src(src, findings, coverage=None):
                     errs.append("BOŞLUQ MƏTNİNDƏ MƏNBƏSİZ RƏQƏM: %s (%s). searched-də yalnız harada axtardığını və nəticəni sözlə yaz; "
                                 "rəqəm tapıntıdır" % (k, ", ".join(bad)))
             out.append(gaps_table(coverage, gt.group(1) or "az"))
+            continue
+        ht = HYP_TOKEN.search(ln)
+        if ht:   # hipotezlər cədvəli hypotheses.json-dan yaranır (rəqəmlər calc-dan)
+            if HYP_TOKEN.sub("", ln).strip():
+                errs.append("HİPOTEZLƏR TOKENİ AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
+            out.append(hypotheses_table(hypotheses, findings, ht.group(1) or "az"))
             continue
         kt = KT_TOKEN.search(ln)
         if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
@@ -2671,9 +2958,9 @@ def check_currency(R, findings, md, src=None, token_mode=False):
             R.bad(msg)
 
 
-def check_src(R, src, findings, md, coverage=None):
+def check_src(R, src, findings, md, coverage=None, hypotheses=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
-    rendered, errs = render_src(src, findings, coverage)
+    rendered, errs = render_src(src, findings, coverage, hypotheses)
     if gap_items(coverage) and not GAPS_TOKEN.search(src):
         R.bad("BOŞLUQLAR BÖLMƏSİ YOXDUR: coverage.json-da %d bölmə tapılmayıb və ya qismən tapılıb. src.md-də boşluqlar başlığının "
               "altına ayrıca sətirdə {{gaps}} yaz (cədvəl coverage.json-dan yaranır)" % len(gap_items(coverage)))
@@ -2747,7 +3034,7 @@ def check_src(R, src, findings, md, coverage=None):
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t))))
+    t = HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = Y_TOKEN.sub(" ", t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
@@ -3190,7 +3477,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         except (OSError, ValueError):
             cov_json = None
         src_text = src_path.read_text(encoding="utf-8")
-        nonq = check_src(R, src_text, findings, md, cov_json)
+        hyp_json = read_hypotheses(stem)
+        nonq = check_src(R, src_text, findings, md, cov_json, hyp_json)
+        check_hypotheses(R, stem, findings, md, src_text, token_mode)
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:

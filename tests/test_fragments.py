@@ -211,8 +211,25 @@ try:
                  {"text": "Mövsümilik nəzərə alınmayıb", "severity": "low",
                   "response": "partially", "response_note": "Boşluqlar bölməsinə qeyd əlavə olundu, data tapılmadı"}]},
             ensure_ascii=False), encoding="utf-8")
+        (reports / "e2e.hypotheses.json").write_text(json.dumps({
+            "question": "Dövriyyə nə qədərdir?",
+            "hypotheses": [
+                {"id": "H1", "statement": "Dövriyyə 57,4 mlrd manatdır.", "kind": "main",
+                 "refute_if": "Mənbə başqa rəqəm göstərərsə.",
+                 "predictions": [{"text": "Dövriyyə böyükdür.", "evidence": ["d1"], "result": "contradicts"}],
+                 "verdict": "refuted", "note": "Sınaq sübutu əks nəticəni göstərir."},
+                {"id": "H2", "statement": "Dövriyyə azalır.", "kind": "alternative",
+                 "refute_if": "Ardıcıl artım görünərsə.",
+                 "predictions": [{"text": "Azalma gözlənilir.", "evidence": [], "result": "inconclusive"}],
+                 "verdict": "inconclusive", "note": "Dinamika üçün data tapılmadı."},
+                {"id": "H3", "statement": "Dövriyyə dəyişmir.", "kind": "null",
+                 "refute_if": "Dəyişiklik qeydə alınarsa.",
+                 "predictions": [{"text": "Fərq yoxdur.", "evidence": [], "result": "inconclusive"}],
+                 "verdict": "inconclusive", "note": "Müqayisə datası yoxdur."}],
+            "conclusion": "H1 təkzib olunur, qalanları üçün data yoxdur."}, ensure_ascii=False), encoding="utf-8")
         src = ("# Pərakəndə ticarət\n\nTarix: 2026-11-25\n\n## Xülasə\n"
                "{{y:2023}}-cü ildə dövriyyə {{fu:d1}} olub.\n\n## Əsas rəqəmlər\n{{key_table}}\n\n"
+               "## Hipotezlər və sınaqlar\n{{hypotheses}}\n\n"
                "## Tənqid və əks mövqe\n"
                "Ən zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, "
                "artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər "

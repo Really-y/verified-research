@@ -16,6 +16,9 @@ Tarix: <YYYY-AA-GG>
 ## Tənqid və əks mövqe
 <ən zəif fərziyyə; əks mövqe; əsas etirazlar və cavablar; tənqiddən sonra əminlik səviyyəsi>
 
+## Hipotezlər və sınaqlar
+{{hypotheses}}
+
 ## Boşluqlar və risklər
 ## Metod
 ## Mənbələr

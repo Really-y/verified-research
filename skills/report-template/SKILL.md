@@ -12,6 +12,7 @@ Yoxlama skripti iki şeyi mətndə axtarır, ona görə bunları dəqiq işlət:
 - **Təxmin işarəsi:** `TƏXMİN`, `ESTIMATE`, `ОЦЕНКА` və ya `TAHMİN` (böyük hərflərlə). Hesablanmış hər rəqəm (artım faizi, pay, yuvarlaqlaşdırılmış cəm) hesabatda keçdiyi **hər sətirdə** işarəli olmalıdır: sətrin özündə, sətrin aid olduğu başlıqda, ya da cədvəl sətridirsə cədvəlin üstündəki yazıda (cədvəldən əvvəlki 2 sətir içində; cədvəlin sütun başlığı sayılmır). Skript bunu yoxlayır.
 
 - **Tənqid bölməsinin başlığı:** `## Tənqid və əks mövqe`, `## Critique and counter-case`, `## Критика и контраргументы` və ya `## Eleştiri ve karşı görüş`.
+- **Hipotezlər bölməsinin başlığı:** `## Hipotezlər və sınaqlar`, `## Hypotheses and tests`, `## Гипотезы и проверки` və ya `## Hipotezler ve testler`. Token rejimində `reports/<ad>.hypotheses.json` məcburidir və bölmədə ayrıca sətirdə `{{hypotheses}}` yazılır: skript hipotezlər, proqnozlar, `calc` sınaqları, nəticələr və hökmlərdən cədvəl yaradır (rəqəmlər `calc`-dan gəlir, əl ilə yazılmır).
 
 ## Token rejimi (standart yol)
 Hesabatı belə yaz. Rəqəmləri əl ilə köçürmək əvəzinə hesabatın mənbəyini `reports/<ad>.src.md` faylına yaz və rəqəmləri token ilə qoy:
@@ -33,4 +34,5 @@ Qaydalar:
 - Faktları, təhlili və tövsiyələri ayrı bölmələrdə saxla.
 - Tapılmayan data boşluqlar bölməsində yazılır: başlığın altına ayrıca sətirdə `{{gaps}}` (və ya `{{gaps:en}}`, `ru`, `tr`) yaz. Cədvəl `coverage.json`-dan yaranır: hər `partial`/`not_found` bölmə, harada və hansı dillərdə axtarıldığı. Tapılmayan bölmə varsa və `{{gaps}}` yoxdursa, yoxlama skripti hesabatı rədd edir. Cədvəlin altında öz sözlərinlə nəyin qərara təsir etdiyini yaz.
 - Əsas rəqəm iki mənbədə fərqlidirsə, hər ikisini göstər.
+- Hipotezlər bölməsində `{{hypotheses}}` tokeni ayrıca sətirdə olmalıdır; cədvəli əl ilə yazma. `hypotheses.json`-da ən azı 3 rəqib hipotez (alternative və null daxil), hər biri üçün `refute_if` və proqnozlar, `supported` üçün ən azı 2 fərqli domen sübutu, maşın sınağında `calc` yalnız mənbəli tapıntı dəyərlərindən ibarət olmalıdır.
 - Hesabatın sonunda skriptin yaratdığı `<ad>.quality.md` faylına keçid ver.

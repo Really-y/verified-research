@@ -14,13 +14,15 @@ E1 = {"id": "e1", "indicator": "Onlayn satış", "type": "estimate", "value": "7
 BASE = [F1, F2, E1]
 def src_doc(body, rows=None):
     rows = rows or [["Dövriyyə", "{{f:d1}} mlrd manat", L]]
-    return md(body, rows)
+    return md(body, rows) + HYP_SECTION
 def TK(name, body, findings=BASE, rows=None, md_edit=None, note="", cov=COV):
     src = src_doc(body, rows)
-    out, errs = V.render_src(src, findings, cov)
+    fid = next((f.get("id") for f in findings if isinstance(f, dict) and f.get("id") and f.get("type") in ("fact", "estimate")), "d1")
+    hyp = minimal_hypotheses(fid)
+    out, errs = V.render_src(src, findings, cov, hyp)
     if md_edit:
         out = md_edit(out)
-    run(name, out, findings, cov=cov, extra={".src.md": src}, note=note)
+    run(name, out, findings, cov=cov, extra={".src.md": src, ".hypotheses.json": hyp}, note=note)
 good = "{{y:2025}}-ci ildə dövriyyə {{f:d1}} mlrd manat olub; onlayn pay {{f:p1}}%. Onlayn satış {{f:e1}} mlrd manat."
 TK("t00_token_ok", good, note="token report: facts + estimate (TƏXMİN added by renderer)")
 TK("t01_years_names", good + " {{y:2024}}-cü ildən bəri {{n:ISO 9001}} və {{n:G20}} qaydaları tətbiq olunur; {{y:15 mart 2025}} qərarı.", note="years via {{y:}}, names via {{n:}}")

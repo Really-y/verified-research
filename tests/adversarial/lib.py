@@ -80,3 +80,29 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     RESULTS.append((name, res, note, probs))
     print("%-7s %-26s %s%s" % (res, name, note, "".join("\n          " + p for p in probs[:3])))
     return res
+
+HYP_SECTION = "\n\n## Hipotezlər və sınaqlar\n\n{{hypotheses}}\n"
+
+
+def minimal_hypotheses(fid="d1"):
+    """Token rejimli sınaq hesabatları üçün minimal düzgün hypotheses.json (bir rədd edilmiş, iki qeyri-müəyyən hipotez)."""
+    return {
+        "question": "Sınaq sualı hansı hipotezi dəstəkləyir?",
+        "hypotheses": [
+            {"id": "H1", "statement": "Əsas hipotez sınaq üçün doğrudur.", "kind": "main",
+             "refute_if": "Tapıntı əks nəticə göstərərsə.",
+             "predictions": [{"text": "Əsas hipotez tapıntı ilə ziddiyyət təşkil edir.",
+                              "evidence": [fid], "result": "contradicts"}],
+             "verdict": "refuted", "note": "Tapıntı əks istiqaməti göstərir."},
+            {"id": "H2", "statement": "Alternativ izah da mümkündür.", "kind": "alternative",
+             "refute_if": "Alternativ izahı təsdiqləyən müstəqil sübut tapılarsa.",
+             "predictions": [{"text": "Alternativ üçün əlavə data gözlənilir.",
+                              "evidence": [], "result": "inconclusive"}],
+             "verdict": "inconclusive", "note": "Bu hipotez üçün əlavə data tapılmadı."},
+            {"id": "H3", "statement": "Effekt yoxdur (status-kvo).", "kind": "null",
+             "refute_if": "Güclü statistik effekt göstərilsə.",
+             "predictions": [{"text": "Null hipotez üçün fərq gözlənilmir.",
+                              "evidence": [], "result": "inconclusive"}],
+             "verdict": "inconclusive", "note": "Fərqi ölçən data yoxdur."}],
+        "conclusion": "Sübut H1-i təkzib edir; H2 və H3 üçün data çatışmır, ona görə nəticə qeyri-müəyyəndir.",
+    }

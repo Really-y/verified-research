@@ -22,6 +22,8 @@ Hesabatı, `findings.json`-u və `coverage.json`-u oxu, sonra:
    - **daxili ziddiyyət:** xülasə hesabatın öz datası ilə ziddiyyət təşkil edirmi (məsələn, "ən yüksək CVSS 8.8" deyilir, datada 9.1 var; "ən sürətli artım" deyilir, modeldə artım mənfidir);
    - **müqayisə pəncərələri:** iki variant eyni dövr, eyni tərif və eyni hesablama bazası ilə müqayisə olunurmu.
 4. **Uğursuzluq nümunələri.** Oxşar cəhdlərin uğursuz olduğu halları bir dəfə özün axtar. Tapsan, mənbə linki ilə yaz. Rəqəm gətirirsənsə, o da tapıntı qaydalarına tabedir (mənbə, sitat).
+4a. **Hipotezlər.** `hypotheses.json`-u da oxu: rədd edilmiş və ya zəif hipotezlərin ən güclü versiyasını (steelman) qur, bütün hipotezlərin supported olub-olmadığını və konklüziyanın rəqibləri niyə uyğun saydığını yoxla, buraxılmış rəqib hipotez varmı tap. Maşın sınaqlarının (`calc`, `expect`) nəticələrlə uyğunluğunu və `supported` hipotezlərin ən azı iki fərqli domen sübutuna söykəndiyini tənqid et; cədvəldəki boşluğu etiraz kimi yaz.
+
 5. Hər etiraza ciddilik ver: `high` (yanlışdırsa nəticə dəyişir), `medium` (nəticə zəifləyir), `low` (dəqiqləşdirmə).
 
 Nəticəni `reports/<ad>.critique.json` formatında qaytar, `"author": "critic"` sahəsi ilə; `response` və `response_note` sahələrini boş saxla, onları yazan agent doldurur. Hesabat möhkəmdirsə, bunu de, amma yenə də ən zəif üç yeri göstər. Etiraz uydurma: sübutun yoxdursa, "yoxlanmalıdır" kimi yaz.

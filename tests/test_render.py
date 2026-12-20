@@ -114,9 +114,26 @@ try:
                      {"text": "Mövsümilik nəzərə alınmayıb", "severity": "low",
                       "response": "partially", "response_note": "Boşluqlar bölməsinə qeyd əlavə olundu, data tapılmadı"}]},
                 ensure_ascii=False), encoding="utf-8")
+            (reports / ("%s.hypotheses.json" % subdir)).write_text(json.dumps({
+                "question": "Rüsum nə qədərdir?",
+                "hypotheses": [
+                    {"id": "H1", "statement": "Rüsum 15 manatdır.", "kind": "main",
+                     "refute_if": "Rəsmi mənbə başqa rəqəm göstərərsə.",
+                     "predictions": [{"text": "Rüsum 15 manatdır.", "evidence": ["r1"], "result": "contradicts"}],
+                     "verdict": "refuted", "note": "Test sübutu əks nəticəni göstərir."},
+                    {"id": "H2", "statement": "Rüsum azalır.", "kind": "alternative",
+                     "refute_if": "Ardıcıl illər eyni qalarsa.",
+                     "predictions": [{"text": "Azalma gözlənilir.", "evidence": [], "result": "inconclusive"}],
+                     "verdict": "inconclusive", "note": "Dinamika üçün data tapılmadı."},
+                    {"id": "H3", "statement": "Rüsum dəyişmir.", "kind": "null",
+                     "refute_if": "Dəyişiklik qeydə alınarsa.",
+                     "predictions": [{"text": "Fərq yoxdur.", "evidence": [], "result": "inconclusive"}],
+                     "verdict": "inconclusive", "note": "Müqayisə datası yoxdur."}],
+                "conclusion": "H1 təkzib olunur, qalanları üçün data yoxdur."}, ensure_ascii=False), encoding="utf-8")
             src = ("# Rüsum\n\nTarix: 2026-11-25\n\n## Xülasə\n"
                    "{{y:2025}}-ci ildə dövlət rüsumu {{fu:r1}} təşkil edir.\n\n"
                    "## Əsas rəqəmlər\n{{key_table}}\n\n"
+                   "## Hipotezlər və sınaqlar\n{{hypotheses}}\n\n"
                    "## Tənqid və əks mövqe\n"
                    "Ən zəif fərziyyə tələbin növbəti üç ildə indiki tempdə artacağıdır. Əks mövqe: bazar artıq doymuş ola bilər, "
                    "artım yalnız qiymət artımından gəlir, həcm isə sabitdir. Əsas etirazlar: güclü rəqib qiyməti aşağı sala bilər "

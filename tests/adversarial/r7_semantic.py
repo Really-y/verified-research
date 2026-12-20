@@ -12,9 +12,11 @@ U = A + P; L = "[DSK](%s)" % U
 def F(ind, v, q, fid, **kw):
     return fact(ind, v, U, q, id=fid, **kw)
 def S(name, findings, body, fc="auto", note="", receipt=True):
-    src = md(body, [["Göstərici", "{{f:%s}}" % findings[0]["id"], "[DSK](%s)" % findings[0]["source_url"]]])
-    out, _ = V.render_src(src, findings)
-    extra = {".src.md": src}
+    src = md(body, [["Göstərici", "{{f:%s}}" % findings[0]["id"], "[DSK](%s)" % findings[0]["source_url"]]]) + HYP_SECTION
+    fid = next((f.get("id") for f in findings if isinstance(f, dict) and f.get("id") and f.get("type") in ("fact", "estimate")), findings[0].get("id", "d1"))
+    hyp = minimal_hypotheses(fid)
+    out, _ = V.render_src(src, findings, None, hyp)
+    extra = {".src.md": src, ".hypotheses.json": hyp}
     if fc != "auto":
         extra[".factcheck.json"] = fc
     if not receipt:
