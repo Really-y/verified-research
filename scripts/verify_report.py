@@ -462,6 +462,69 @@ def _occ_windows(text, quote, value, radius=300):
     return windows
 
 
+_ATTR_AFTER_RE = re.compile(r"(?i)(?:according\s+to|\bdata\s+from\b|\bfigures\s+from\b|\bsource\s*:|mənbə\s*:|по\s+данным|согласно\s+данным|\bисточник\s*:|\bkaynak\s*:|\bciting\b)")
+
+
+def _main_org_spans(text, f):
+    """Əsas qurum adının mətn parçasındakı keçid aralıqları (match_main_org-un spans variantı)."""
+    names, domains = _main_org_identities(f)
+    spans = []
+    low = unicodedata.normalize("NFC", str(text or "")).lower()
+    for d in domains:
+        if d:
+            for m in re.finditer(r"(?<![\w.-])%s(?![\w.-])" % re.escape(d), low):
+                spans.append((m.start(), m.end(), d))
+    toks = [(m.group().lower(), m.start(), m.end()) for m in _ORG_WORD_RE.finditer(text or "")]
+    for n in names:
+        abbrevs = _org_abbrevs(n)
+        for tw, s, e in toks:
+            if tw in abbrevs:
+                spans.append((s, e, n))
+        stems = [w[:6] for w in _org_significant(n)]
+        if not stems:
+            continue
+        need = len(stems) if len(stems) <= 3 else len(stems) - 1
+        maxw = len(_org_words(n)) + 3
+        for i in range(len(toks)):
+            matched = set()
+            for j in range(i, min(len(toks), i + maxw)):
+                t = toks[j][0]
+                for si, st in enumerate(stems):
+                    if si not in matched and (t == st or (len(st) >= 3 and t.startswith(st))):
+                        matched.add(si)
+                        break
+                if len(matched) >= need:
+                    spans.append((toks[i][1], toks[j][2], n))
+                    break
+    return spans
+
+
+def _attr_to_main(window, main_f):
+    """Pəncərədə əsas quruma ətribusiya varmı: əsas qurum adı ətribusiya frazasının
+    yiyəsi/mübtədası olmalıdır (eyni cümlədə, frazaya yaxın). Təsdiq qurumunun özünə
+    ətribusiya ("Mərkəzi Bankın ... məlumatına görə") və ayrıca cümlədəki əsas qurum
+    adı (metodoloji ziddiyyət) əsas mənbəyə istinad sayılmır."""
+    for seg in re.split(r"(?<=[.!?;])\s+", window or ""):
+        if not seg.strip():
+            continue
+        spans = _main_org_spans(seg, main_f)
+        if not spans:
+            continue
+        for rx in ATTR_RES:
+            for am in rx.finditer(seg):
+                after_ok = bool(_ATTR_AFTER_RE.search(am.group()))
+                for s, e, label in spans:
+                    if e <= am.start():
+                        gap = seg[e:am.start()]
+                        if len(gap) <= 100 and re.fullmatch(r"[\s\w\-'’]*", gap or ""):
+                            return label
+                    elif after_ok and s >= am.end():
+                        gap = seg[am.end():s]
+                        if len(gap) <= 80 and re.fullmatch(r"[\s\w\-'’]*", gap or "") and len(_ORG_WORD_RE.findall(gap)) <= 6:
+                            return label
+    return None
+
+
 def _word_shingles(text, n=8):
     words = _ORG_WORD_RE.findall(_page_plain(text))
     return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
@@ -530,13 +593,87 @@ def word_number(v):
     return _NUM_WORDS.get(re.sub(r"\s+", " ", str(v or "")).strip().lower(), v)
 
 
-UNIT_SCALE = [(r"\b(?:min|thousand|тыс|bin)\b", 1e3), (r"\b(?:mln|million|milyon|млн)\b", 1e6),
-              (r"\b(?:mlrd|milyard|billion|bn|млрд|milyar)\b", 1e9), (r"\b(?:trln|trillion|трлн|trilyon)\b", 1e12)]
+UNIT_SCALE = [(r"\b(?:min|thousands?|thsd|ths|k|bin|тыс\.?|тысяч\w*)\b", 1e3),
+              (r"\b(?:mln|mn|millions?|milyon|млн\.?|миллион\w*)\b", 1e6),
+              (r"\b(?:mlrd|mrd|bln|bn|milyard|milyar|billions?|млрд\.?|миллиард\w*)\b", 1e9),
+              (r"\b(?:trln|trillions?|trilyon|трлн\.?|триллион\w*)\b", 1e12),
+              (r"\b(?:quadrillion|kvadrilyon|квадриллион\w*)\b", 1e15)]
+
+# Birgə vahid parseri: hipotez calc (__hyp_unit_scale__/unit_scales) və bucaq trianqulyasiyası
+# (_unit_key_scale/_unit_scale_of_token) eyni tokenləşdirmə, miqyas və valyuta qanonicalaşdırmasını
+# işlədir ("USD mn" = "million USD" = 1e6; "m"/"b" tək miqyas tokeni yalnız valyutaya bitişik olanda).
+_UNIT_SYMBOLS = (("₼", " azn "), ("$", " usd "), ("€", " eur "), ("₽", " rub "),
+                 ("₺", " try "), ("₾", " gel "), ("£", " gbp "), ("%", " faiz "))
+_UNIT_DROP_TOKENS_SHARED = {"abş", "abs", "us", "usa", "american", "amerikan",
+                            "azərbaycan", "azerbaycan", "azerbaijani"}
+
+
+def _unit_tokens(unit):
+    """Vahid mətnini hərf tokenlərinə bölür; simvollar ($, €, ₼, £, %...) sözə çevrilir ("$m" -> [usd, m])."""
+    s = unicodedata.normalize("NFC", str(unit or "")).lower()
+    for sym, word in _UNIT_SYMBOLS:
+        s = s.replace(sym, word)
+    return re.findall(r"[^\W\d_]+", s, re.UNICODE)
+
+
+def _shared_currency(tok):
+    """Valyuta sinonimi -> kanonik kod (manat/AZN/₼ -> azn, dollar/USD/$ -> usd, ...); deyilsə None."""
+    if tok == "azn" or tok.startswith("manat"):
+        return "azn"
+    if tok == "usd" or tok.startswith("dollar"):
+        return "usd"
+    if tok == "eur" or tok.startswith("euro") or tok.startswith("avro") or tok.startswith("evro"):
+        return "eur"
+    if tok == "rub" or tok.startswith("rubl") or tok.startswith("ruble") or tok.startswith("руб"):
+        return "rub"
+    if tok == "gel" or tok.startswith("lari"):
+        return "gel"
+    if tok in ("try", "tl") or tok.startswith("lira") or tok.startswith("lirə"):
+        return "try"
+    if tok == "gbp" or tok.startswith("pound") or tok.startswith("funt"):
+        return "gbp"
+    return None
+
+
+def _shared_token_scale(tok):
+    """Valyutasız miqyas tokeni -> əmsal (min/k -> 1e3, mln/mn -> 1e6, mlrd/bn -> 1e9, trln -> 1e12).
+
+    "m" və "b" bura daxil deyil: onlar yalnız bitişik valyuta tokeni ilə miqyas sayılır
+    (_unit_token_scale_at). Noktalı formalar ("mln.", "тыс.") tokenləşdirmədə nöqtədən azad olur."""
+    if tok.startswith(("quadrillion", "kvadrilyon")) or tok.startswith("квадриллион"):
+        return 1e15
+    if tok.startswith(("trillion", "trilyon")) or tok in ("trln", "tn") or \
+            tok.startswith("трлн") or tok.startswith("триллион"):
+        return 1e12
+    if tok.startswith(("billion", "milyard", "milyar")) or tok in ("mlrd", "bn", "bln", "mrd") or \
+            tok.startswith("млрд") or tok.startswith("миллиард"):
+        return 1e9
+    if tok.startswith(("million", "milyon")) or tok in ("mln", "mn", "mio") or \
+            tok.startswith("млн") or tok.startswith("миллион"):
+        return 1e6
+    if tok in ("k", "min", "bin", "ths", "thsd", "тыс") or tok.startswith("thousand") or \
+            tok.startswith("тысяч"):
+        return 1e3
+    return None
+
+
+def _unit_token_scale_at(toks, i):
+    """İndeksdəki tokenin effektiv miqyası: "m"/"b" yalnız qonşu token valyutadırsa miqyasdır."""
+    tok = toks[i]
+    sc = _shared_token_scale(tok)
+    if sc is not None:
+        return sc
+    if tok in ("m", "b"):
+        for j in (i - 1, i + 1):
+            if 0 <= j < len(toks) and _shared_currency(toks[j]):
+                return 1e6 if tok == "m" else 1e9
+    return None
 
 
 def unit_scales(unit):
-    """Vahiddəki miqyas sözü: "mln lari" -> 1e6 (value 287, value_num 287000000 eyni dəyərdir)."""
-    return [k for rx, k in UNIT_SCALE if re.search(rx, str(unit or ""), re.I)]
+    """Vahiddəki miqyas sözləri: "mln lari" -> [1e6] (value 287, value_num 287000000 eyni dəyərdir)."""
+    toks = _unit_tokens(unit)
+    return [sc for i in range(len(toks)) if (sc := _unit_token_scale_at(toks, i)) is not None]
 
 
 def sig_digits(x):
@@ -1232,13 +1369,21 @@ ID_RE = re.compile(r"(?:\b(?:19[5-9]\d|20\d{2})/\d{1,4}(?:/(?:EC|EU|EEC|EÜ|AT|A
 
 
 SCALES = [("kvadrilyon", r"kvadrilyon|quadrillion|квадриллион"), ("yuzmilyard", r"yüz[ \u00a0]+milyard|hundred[ \u00a0]+billion|сто[ \u00a0]+миллиард"),
-          ("trilyon", r"trilyon|trillion|trln|trn|tn|трлн|триллион"), ("milyard", r"milyard|milyar|billion|bln|bn|mlrd|mrd|млрд|миллиард"),
-          ("milyon", r"milyon|million|mln|mio|млн|миллион"), ("min", r"min|thousand|тыс|тысяч|bin")]
+          ("trilyon", r"trilyon|trillion|trln|trn|tn|трлн|триллион"), ("milyard", r"milyard|milyar|billions?|bln|bn|mlrd|mrd|млрд|миллиард"),
+          ("milyon", r"milyon|millions?|mln|mn|mio|млн|миллион"), ("min", r"min|thousands?|ths|thsd|тыс|тысяч|bin")]
 _SCALE_RE = re.compile(r"(?i)[ \u00a0]*(?:%s)(?:(?<=[a-zа-я]{4})[a-zəöüğışçа-я]*|(?![a-zа-я]))" % "|".join("(?P<%s>%s)" % (k, v) for k, v in SCALES))
 
 
+# "7.4 USD bn" / "7.4 USD m" / "7.4 $m": valyutadan sonra gələn miqyas da ədədin miqyasıdır
+_SCALE_AFTER_CUR = re.compile(
+    r"(?i)[ \u00a0]*(?:manat|azn|usd|eur|dollar\w*|avro|euro\w*|rubl\w*|rub|lira|try|gel|lari|\$|€|₼|₽|£|₺)[ \u00a0]*"
+    r"(?:(?P<milyard>billions?|milyard|milyar|bln|bn|mlrd|mrd|млрд|миллиард\w*)"
+    r"|(?P<milyon>millions?|milyon|mln|mn|mio|млн|миллион\w*|m)"
+    r"|(?P<min>thousands?|min|bin|ths|thsd|тыс|тысяч\w*|k)"
+    r"|b)(?![a-zа-яəöüğışç])")
+
 _PCT = re.compile(r"[ \u00a0]*(?:%|faiz|percent|процент)", re.I)
-_CUR = re.compile(r"(?i)[ \u00a0]*(?:(?:trilyon|trillion|milyard|billion|mlrd|bn|milyon|million|mln|min|thousand|тыс|млрд|млн)\w*[ \u00a0]*)?"
+_CUR = re.compile(r"(?i)[ \u00a0]*(?:(?:trilyon|trillions?|milyard|billions?|mlrd|bn|milyon|millions?|mln|mn|min|thousands?|ths|thsd|тыс|млрд|млн)\w*[ \u00a0]*)?"
                   r"(?:manat|azn|usd|eur|dollar|avro|euro|rubl|rub|lira|try|gel|lari|\$|€|₼|₽)")
 
 
@@ -1251,9 +1396,17 @@ def unit_kind(text, pos):
 
 
 def scale_at(text, pos):
-    """Ədədin ardınca gələn miqyas sözü (normallaşdırılmış) və ya None."""
+    """Ədədin ardınca gələn miqyas sözü (normallaşdırılmış) və ya None.
+
+    Birbaşa miqyas ("7,4 mlrd") və ya valyutadan sonrakı miqyas ("7,4 USD bn", "7,4 USD m", "7,4 $m")."""
     m = _SCALE_RE.match(text, pos)
-    return next((k for k, _ in SCALES if m and m.group(k)), None)
+    found = next((k for k, _ in SCALES if m and m.group(k)), None)
+    if found:
+        return found
+    m = _SCALE_AFTER_CUR.match(text, pos)
+    if m:
+        return next((k for k in ("milyard", "milyon", "min") if m.group(k)), "milyard")
+    return None
 
 
 NUMERIC_DATE_RE = re.compile(r"(?<![\d.,/])(?:(?:0?[1-9]|[12]\d|3[01])[./-](?:0?[1-9]|1[0-2])[./-](?:19|20)\d{2}"
@@ -2511,9 +2664,18 @@ def _hyp_additive_consts(calc):
 
 
 def _hyp_unit_scale(f):
-    """Tapıntının vahid miqyası (mlrd=1e9, mln=1e6, min=1e3; miqyas sözü yoxdursa 1)."""
+    """Tapıntının vahid miqyası (mlrd=1e9, mln=1e6, min=1e3; miqyas sözü yoxdursa 1).
+
+    Kütlə vahidləri kq-a görə nisbi miqyaslanır (ton=1000 kq, qram=0.001 kq), ona görə
+    "7.4 ton * 1000" ilə "5000 kq" eyni miqyasda müqayisə oluna bilir."""
     scales = unit_scales((f or {}).get("unit"))
-    return float(scales[0]) if scales else 1.0
+    scale = float(scales[0]) if scales else 1.0
+    toks = _unit_tokens((f or {}).get("unit"))
+    if any(t == "t" or t.startswith("ton") or t.startswith("тонн") for t in toks):
+        scale *= 1000.0
+    elif any(t in ("g", "q") or t.startswith(("gram", "qram")) for t in toks):
+        scale *= 0.001
+    return scale
 
 
 def _hyp_calc(calc, findings, evidence=None):
@@ -2521,7 +2683,9 @@ def _hyp_calc(calc, findings, evidence=None):
     sübut tapıntılarının dəyərindən olmalı, ya da icazəli sabitdən — vurma/bölmədə 100 və ya 10^n,
     toplama/çıxmada yalnız bir dəfə 1 ("(7.4 / 5.0 - 1) * 100"). Sabitlərdən ibarət alt ifadələr,
     sabitə unary +/- və qüvvət rədd olunur; oxunmayan calc da rədd olunur (atlandırmır).
-    Miqyaslanmış sübut (×1000^k və ya birbaşa ×1000) yalnız başqa tapıntının vahidinə çevirəndə olar."""
+    Miqyaslanmış sübut (×1000^k və ya birbaşa ×1000) yalnız başqa tapıntının vahidinə çevirəndə olar.
+    Adi formalar da keçir: vaxt sabitləri vurma/bölmədə (12, 4, 52, 365, 7, 24), orta ((a+b)/2),
+    artım (a/b*100-100), faiz kəsri (12,5% tapıntısı üçün 0.125) və CAGR ((a/b)**(1/n)-1, n<=50)."""
     import ast, math
 
     def _close(a, b):
@@ -2556,12 +2720,24 @@ def _hyp_calc(calc, findings, evidence=None):
     entries = []   # (tapıntı, dəyər): canon-un bütün mənaları
     for f in pool:
         if isinstance(f, dict) and f.get("value") not in (None, ""):
+            vn = f.get("value_num")
+            vn_val = float(vn) if isinstance(vn, (int, float)) and not isinstance(vn, bool) \
+                and math.isfinite(float(vn)) else None
+            vn_scales = [1.0] + [float(s) for s in unit_scales(f.get("unit"))]
             for raw in raw_numbers(str(f.get("value"))):
+                reads = []
                 for c in canon(raw):
                     try:
-                        entries.append((f, float(c)))
+                        reads.append(float(c))
                     except ValueError:
                         pass
+                if vn_val is not None and reads:
+                    # "7,400" (7400 və ya 7.4) kimi qeyri-müəyyən oxunuşu value_num birmənalılaşdırır;
+                    # əks halda qarışıq miqyas sınağı yanlış oxunuşla keçə bilər (7400 mln - 4800000 min)
+                    cons = [x for x in reads if any(_close(abs(vn_val), x * s) for s in vn_scales)]
+                    if cons:
+                        reads = cons
+                entries.extend((f, x) for x in reads)
 
     def _matches(v):
         """Literalın uyğunlaşdığı (tapıntı, dəyər, nisbət) siyahısı: nisbət 1 = miqyassız sübut."""
@@ -2584,10 +2760,8 @@ def _hyp_calc(calc, findings, evidence=None):
     for node in ast.walk(tree):
         for ch in ast.iter_child_nodes(node):
             parents[ch] = node
-    if any(isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow) for n in ast.walk(tree)):
-        return None, "calc-da qüvvət (** / ^) icazəli deyil: %s" % calc
     _ALLOWED = (ast.Expression, ast.BinOp, ast.UnaryOp, ast.Constant, ast.Add, ast.Sub, ast.Mult, ast.Div,
-                ast.UAdd, ast.USub, ast.Load)
+                ast.Pow, ast.UAdd, ast.USub, ast.Load)
     for n in ast.walk(tree):
         if not isinstance(n, _ALLOWED):
             return None, "calc-da icazəsiz ifadə var (%s): %s" % (type(n).__name__, calc)
@@ -2599,8 +2773,41 @@ def _hyp_calc(calc, findings, evidence=None):
     def _contains_evidence(node):
         return any(_matches(float(c.value)) for c in _consts(node))
 
-    # sabitlərdən ibarət alt ifadə (10*10, 1000/10, 1+1, -(-100) ...) harada olursa olsun rədd
+    def _is_const_val(node, val):
+        return (isinstance(node, ast.Constant) and isinstance(node.value, (int, float))
+                and not isinstance(node.value, bool) and _close(float(node.value), val))
+
+    def _add_flatten(node, sign, out):
+        if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
+            _add_flatten(node.left, sign, out); _add_flatten(node.right, sign, out)
+        elif isinstance(node, ast.BinOp) and isinstance(node.op, ast.Sub):
+            _add_flatten(node.left, sign, out); _add_flatten(node.right, -sign, out)
+        else:
+            out.append((node, sign))
+
+    _TIME_CONSTS = (4.0, 7.0, 12.0, 24.0, 52.0, 365.0)
+
+    # CAGR: yalnız (a / b) ** (1 / n) forması, n kiçik müsbət tam (<= 50); başqa qüvvət rədd olunur
+    _cagr_exp_divs, _cagr_exp_consts = set(), set()
+    for pn in [n for n in ast.walk(tree) if isinstance(n, ast.BinOp) and isinstance(n.op, ast.Pow)]:
+        base, exp = pn.left, pn.right
+        n_ok = (isinstance(exp.right, ast.Constant) and isinstance(exp.right.value, (int, float))
+                and not isinstance(exp.right.value, bool)
+                and float(exp.right.value).is_integer() and 1 <= float(exp.right.value) <= 50) \
+            if isinstance(exp, ast.BinOp) and isinstance(exp.op, ast.Div) else False
+        if not (isinstance(base, ast.BinOp) and isinstance(base.op, ast.Div)
+                and _contains_evidence(base.left) and _contains_evidence(base.right)
+                and isinstance(exp, ast.BinOp) and isinstance(exp.op, ast.Div)
+                and _is_const_val(exp.left, 1.0) and n_ok):
+            return None, "calc-da qüvvət yalnız CAGR formasında ola bilər ((a/b)**(1/n)-1): %s" % calc
+        _cagr_exp_divs.add(id(exp))
+        _cagr_exp_consts.add(id(exp.left)); _cagr_exp_consts.add(id(exp.right))
+
+    # sabitlərdən ibarət alt ifadə (10*10, 1000/10, 1+1, -(-100) ...) harada olursa olsun rədd;
+    # CAGR qüvvətinin (1/n) hissəsi istisnadır (sübutsuz sabit cütüdür, forma ilə məhduddur)
     for n in ast.walk(tree):
+        if id(n) in _cagr_exp_divs:
+            continue
         if isinstance(n, (ast.BinOp, ast.UnaryOp)) and _consts(n) and not _contains_evidence(n):
             try:
                 sub = ast.unparse(n)
@@ -2616,12 +2823,50 @@ def _hyp_calc(calc, findings, evidence=None):
         p = parents.get(cur)
         return (cur, p) if isinstance(p, ast.BinOp) else (None, None)
 
+    def _is_average_divisor(cnode, parent):
+        """(a + b + ...) / N: N cəmdəki sübut həddlərinin sayına bərabərdirsə orta böləndir."""
+        if not (isinstance(parent, ast.BinOp) and isinstance(parent.op, ast.Div) and parent.right is cnode):
+            return False
+        v = float(cnode.value)
+        if v <= 0 or not float(v).is_integer():
+            return False
+        terms = []
+        _add_flatten(parent.left, 1, terms)
+        n_ev = sum(1 for t, _s in terms if _contains_evidence(t))
+        return n_ev >= 2 and _close(v, float(n_ev))
+
+    def _is_ratio100_term(tnode):
+        """a / b * 100 həddi (faiz artımı): hər iki tərəfi sübut olan nisbət × 100."""
+        if not (isinstance(tnode, ast.BinOp) and isinstance(tnode.op, ast.Mult)):
+            return False
+        for ratio, hundred in ((tnode.left, tnode.right), (tnode.right, tnode.left)):
+            if _is_const_val(hundred, 100.0) and isinstance(ratio, ast.BinOp) \
+                    and isinstance(ratio.op, ast.Div) and _contains_evidence(ratio.left) \
+                    and _contains_evidence(ratio.right):
+                return True
+        return False
+
+    # a / b * 100 - 100: çıxılan 100 yalnız bu faiz-artımı şəklində icazəlidir (eyni toplama zəncirində)
+    _growth100_ok = set()
+    for node in ast.walk(tree):
+        if not (isinstance(node, ast.BinOp) and isinstance(node.op, (ast.Add, ast.Sub))):
+            continue
+        if isinstance(parents.get(node), ast.BinOp) and isinstance(parents[node].op, (ast.Add, ast.Sub)):
+            continue
+        terms = []
+        _add_flatten(node, 1, terms)
+        cands = [t for t, s in terms if s < 0 and _is_const_val(t, 100.0)]
+        if len(cands) == 1 and any(s > 0 and _is_ratio100_term(t) for t, s in terms):
+            _growth100_ok.add(id(cands[0]))
+
     loose, bad_add, one_count = [], [], 0
     for cnode in _consts(tree):
         v = float(cnode.value)
         if not math.isfinite(v):
             loose.append("%g" % v)
             continue
+        if id(cnode) in _cagr_exp_consts:
+            continue   # CAGR qüvvətinin 1 və n-i: forma yuxarıda yoxlanılıb
         if _matches(v):
             continue
         # sübut olmayan literal: unary işarə ilə gizlədilmişsə (parent UnaryOp) yuxarıda
@@ -2633,8 +2878,9 @@ def _hyp_calc(calc, findings, evidence=None):
         if isinstance(parent.op, (ast.Mult, ast.Div)):
             if operand is not cnode:   # unary ilə sarılmış sabit (subtree tutardı, ehtiyat)
                 loose.append("%g" % v)
-            elif _close(v, 100.0) or _pow10(v):
-                continue
+            elif _close(v, 100.0) or _pow10(v) or any(_close(v, tc) for tc in _TIME_CONSTS) \
+                    or _is_average_divisor(cnode, parent):
+                continue   # 100/10^n, vaxt sabiti (12, 365...) və ya orta böləni (a+b)/2
             else:
                 loose.append("%g" % v)
         elif isinstance(parent.op, (ast.Add, ast.Sub)):
@@ -2645,6 +2891,8 @@ def _hyp_calc(calc, findings, evidence=None):
                 other = parent.right if parent.left is operand else parent.left
                 if not _contains_evidence(other):
                     bad_add.append(v)
+            elif _close(v, 100.0) and id(cnode) in _growth100_ok:
+                continue   # a/b*100 - 100 artım forması
             else:
                 bad_add.append(v)
         else:
@@ -2653,7 +2901,9 @@ def _hyp_calc(calc, findings, evidence=None):
         return None, ("calc-dakı %s proqnozun sübut tapıntılarının (evidence) dəyəri deyil" % ", ".join(loose[:6])
                       if evidence else "calc-dakı %s heç bir tapıntının dəyəri deyil" % ", ".join(loose[:6]))
     if bad_add:
-        return None, "calc-da toplanan/çıxılan sabit %s sınağın nəticəsini dəyişir (yalnız 1 icazəlidir)" % ", ".join("%g" % c for c in bad_add[:4])
+        return None, ("calc-da toplanan/çıxılan sabit %s sınağın nəticəsini dəyişir "
+                      "(yalnız 1, və ya a/b*100-100 artım formasındakı 100 icazəlidir)"
+                      % ", ".join("%g" % c for c in bad_add[:4]))
     if one_count > 1:
         return None, "calc-da toplanan/çıxılan sabit 1 bir dəfədən çox işlənib (yalnız 1 icazəlidir)"
 
@@ -2663,6 +2913,11 @@ def _hyp_calc(calc, findings, evidence=None):
         for f, _x, _r in _matches(float(cnode.value)):
             if not any(f is u for u in used):
                 used.append(f)
+
+    def _factor_exempt(sib, parent):
+        """Vaxt sabiti / orta böləni miqyas dəyişmir (484.2*12 aylıq->illik; 1000^k isə dəyişir)."""
+        sv = float(sib.value)
+        return any(_close(sv, tc) for tc in _TIME_CONSTS) or _is_average_divisor(sib, parent)
 
     def _mult_factor(cnode):
         """Sübut literalının birbaşa vurma/bölmə sabitləri ilə ümumi vurğu (məs. 5.0*1000 -> 1000)."""
@@ -2676,7 +2931,8 @@ def _hyp_calc(calc, findings, evidence=None):
                 if not (isinstance(sib, ast.Constant) and isinstance(sib.value, (int, float))
                         and not isinstance(sib.value, bool) and not _matches(float(sib.value))):
                     break
-                factor *= float(sib.value)
+                if not _factor_exempt(sib, p):
+                    factor *= float(sib.value)
             else:   # Div: yalnız sol operand miqyaslanır; sağ operand sübut/default deyilsə dayan
                 if p.left is not cur:
                     break
@@ -2686,7 +2942,8 @@ def _hyp_calc(calc, findings, evidence=None):
                     break
                 if float(sib.value) == 0:
                     break
-                factor /= float(sib.value)
+                if not _factor_exempt(sib, p):
+                    factor /= float(sib.value)
             cur = p
         return factor
 
@@ -2711,6 +2968,10 @@ def _hyp_calc(calc, findings, evidence=None):
                 if any(u is not f and _close(_hyp_unit_scale(u), target) for u in used):
                     ok = True
                     break
+            elif (_close(total, 0.01) or _close(total, 100.0)) \
+                    and _unit_key_scale(f.get("unit"))[0] == "faiz":
+                ok = True   # faiz kəsri: 12,5% tapıntısı calc-da 0.125 kimi (və ya əksi)
+                break
         if not ok:
             mixed.append("%g" % v)
     if mixed:
@@ -3073,61 +3334,45 @@ def _angle_tier(f):
 
 
 def _unit_scale_of_token(tok):
-    """Vahid sözünün miqyas əmsalı: min/k -> 1e3, mln -> 1e6, mlrd -> 1e9, trln -> 1e12."""
-    if tok.startswith(("trillion", "trilyon")) or tok in ("trln", "tn") or \
-            tok.startswith("трлн") or tok.startswith("триллион"):
-        return 1e12
-    if tok.startswith(("billion", "milyard", "milyar")) or tok in ("mlrd", "bn", "bln", "mrd") or \
-            tok.startswith("млрд") or tok.startswith("миллиард"):
-        return 1e9
-    if tok.startswith(("million", "milyon")) or tok in ("mln", "mio") or \
-            tok.startswith("млн") or tok.startswith("миллион"):
-        return 1e6
-    if tok in ("k", "min", "bin", "тыс") or tok.startswith("thousand") or tok.startswith("тысяч"):
-        return 1e3
-    return None
+    """Vahid sözünün miqyas əmsalı (birgə parser): min/k -> 1e3, mln/mn -> 1e6, mlrd/bn -> 1e9, trln -> 1e12.
+
+    Tək token kontekstsizdir, ona görə "m"/"b" burada miqyas deyil (valyuta bitişikliyi
+    _unit_key_scale-də _unit_token_scale_at ilə yoxlanılır)."""
+    return _shared_token_scale(str(tok or "").lower())
 
 
 def _unit_currency_of_token(tok):
-    """Valyuta sinonimi -> kanonik kod (manat/AZN/₼ -> azn, dollar/USD/$ -> usd, ...)."""
-    if tok == "azn" or tok.startswith("manat"):
-        return "azn"
-    if tok == "usd" or tok.startswith("dollar"):
-        return "usd"
-    if tok == "eur" or tok.startswith("euro") or tok.startswith("avro") or tok.startswith("evro"):
-        return "eur"
-    if tok == "rub" or tok.startswith("rubl") or tok.startswith("ruble") or tok.startswith("руб"):
-        return "rub"
-    if tok == "gel" or tok.startswith("lari"):
-        return "gel"
-    if tok in ("try", "tl") or tok.startswith("lira") or tok.startswith("lirə"):
-        return "try"
-    if tok == "gbp" or tok.startswith("pound") or tok.startswith("funt"):
-        return "gbp"
-    return None
+    """Valyuta sinonimi -> kanonik kod (birgə parser _shared_currency)."""
+    return _shared_currency(str(tok or "").lower())
 
 
-_UNIT_DROP_TOKENS = {"abş", "abs", "us", "usa", "american", "amerikan",
-                     "azərbaycan", "azerbaycan", "azerbaijani"}
+_UNIT_DROP_TOKENS = _UNIT_DROP_TOKENS_SHARED
 
 
 def _unit_key_scale(unit):
-    """(normallaşmış vahid açarı, miqyas): "mln AZN" və "milyon manat" eyni açar+miqyasa gəlir."""
-    s = unicodedata.normalize("NFC", str(unit or "")).lower()
-    for sym, word in (("₼", " azn "), ("$", " usd "), ("€", " eur "), ("₽", " rub "),
-                      ("₺", " try "), ("₾", " gel "), ("£", " gbp "), ("%", " faiz ")):
-        s = s.replace(sym, word)
+    """(normallaşmış vahid açarı, miqyas): "mln AZN" və "milyon manat" eyni açar+miqyasa gəlir.
+
+    Birgə vahid parserindən istifadə edir (unit_scales ilə eyni): "USD mn"/"$m" -> (usd, 1e6),
+    "%" = "percent" = "faiz", "ton" = "tonnes" = "tons" = "t" eyni açara gəlir."""
+    toks = _unit_tokens(unit)
     scale, seen_scale, rest = 1.0, False, []
-    for tok in re.findall(r"[^\W\d_]+", s, re.UNICODE):
+    for i, tok in enumerate(toks):
         if tok in _UNIT_DROP_TOKENS or tok.startswith(("amerikan", "американ")):
             continue
-        sc = _unit_scale_of_token(tok)
+        sc = _unit_token_scale_at(toks, i)
         if sc is not None:
             scale = sc if not seen_scale else scale * sc
             seen_scale = True
             continue
         cur = _unit_currency_of_token(tok)
-        rest.append(cur if cur else tok)
+        if cur:
+            rest.append(cur)
+        elif tok in ("percent", "pct", "faiz", "yüzde", "yuzde") or tok.startswith("процент"):
+            rest.append("faiz")
+        elif tok == "t" or tok.startswith("ton") or tok.startswith("тонн"):
+            rest.append("ton")
+        else:
+            rest.append(tok)
     return " ".join(sorted(set(rest))), float(scale)
 
 
@@ -3161,11 +3406,72 @@ def _angle_value_interps(f):
     return out
 
 
+def _angle_range_bounds(f):
+    """Aralıq `value` ("3–4", "3-4") üçün (lo, hi, value_num_uyğunsuzdurmu) əsas vahiddə; deyilsə None.
+
+    Aralıq cavabı trianqulyasiyada sükutla atılmır: orta nöqtəsi dəyər, sərhədləri isə
+    yayılma (spread) yoxlamasına daxil olur (_angle_answer_items/_triangulate_items)."""
+    if not isinstance(f, dict):
+        return None
+    val = f.get("value")
+    if not isinstance(val, str):
+        return None
+    s = to_ascii(val)
+    ms = list(NUM_RE.finditer(s))
+    if len(ms) != 2:
+        return None
+    between = s[ms[0].end():ms[1].start()]
+    if not re.fullmatch(r"\s*[–—\-~]\s*", between):
+        return None
+    if re.search(r"[-−]\s*$", s[:ms[0].start()]):
+        return None   # mənfi ilk uc: işarə oxunuşu qeyri-müəyyəndir, aralıq kimi götürülmür
+
+    def _reads(m):
+        out = []
+        for c in canon(m.group()):
+            try:
+                v = float(c)
+            except (TypeError, ValueError):
+                continue
+            if math.isfinite(v):
+                out.append(v)
+        return out
+
+    combos = [(lo, hi) for lo in _reads(ms[0]) for hi in _reads(ms[1]) if lo <= hi]
+    if not combos:
+        return None
+    _key, scale = _angle_unit_norm(f)
+    scale = float(scale)
+    vn = f.get("value_num")
+    vn_val = float(vn) if isinstance(vn, (int, float)) and not isinstance(vn, bool) \
+        and math.isfinite(float(vn)) else None
+    bad = False
+    if vn_val is not None:
+        scales = {1.0, scale}
+        for sc in unit_scales(f.get("unit")):
+            try:
+                scales.add(float(sc))
+            except (TypeError, ValueError):
+                pass
+        cons = [(lo, hi) for lo, hi in combos
+                if any(math.isclose(vn_val, v * sc, rel_tol=1e-6, abs_tol=1e-9)
+                       for v in ((lo + hi) / 2.0, lo, hi) for sc in scales)]
+        if cons:
+            combos = cons
+        else:
+            bad = True
+    if len({(lo + hi) / 2.0 for lo, hi in combos}) != 1:
+        return None   # qeyri-müəyyən oxunuşlarda orta nöqtə birmənalı deyil
+    lo, hi = max(combos, key=lambda p: p[1] - p[0])
+    return lo * scale, hi * scale, bad
+
+
 def _angle_base_value(f):
     """(əsas vahiddə dəyər, value_num uyğunsuzdurmu).
 
     `value_num` ya `value`-nun özünə, ya vahidin miqyasına vurulmuşuna (məs. 58 997,7 mln ->
     58997700000) bərabər olmalıdır; başqa əmsal (100 000 mln üçün 100) uyğunsuzdur.
+    Aralıq dəyərin ("3–4") əsas dəyəri orta nöqtəsidir.
     """
     if not isinstance(f, dict):
         return None, False
@@ -3180,6 +3486,9 @@ def _angle_base_value(f):
             x = None
         if x is not None and math.isfinite(x):
             vn_val = x
+    rng = _angle_range_bounds(f)
+    if rng is not None:
+        return (rng[0] + rng[1]) / 2.0, rng[2]
     if not interps:
         return (vn_val, False) if vn_val is not None else (None, False)
     if vn_val is not None:
@@ -3238,6 +3547,45 @@ def _triangulate_fallback(items):
             "converged": converged, "weighted_center": wc}
 
 
+def _apply_range_bounds(items, tri):
+    """Aralıq cavablarının sərhədlərini yayılmaya daxil edir: lo/hi genişlənir, spread_pct
+    sərhədlərlə yenidən hesablanır, median ±50% zolağından kənar aralıq outlier sayılır."""
+    if not isinstance(tri, dict) or not items:
+        return tri
+    ranged = []
+    for it in items:
+        if isinstance(it, dict) and it.get("lo") is not None and it.get("hi") is not None:
+            try:
+                ranged.append((str(it.get("id") or ""), float(it["lo"]), float(it["hi"])))
+            except (TypeError, ValueError):
+                continue
+    ranged = [(a, lo, hi) for a, lo, hi in ranged if math.isfinite(lo) and math.isfinite(hi)]
+    if not ranged:
+        return tri
+    out = dict(tri)
+    med = out.get("median")
+    med = float(med) if isinstance(med, (int, float)) and not isinstance(med, bool) else 0.0
+    lo = min(([float(out.get("lo"))] if isinstance(out.get("lo"), (int, float)) else []) +
+             [r[1] for r in ranged])
+    hi = max(([float(out.get("hi"))] if isinstance(out.get("hi"), (int, float)) else []) +
+             [r[2] for r in ranged])
+    outliers = [str(x) for x in out.get("outliers")] if isinstance(out.get("outliers"), list) else []
+    if med != 0:
+        spread = (hi - lo) / abs(med) * 100.0
+        band_lo, band_hi = med - 0.5 * abs(med), med + 0.5 * abs(med)
+        for aid, ilo, ihi in ranged:
+            if aid and aid not in outliers and (ihi < band_lo or ilo > band_hi):
+                outliers.append(aid)
+    else:
+        spread = 0.0 if hi == lo else math.inf
+        for aid, ilo, ihi in ranged:
+            if aid and aid not in outliers and (ilo != 0 or ihi != 0):
+                outliers.append(aid)
+    out["lo"], out["hi"], out["spread_pct"], out["outliers"] = lo, hi, float(spread), outliers
+    out["converged"] = bool(out.get("converged")) and spread <= 30 and not outliers
+    return out
+
+
 def _triangulate_items(items):
     """triangulate.py-ni tənbəl yüklə; modul hələ yazılmayıbsa ehtiyat funksiya işlədilir."""
     try:
@@ -3246,10 +3594,11 @@ def _triangulate_items(items):
         if callable(fn):
             out = fn(items)
             if isinstance(out, dict):
-                return _triangulate_fallback(items) if not out and items else out
+                base = _triangulate_fallback(items) if not out and items else out
+                return _apply_range_bounds(items, base)
     except Exception:
         pass
-    return _triangulate_fallback(items)
+    return _apply_range_bounds(items, _triangulate_fallback(items))
 
 
 def _angle_answer_items(angles, findings):
@@ -3281,12 +3630,19 @@ def _angle_answer_items(angles, findings):
         key, _scale = _angle_unit_norm(f)
         unit_keys.add(key)
         units_by_key.setdefault(key, set()).add(_angle_unit(f))
-        raw_items.append((aid or ansid, num, _angle_tier(f), key))
+        rng = _angle_range_bounds(f)
+        raw_items.append((aid or ansid, num, _angle_tier(f), key,
+                          (rng[0], rng[1]) if rng is not None else None))
     meta = {"bad_value_num": bad_vn, "unit_keys": sorted(unit_keys),
             "units": {k: sorted(v) for k, v in sorted(units_by_key.items())}}
     if len(unit_keys) > 1:
         return None, True, meta
-    items = [{"id": aid, "value": val, "tier": tier} for aid, val, tier, _ in raw_items]
+    items = []
+    for aid, val, tier, _key, bounds in raw_items:
+        it = {"id": aid, "value": val, "tier": tier}
+        if bounds is not None:
+            it["lo"], it["hi"] = bounds   # aralıq cavab: orta nöqtə + sərhədlər
+        items.append(it)
     return items, False, meta
 
 
@@ -3908,7 +4264,8 @@ def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_p
 # {{n:}} içində sitatsız işlənə bilən rəqəmli adlar: standart kodları və bir neçə ümumi ad
 N_NAME_OK = re.compile(r"(?i)(?:ISO(?:/IEC)?|IEC|EN|RFC|IEEE|ASTM|DIN|GOST|ГОСТ|NACE|ISIC|HS|ICD|COICOP|IFRS|IAS|PCI DSS|AZS|TS|GB|UN|EC|EU)"
                        r"[\s-]?(?:Rev\.?\s?)?[A-Z]?\d+(?:[.:/-]\d+)*(?:[.:-][A-Z]\d*)?"
-                       r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]")
+                       r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]"
+                       r"|(?:19|20)\d{2}\s*=\s*100(?!\d)")   # indeks bazası etiketi: "2010=100"
 
 
 YEAR_MONTH_AFTER = re.compile(r"(?i)-?[^\W\d_]{0,4}\s+(?:%s)" % _MON)   # "qiyməti {{y:2025}}-in dekabrında": ildən sonra ay adı, tarixdir
@@ -3950,11 +4307,15 @@ def _year_allowed(f):
     ys = set(_period_years(f))
     if not ys:
         return ys
+    # Mənbənin özü (sitat/kontekst) yazdığı il istinad kimi keçə bilər: müqayisə bazası,
+    # sabit qiymət bazası və s. mənbədə varsa, hesabatda da ola bilər.
+    qys = set()
+    for k in ("quote", "context"):
+        qys |= set(REPORT_YEAR_RE.findall(str(f.get(k) or "")))
     if all(int(y) >= today().year for y in ys):
-        q = str(f.get("quote", ""))
-        if not any(re.search(r"(?<!\d)%s(?!\d)" % y, q) for y in ys):
+        if not (ys & qys):
             return set()
-    return ys
+    return ys | qys
 
 
 def _year_is_period_like(text, m):
@@ -4010,6 +4371,46 @@ _REL_PREV_YEAR_RE = re.compile(
     r"(?i)əvvəlki il|ötən il|keçən il|bir il əvvəl|il əvvəl|previous year|prior year|a year earlier|a year before|"
     r"year earlier|year before|last year|годом ранее|прошл\w* год|предыдущ\w* год|geçen yıl|önceki yıl|bir önceki")
 
+# Bazis/müqayisə/nəşr ili: rəqəmin dövrü deyil, istinad ili keçə bilər (AZ/EN/RU/TR).
+_YEAR_AFTER_REF_RES = [re.compile(p, re.I) for p in (
+    r"^\s*(?:-\w{1,4})?\s*(?:illə|ilə|il)?\s*(?:müqayisə\w*|nisbət\w*)",          # "-cü illə müqayisədə", "-cü ilə nisbətən"
+    r"^\s*['’][a-zəöüğışç]+\s+(?:göre|kıyasla|nazaran)",                    # "2023'e göre" (TR)
+    r"^\s+(?:compared|versus|vs\.?)\b",                                     # "2023 compared with ..."
+    r"^\s+(?:baseline|base\s+year)\b",                                      # EN baza ili
+    r"^\s*(?:-\w{1,4})?\s*il\s+qiymət\w*",                                  # "2015-ci il qiymətləri ilə"
+    r"^\s*=\s*\d+\b",                                                       # "(2010=100)" indeks bazası
+    r"^\s*[-–—/]\s*(?:19|20)\d{2}",                                         # aralıq başı "2019–2024"
+    r"^\s*(?:-\w{1,4})?\s*(?:il\s+|year\s+)?(?:\w+\s+){0,2}?(?:buraxılış\w*|nəşr\w*|bülleten\w*|hesabat\w*|rapor\w*|report\w*|release\w*|edition\w*|publication\w*|bulletin\w*|baskı\w*|выпуск\w*|отч[её]т\w*|издан\w*|релиз\w*|обзор\w*)",  # nəşr ili
+)]
+_YEAR_BEFORE_REF_RES = [re.compile(p, re.I) for p in (
+    r"(?:compared\s+(?:with|to)\s+(?:a\s+)?|in\s+comparison\s+(?:with|to)\s+|versus\s+|vs\.?\s+|relative\s+to\s+)$",  # EN müqayisə
+    r"(?:в\s+сравнении\s+с|по\s+сравнению\s+с|в\s+сравнении\s+с\s+202\d\s+года)\s*$",                                  # RU müqayisə ("в сравнении с 2023")
+    r"(?:base\s+year\s+(?:of\s+)?|baseline\s+(?:of\s+)?)$",                                                             # EN baza ili qabaqda
+    r"(?:constant|fixed[\s-](?:price|prices))\s*$",                                                                     # "constant 2015 US$"
+    r"(?:\d\s*[-–—]\s*)$",                                                                                              # aralıq sonu "2019–2024"
+    r"(?:published|released|issued)\s+(?:in\s+)?(?:\w+\s+)?$",                                                          # "published in March 2025"
+)]
+
+
+def _year_ref_ok(ctx, m):
+    """İl rəqəmə istinaddırsa (müqayisə bazası, sabit qiymət, nəşr tarixi, müəllif-il sitatı,
+    indeks bazası, aralıq ucu) True qaytarır."""
+    before = ctx[max(0, m.start() - 90):m.start()]
+    after = ctx[m.end():m.end() + 90]
+    if any(rx.match(after) for rx in _YEAR_AFTER_REF_RES):
+        return True
+    if any(rx.search(before) for rx in _YEAR_BEFORE_REF_RES):
+        return True
+    # "in 2015 prices" (EN sabit qiymət): il + prices sözü
+    if re.search(r"(?i)\b(?:in|at)\s+$", before) and re.match(r"(?i)^\s+(?:prices|price|deflator)\b", after):
+        return True
+    # Müəllif-il sitatı: "(World Bank 2025)" — mötərizədə yalnız baş hərfli ad(lar) + il + ")"
+    if (re.search(r"\(\s*(?:[A-ZÇƏĞİÖŞÜa-zçəğışöü][\w\-'’]*[\s,]+){1,4}$", before)
+            and re.search(r"(?i)^\s*(?:\)|,?\s*(?:p\.|s\.|pp\.|p))", after)
+            and re.search(r"\(\s*[A-ZÇƏĞİÖŞÜ][\w\-'’]*(?:\s+[A-ZÇƏĞİÖŞÜ][\w\-'’]*)*[\s,]*$", before)):
+        return True
+    return False
+
 
 def _year_problem(R, label, f, ctx, allowed, seen):
     years = REPORT_YEAR_RE.findall(ctx)
@@ -4017,7 +4418,8 @@ def _year_problem(R, label, f, ctx, allowed, seen):
         return
     if _REL_PREV_YEAR_RE.search(ctx) and any(str(int(y) - 1) in allowed for y in years):
         return
-    like = [y for m in REPORT_YEAR_RE.finditer(ctx) for y in [m.group()] if _year_is_period_like(ctx, m)]
+    like = [y for m in REPORT_YEAR_RE.finditer(ctx) for y in [m.group()]
+            if not _year_ref_ok(ctx, m) and _year_is_period_like(ctx, m)]
     if not like:
         return
     ys = ", ".join(dict.fromkeys(years))
@@ -4313,18 +4715,25 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
     # {{y:}}: yalnız il/dövr/tarix; arxasında vahid, qabağında say sözü və ya başqa rəqəmə yapışıq ola bilməz
     for m in Y_TOKEN.finditer(plain):
         body = m.group(1).strip()
-        before = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()])))
+        before = to_ascii(Y_TOKEN.sub("\x01", N_TOKEN.sub("\x00", plain[max(0, m.start() - 30):m.start()])))   # \x01 = qonşu {{y:}} token
         before = re.split(r"[.!?]\s|\n", before)[-1]   # say sözü əvvəlki cümlədə ola bilər ("Cəmi X edir.\n- {{y:2026}}-cı il")
-        after = to_ascii(Y_TOKEN.sub("\x00", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
+        after = to_ascii(Y_TOKEN.sub("\x01", N_TOKEN.sub("\x00", plain[m.end():m.end() + 40])))
+        # "Dövr: {{y:...}}." / "Məlumatların tarixi: {{y:...}}." etiket iki nöqtəsi say göstəricisi deyil;
+        # "Sayı:"/"Qiymət:" kimi kəmiyyət etiketləri istisna qalır
+        colon_label_ok = bool(re.search(r":\s*$", before)) and not re.search(
+            r"(?i)(?:sayı|count|number|total|cəmi|qiymət|price|amount|sum|məbləğ|dəyər|value|has|have|had|equals?|bərabər|составил|достиг|çatıb|çatdı|çatır|reached?)\w*\s*:\s*$", before)
+        # "Around {{y:2024}}," / "Over {{y:2019–2024}}," zaman mənasındadır (kəmiyyət mənası arxadakı vahidlə tutulur)
+        temporal_ok = bool(re.search(r"(?i)\b(?:around|over)\s*$", before))
         why = None
         if not DATE_OK.fullmatch(body):
             why = "İL VƏ YA TARİX DEYİL"
         elif QUANTITY_AFTER.match(after) or _SCALE_RE.match(after):
             why = "ARXASINDA VAHİD (il kimi yazılmış say)"
-        elif QUANTITY_BEFORE.search(before[-4:]) or YEAR_COUNT_BEFORE.search(before) or Y_BAD_AFTER.match(after) or \
-                (Y_BAD_BEFORE.search(before) and not YEAR_SUFFIX.match(after) and not YEAR_MONTH_AFTER.match(after)):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
+        elif QUANTITY_BEFORE.search(before[-4:]) or (YEAR_COUNT_BEFORE.search(before) and not temporal_ok) or Y_BAD_AFTER.match(after) or \
+                (Y_BAD_BEFORE.search(before) and not colon_label_ok and not YEAR_SUFFIX.match(after) and not YEAR_MONTH_AFTER.match(after)):   # "...dövriyyəsidir: {{y:2025}}-ci ildə" ildir
             why = "QABAĞINDA SAY SÖZÜ VƏ YA VAHİD"
-        elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after):
+        elif re.search(r"(?:\x00|\d)[\s\-\u2013\u2014]{0,2}$", before) or re.search(r"\x01\s*$", before) or \
+                re.match(r"[\s\-\u2013\u2014]{0,2}(?:\x00|\d)", after) or re.match(r"\s*\x01", after):   # "{{y:2019}}–{{y:2024}}" aralıqdır, yapışıqlıq deyil
             why = "BAŞQA RƏQƏMƏ YAPIŞIQ"
         if why:
             R.bad("{{y:}} %s: \"%s\". {{y:}} yalnız il, dövr və tarix üçündür; kəmiyyət {{f:id}} ilə yazılır" % (why, body))
@@ -4375,6 +4784,7 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
     t = drop_comments(t)
     t = SEARCH_TOKEN.sub(" ", ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))))))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
+    t = re.sub(r"(\{\{\s*y\s*:[^{}]*\}\})\s*=\s*100(?!\d)", r"\1", t)   # indeks bazası "(2010=100)": 100 tokensiz say deyil
     t = Y_TOKEN.sub(" ", t)
     t = re.sub(r"\]\((?:[^()\s]*(?:\([^()\s]*\)[^()\s]*)*)\)", "]", t)   # link ünvanları
     t = re.sub(r"https?://\S+|\bwww\.\S+", " ", t)
@@ -4692,9 +5102,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                         break
                 if bad_indep is None:
                     for w in _occ_windows(c_page[1], c.get("quote", ""), c.get("value", "")):
-                        if not any(rx.search(w) for rx in ATTR_RES):
-                            continue
-                        hit = match_main_org(w, f)
+                        hit = _attr_to_main(w, f)
                         if hit:
                             bad_indep = hit
                             break

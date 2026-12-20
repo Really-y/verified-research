@@ -19,7 +19,7 @@ Token rejimli tam hesabatda (`reports/<ad>.src.md` varsa) `reports/<ad>.angles.j
 2. **Şablonları öz sualına düzəlt** (hər skelet sualı `[YENİDƏN YAZ]` işarəsi ilə başlayır; işarə qalsa və ya sual "şablon + orijinal sual" kimi qalsa, yoxlama rədd edir). Skelet başlanğıc nöqtəsidir, yekun sual deyil: ölkəni, dövrü, seqmenti dəqiqləşdir, lazımsız yanaşmanı uyğun başqası ilə əvəz et və ya əlavə et — amma aşağıdakı qaydaları pozma.
 3. **Hər bucağı ayrıca araşdır.** Mümkünsə hər bucaq üçün bir `verified-research:researcher` subagentini paralel işə sal (`research-method`-dəki paralel subagent addımı kimi; tapşırıqda bucağın yenidən qurulmuş sualını və yanaşma adını yaz). Hər bucağın tapıntıları öz faylında toplanır, əsas sessiya onları yenidən yazmır.
 4. **Hər bucağı doldur:** `findings` (tapıntı id-ləri), qısa `answer`, rəqəm cavabı varsa `answer_id`, `status` və lazım olduqda `note`. Yalnız `answered` olmayan bucaqda `note` məcburidir.
-5. **Cavabları müqayisə et.** Eyni vahidə gətirilmiş rəqəm cavabları (`answer_id`-li bucaqlar) `scripts/triangulate.py`-dəki `triangulate(items)` ilə yoxlanılır (`items`: `[{"id": "A1", "value": 123.4, "tier": 1}]`). **Ayrılma:** `spread_pct > 30` və ya hər hansı outlier. Onda səbəbi tap (fərqli tərif, dövr, valyuta, metod) və dərinləşdirmə raundu yaz (aşağıda).
+5. **Cavabları müqayisə et.** Eyni vahidə gətirilmiş rəqəm cavabları (`answer_id`-li bucaqlar) `scripts/triangulate.py`-dəki `triangulate(items)` ilə yoxlanılır (`items`: `[{"id": "A1", "value": 123.4, "tier": 1}]`). **Ayrılma:** `spread_pct > 30` və ya hər hansı outlier. Onda səbəbi tap (fərqli tərif, dövr, valyuta, metod) və dərinləşdirmə raundu yaz (aşağıda). Aralıq cavab (`"3–4"` kimi `value`) sükutla atılmır: trianqulyasiya onun orta nöqtəsindən istifadə edir və sərhədlərini `spread_pct`-ə daxil edir — geniş aralıq ayrılma sayılır. Vahid sinonimləri eynidir: mn/million(s)/milyon, bn/billion(s)/milyard, thousand(s)/min/bin/k, `m`/`b` yalnız valyuta yanında (`USD m`, `$m`); `%` = `percent` = `faiz`; `ton` = `tonnes` = `tons` = `t`.
 6. **Triangulyasiyanı yaz:** `triangulation.converged` və `explanation` — bucaqlar harada razılaşır, harada ayrılır və niyə.
 7. **Hesabata sal:** mənbəyə `## Fərqli yanaşmalar` başlığının altında ayrıca sətirdə `{{angles}}` yaz; render `angles.json`-dan cədvəli özü yaradır.
 
@@ -167,7 +167,7 @@ Sahələr:
 | `angles[].status` | `answered` \| `partial` \| `not_found` |
 | `angles[].note` | `partial`/`not_found`-da məcburi: niyə qismən, harada nə axtarılıb; `answered`-də boş ola bilər |
 | `rounds[]` | Dərinləşdirmə raundları (`round`, `trigger`: `divergence`\|`gap`\|`surprise`, `from`, `question`, `angle_id`) |
-| `triangulation.converged` | Bucaqlar konvergensiya edibmi: eyni vahidli rəqəm cavablarında `spread_pct <= 30` və outlier yoxdursa `true` (ən azı 2 belə bucaq lazımdır) |
+| `triangulation.converged` | Bucaqlar konvergensiya edibmi: eyni vahidli rəqəm cavablarında `spread_pct <= 30` və outlier yoxdursa `true` (ən azı 2 belə bucaq lazımdır). Aralıq cavabların orta nöqtəsi və sərhədləri spread-ə daxildir |
 | `triangulation.explanation` | Hardan razılaşma/ayrılma olduğu və səbəbi — "converged" də olsa yazılır |
 
 ## Hesabatda göstərilməsi
