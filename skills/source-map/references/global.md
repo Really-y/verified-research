@@ -24,6 +24,8 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 | Əhali | UN World Population Prospects | https://population.un.org/wpp | 2 | sayt işləyir (HTML, CSV yükləmə); Data Portal API data sorğusu 401 qaytarır, yəni token lazımdır |
 | Elmi ədəbiyyat | OpenAlex API | https://api.openalex.org/works?search=... | 2 | işləyir (API JSON, açarsız) |
 | Elmi ədəbiyyat | Crossref API | https://api.crossref.org/works?query=... | 2 | işləyir (API JSON, açarsız) |
+| Elmi ədəbiyyat | Crossref geri çağırma xəbərdarlıqları | https://api.crossref.org/works?filter=updates:<DOI> | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
+| Elmi ədəbiyyat (tam mətn) | Unpaywall API | https://api.unpaywall.org/v2/<DOI>?email=<email> | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
 | Tibb | PubMed, E-utilities | https://pubmed.ncbi.nlm.nih.gov , https://eutils.ncbi.nlm.nih.gov/entrez/eutils/ | 2 | işləyir (HTML; API JSON/XML) |
 | Tibb, elm (tam mətn) | Europe PMC | https://europepmc.org/article/PMC/PMC<id> , https://www.ebi.ac.uk/europepmc/webservices/rest/PMC<id>/fullTextXML | 2 | işləyir; pmc.ncbi.nlm.nih.gov bəzən reCAPTCHA qaytarır (2026-12-15), PMC məqaləsini buradan istinad et |
 | Preprintlər | arXiv API | https://export.arxiv.org/api/query?search_query=... | 4 | işləyir (HTML; API Atom XML) |
