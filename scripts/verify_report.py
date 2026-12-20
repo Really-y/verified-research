@@ -4304,18 +4304,20 @@ def _period_years(f):
 
 
 def _year_allowed(f):
+    """Rəqəmin yanında yazıla bilən illər: yalnız tapıntının öz dövrü. Müqayisə bazası, sabit qiymət bazası,
+    nəşr tarixi, müəllif-il sitatı kimi istinad illəri _year_ref_ok-dakı konkret qəliblərlə keçir.
+    Əvvəlki "sitatda olan hər il keçir" qaydası yanlış təsdiq verirdi: sitat "2024-cü ildə 12,1 …, 2023-cü ildə
+    isə 11,5" olanda 2024 rəqəmi "2023-cü ildə 12,1" kimi yazıla bilirdi (Claude yoxlaması, v0.10.2)."""
     ys = set(_period_years(f))
-    if not ys:
-        return ys
-    # Mənbənin özü (sitat/kontekst) yazdığı il istinad kimi keçə bilər: müqayisə bazası,
-    # sabit qiymət bazası və s. mənbədə varsa, hesabatda da ola bilər.
-    qys = set()
-    for k in ("quote", "context"):
-        qys |= set(REPORT_YEAR_RE.findall(str(f.get(k) or "")))
-    if all(int(y) >= today().year for y in ys):
+    if ys and all(int(y) >= today().year for y in ys):
+        # Cari/gələcək dövr (proqnoz, hədəf): mənbə dövrün ilini özü yazmırsa yoxlama aparılmır; yazırsa aparılır
+        # (2030 proqnozu "2024-cü ildə olub" kimi yazılsa rədd).
+        qys = set()
+        for k in ("quote", "context"):
+            qys |= set(REPORT_YEAR_RE.findall(str(f.get(k) or "")))
         if not (ys & qys):
             return set()
-    return ys | qys
+    return ys
 
 
 def _year_is_period_like(text, m):
