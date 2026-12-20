@@ -181,6 +181,7 @@ exp "bazaya 3 sətir yazıldı" "$n" 3
 [ -s reports/good.csv ] && echo "KEÇDİ   CSV ixrac olundu" || { echo "UĞURSUZ CSV yoxdur"; FAIL=1; }
 echo "--- ədəd tanıma"
 python3 "$ROOT/tests/test_numbers.py" || FAIL=1
+python3 "$ROOT/tests/test_triangulate.py" || FAIL=1
 echo "--- səhifə arxivi"
 python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
 python3 "$ROOT/tests/test_render.py" || FAIL=1
