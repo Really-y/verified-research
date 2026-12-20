@@ -161,3 +161,6 @@ with tempfile.TemporaryDirectory() as tmp:
     assert r.returncode == 1 and "fixture tapılmadı" in r.stderr, (r.returncode, r.stderr)
 print("xəta mesajları: OK")
 print("snowball: BÜTÜN SINAQLAR KEÇDİ")
+assert S.classify_input("10.1002/(SICI)1097-4571(199806)49:8<693::AID-ASI4>3.0.CO;2-O") == \
+    ("doi", "10.1002/(SICI)1097-4571(199806)49:8<693::AID-ASI4>3.0.CO;2-O")   # SICI DOI "<" ilə kəsilməməlidir
+print("snowball SICI: OK")

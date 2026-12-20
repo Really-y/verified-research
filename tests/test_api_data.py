@@ -653,3 +653,13 @@ try:
 except A.ApiError as e:
     assert "sex" in str(e), e
 print("api_data rəy halları: OK")
+
+# --- müstəqil rəy 2: EDGAR fy təqdimatın ilidir; yanvar sonunda bitən ildə müqayisə sütunu seçilməməlidir
+_hd = {"cik": 354950, "taxonomy": "us-gaap", "tag": "NetIncomeLoss", "units": {"USD": [
+    {"start": "2022-01-31", "end": "2023-01-29", "val": 17105000000, "accn": "A1", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2024-03-13"},
+    {"start": "2023-01-30", "end": "2024-01-28", "val": 15143000000, "accn": "A1", "fy": 2023, "fp": "FY", "form": "10-K", "filed": "2024-03-13"},
+    {"start": "2023-01-30", "end": "2024-01-28", "val": 15143000000, "accn": "A2", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-03-21"},
+    {"start": "2024-01-29", "end": "2025-02-02", "val": 14806000000, "accn": "A2", "fy": 2024, "fp": "FY", "form": "10-K", "filed": "2025-03-21"}]}}
+assert A.parse_sec_response(_hd, "2023", "USD")[0] == 15143000000
+assert A.parse_sec_response(_hd, "2024", "USD")[0] == 14806000000
+print("api_data SEC fy rəy halı: OK")

@@ -33,7 +33,7 @@ MIN_INTERVAL = 0.11
 RETRY_STATUS = {429, 500, 502, 503, 504}
 RETRY_BACKOFF = (1, 2, 4)
 RETRY_AFTER_CAP = 30
-DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'<>?#]+")
+DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'?#]+")   # SICI DOI-ları "<" ">" daşıyır: 10.1002/(SICI)...49:8<693::AID-ASI4>3.0.CO;2-O
 ID_RE = re.compile(r"^W\d+$")
 PAGE_LIMIT = 200
 

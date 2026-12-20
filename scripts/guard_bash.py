@@ -13,6 +13,8 @@ Söndürmək üçün: VERIFIED_RESEARCH_GUARD=off.
 Bilinən məhdudiyyətlər (bilərəkdən): bir neçə əmr arasında fayl vasitəsilə axın (env > /tmp/e; curl -d @/tmp/e,
 cp ~/.ssh/id_rsa /tmp/k; curl -F f=@/tmp/k), URL-də dəyişən ($SECRET) və `curl -o x.sh URL; sh x.sh` (tövsiyə
 olunan "əvvəl bax" yolu) tutulmur. Bunlar adi əmrlərdən (curl -H "Authorization: Bearer $TOKEN") ayırd edilmir.
+Bilərəkdən bloklanan: curl -H "Authorization: Bearer $(grep API_KEY .env | cut -d= -f2)" — ixracdan ayırd edilmir;
+əvəzinə `source .env` (və ya `set -a; . ./.env`) edib `$API_KEY` işlət, o keçir.
 """
 import json
 import os
@@ -32,7 +34,7 @@ PIPES = {"|", "|&"}
 PUBLIC_NAME = re.compile(r"(?:\.pub|known_hosts|authorized_keys|/config|\.crt|\.cer)$|(?:^|[/._-])(?:cert|certs|chain|fullchain|ca|bundle|public)(?:[._-]|\.pem$)", re.I)
 ENV_EXAMPLE = re.compile(r"\.env\.(?:example|sample|template|dist|defaults)$", re.I)
 SECRET_PATH = re.compile(
-    r"(?:(?:^|/)\.ssh/(?!.*\.pub$)[^/]+$|(?:^|/)id_(?:rsa|ed25519|ecdsa|dsa)$|\.aws/credentials$|(?:^|/)\.netrc$|"
+    r"(?:(?:^|/)\.ssh/(?!.*\.pub$)(?!(?:config|known_hosts|known_hosts2|authorized_keys|authorized_keys2)$)[^/]+$|(?:^|/)id_(?:rsa|ed25519|ecdsa|dsa)$|\.aws/credentials$|(?:^|/)\.netrc$|"
     r"(?:^|/)\.git-credentials$|/root/\.ccr/|(?:^|/)receipt\.key$|\.(?:pem|key|p12|pfx)$|(?:^|/)\.env(?:\.[\w-]+)?$|"
     r"^/etc/(?:shadow|gshadow|sudoers)$|\.config/gh/hosts\.yml$|\.docker/config\.json$|\.kube/config$|(?:^|/)\.npmrc$|"
     r"(?:^|/)\.pypirc$|\.gnupg(?:/|$)|(?:^|/)\.ssh/?$|(?:^|/)\.aws/?$)",
@@ -293,21 +295,20 @@ def detect_tokens(tokens, depth=0):
     return None
 
 
-PROC_SUBST = re.compile(r"(?:^|[;&|(\s])(?:sh|bash|zsh|source|\.|python[0-9.]*|perl|node|ruby)\s+(?:<\s*)?<\(\s*(?:sudo\s+)?(?:curl|wget)\b")
 PY_EXFIL = re.compile(r"requests\.(?:post|put)\s*\([^)]*open\s*\(\s*[\"']([^\"']+)")
 
 
 def detect(command):
-    text = strip_heredocs(command)
-    if PROC_SUBST.search(text):
-        return "download_exec"
-    for m in PY_EXFIL.finditer(text):
-        if is_secret(m.group(1)):
-            return "exfil"
+    # Diqqət: xam mətndə regex yalnız interpreter əmri olanda; əks halda commit mesajı, grep nümunəsi və
+    # echo '... sh <(curl ...)' >> README kimi dırnaq içi mətn əmr sayılırdı (müstəqil rəy 2).
     try:
-        tokens = tokenize(text)
+        tokens = tokenize(strip_heredocs(command))
     except ValueError:
         return None   # bağlanmamış dırnaq: bash onsuz da icra etməz
+    if any(INTERP.match(command_of(st)[0] or "") for pl in pipelines(tokens) for st in pl):
+        for m in PY_EXFIL.finditer(command):   # python3 -c "...", python3 <<EOF ... (heredoc gövdəsi də)
+            if is_secret(m.group(1)):
+                return "exfil"
     # process substitution tokenləri: `<(` ayrıca token olur
     for k, t in enumerate(tokens[:-1]):
         if t.endswith("<(") and tokens[k + 1] in DOWNLOADERS:

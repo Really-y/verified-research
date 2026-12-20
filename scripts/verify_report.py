@@ -3481,7 +3481,7 @@ BRAIN_TECHNIQUES = {"5w1h", "five_whys", "premortem", "inversion", "first_princi
 BRAIN_COUNTER_KINDS = {"counter", "risk", "assumption"}
 BRAIN_MIN_IDEAS, BRAIN_MIN_KINDS, BRAIN_MIN_TECHNIQUES, BRAIN_MIN_SELECTED = 15, 4, 4, 5
 BRAIN_MIN_WORDS, BRAIN_MIN_WHY_WORDS = 5, 4
-BRAIN_NEAR_JACCARD = 0.8
+BRAIN_NEAR_EXTRA_WORDS = 2   # yaxın-təkrar: eyni söz dəsti + ən çox bu qədər əlavə söz
 BRAIN_MAX_SELECTED = (3, 5)   # seçilənlər ideyaların ən çox 3/5-i (60%) ola bilər
 
 
@@ -3504,7 +3504,7 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     """Token rejimində <ad>.brainstorm.json: divergent faza — geniş ideya siyahısı və seçim.
 
     Yoxlanır: >=15 ideya, hər mətn >=5 hərfli söz, >=4 növ (kind), >=4 texnika,
-    təkrar / yaxın-təkrar (söz dəsti Jaccard >=0.8) mətn yox, >=5 və <=60% seçilmiş,
+    təkrar / yaxın-təkrar (eyni söz dəsti və ya ≤2 əlavə söz) mətn yox, >=5 və <=60% seçilmiş,
     hər seçilmiş ideyanın `used_in`-i mövcud hipotez/yanaşma/əhatə bölməsinə aparır,
     hər atılmış ideyanın >=4 sözlü `why`-si var, ən azı bir seçilmiş counter/risk/assumption.
     Qaytarır: {"n": ideya sayı, "selected": seçilən sayı, "techniques": [...]}.
@@ -3566,10 +3566,13 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
                 for pid, pset in seen_wordsets:
                     if not pset:
                         continue
-                    inter, union = len(wset & pset), len(wset | pset)
-                    if union and inter / union >= BRAIN_NEAR_JACCARD:
-                        R.bad("BEYİN FIRTINASI MƏTNI OXŞARDIR: %s (%s ilə söz oxşarlığı %.2f >= %.1f; "
-                              "durğu/rəqəm/registr fərqi ideyanı fərqli etmir)" % (iid, pid, inter / union, BRAIN_NEAR_JACCARD))
+                    # Yaxın-təkrar: söz dəsti eynidir (durğu/rəqəm/registr fərqi) və ya biri digərinin içindədir və
+                    # ən çox 2 doldurucu söz əlavə olunub. Bir mənalı sözün dəyişməsi ("İdxal" -> "İxrac") yeni
+                    # ideyadır: əvvəlki Jaccard >= 0.8 qaydası bunları rədd edirdi (müstəqil rəy 2).
+                    small, big = (wset, pset) if len(wset) <= len(pset) else (pset, wset)
+                    if small <= big and len(big) - len(small) <= BRAIN_NEAR_EXTRA_WORDS:
+                        R.bad("BEYİN FIRTINASI MƏTNI OXŞARDIR: %s (%s ilə eyni sözlər, ən çox 2 əlavə söz; "
+                              "durğu/rəqəm/registr və ya doldurucu söz fərqi ideyanı fərqli etmir)" % (iid, pid))
                         break
             seen_wordsets.append((iid, wset))
         kind = str(idea.get("kind") or "").strip()
@@ -3590,7 +3593,9 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
                   % (iid, json.dumps(sel, ensure_ascii=False)))
             sel = False
         why = str(idea.get("why") or "").strip()
-        used_in = str(idea.get("used_in") or "").strip() if idea.get("used_in") is not None else ""
+        _ui = idea.get("used_in")
+        used_list = [str(x).strip() for x in (_ui if isinstance(_ui, list) else re.split(r"[,;]", str(_ui or ""))) if str(x).strip()]
+        used_in = ", ".join(used_list)
         if sel:
             selected_n += 1
             if kind in BRAIN_COUNTER_KINDS:
@@ -3599,14 +3604,15 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
                 R.bad("BEYİN FIRTINASI İSTİFADƏ YERİ YOXDUR: %s (seçilmiş ideya `used_in` ilə "
                       "mövcud hipotez id-sinə, yanaşma id-sinə və ya \"coverage:<bölmə>\"-yə bağlanmalıdır)" % iid)
             else:
-                ok = False
-                if used_in.startswith("coverage:"):
-                    ok = used_in[len("coverage:"):].strip() in cov_sections
-                elif used_in in hyp_ids or used_in in angle_ids or used_in in cov_sections:
-                    ok = True
-                if not ok:
-                    R.bad("BEYİN FIRTINASI İSTİFADƏ YERİ TANINMIR: %s, used_in \"%s\" mövcud "
-                          "hipotez/yanaşma id-si və ya coverage bölməsi deyil" % (iid, used_in))
+                for ref in used_list:   # bir ideya bir neçə yeri qidalandıra bilər: "H1, A1" və ya ["H1", "A1"]
+                    ok = False
+                    if ref.startswith("coverage:"):
+                        ok = ref[len("coverage:"):].strip() in cov_sections
+                    elif ref in hyp_ids or ref in angle_ids or ref in cov_sections:
+                        ok = True
+                    if not ok:
+                        R.bad("BEYİN FIRTINASI İSTİFADƏ YERİ TANINMIR: %s, used_in \"%s\" mövcud "
+                              "hipotez/yanaşma id-si və ya coverage bölməsi deyil" % (iid, ref))
         else:
             if len(_brain_word_list(why)) < BRAIN_MIN_WHY_WORDS:
                 R.bad("BEYİN FIRTINASI ƏSASLANDIRMASI YOXDUR: %s (atılmış ideya üçün ən azı %d hərfli sözdən "

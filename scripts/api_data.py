@@ -556,18 +556,6 @@ def _sec_date(value):
         return None
 
 
-def _sec_end_agrees(fact, fy):
-    end = _sec_date(fact.get("end"))
-    return end is not None and end.year == fy
-
-
-def _sec_end_relaxed(fact, fy):
-    """Yanvar-martda bitən maliyyə ili (fy+1-in əvvəlində bitən pərakəndə ili kimi): yalnız
-    sərt uyğunluq heç nə verməyəndə ehtiyat variantı kimi işlədilir."""
-    end = _sec_date(fact.get("end"))
-    return end is not None and end.year == fy + 1 and end.month <= 3
-
-
 def _sec_span_ok(fact, fp):
     """Faktın öz dövrü (start..end) tələb olunan dövrü əhatə edir: FY ~ 1 il, rüb ~ 3 ay.
     EDGAR 10-Q-da illikdən əvvəlki dövr (YTD) faktını da eyni fy/fp ilə verir; müddət
@@ -625,9 +613,26 @@ def parse_sec_response(data, period, unit="", form="", cik=None, taxonomy=None, 
         return (fact_fy == fy and _s(fact.get("fp")).upper() == fp
                 and _s(fact.get("form")).upper() in forms
                 and _sec_span_ok(fact, fp))
-    chosen = [(u, f) for u, f in pool if base_ok(f) and _sec_end_agrees(f, fy)]
-    if not chosen:   # sərt end-uyğunluğu heç nə vermədi: yanvar-martda bitən ili ehtiyatdan götür
-        chosen = [(u, f) for u, f in pool if base_ok(f) and _sec_end_relaxed(f, fy)]
+    # EDGAR-ın `fy` sahəsi faktın yox, TƏQDİMATIN maliyyə ilidir: fy=2023 10-K-sı müqayisə sütununda əvvəlki
+    # illərin faktlarını da daşıyır. Cari dövr hər təqdimatda (accn) ən son `end` tarixli faktdır. Yanvar–martda
+    # bitən maliyyə ilində (Home Depot "fiscal 2023" = 2024-01-28) end ili fy+1 ola bilər; sərt "end ili == fy"
+    # qaydası burada əvvəlki ilin müqayisə rəqəmini seçirdi (müstəqil rəy, canlı: HD NetIncomeLoss 2023).
+    base = [(u, f) for u, f in pool if base_ok(f)]
+    latest = {}
+    for u, f in base:
+        key = (_s(f.get("accn")), u)
+        latest[key] = max(latest.get(key, ""), _s(f.get("end")))
+    chosen = []
+    for u, f in base:
+        end = _s(f.get("end"))
+        if end != latest[(_s(f.get("accn")), u)]:
+            continue
+        try:
+            ey, em = int(end[:4]), int(end[5:7])
+        except ValueError:
+            continue
+        if ey == fy or (ey == fy + 1 and em <= 3):
+            chosen.append((u, f))
     if not chosen:
         raise ApiError("dövr tapılmadı: %s (fy=%d, fp=%s, form=%s, vahid=%s; faktın end tarixi və ya müddəti "
                        "dövrə uyğun deyil)" % (canon_period, fy, fp, resolved_form, want_unit or "*"))
