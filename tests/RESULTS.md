@@ -1,6 +1,6 @@
 # Sınaq nəticələri
 
-## 2026-12-21, v0.9.3–0.10.3: ətribusiya hakimi, axtarış jurnalı, müstəqil rəy (2-ci dövrə)
+## 2026-12-21, v0.9.3–0.10.4: ətribusiya hakimi, axtarış jurnalı, müstəqil rəy (2-ci dövrə)
 
 | Versiya | Nə | Yoxlama |
 |---|---|---|
@@ -9,10 +9,19 @@
 | 0.10.1 | axtarış jurnalı (PRISMA-S): `search-log.jsonl`, `search_log.py summary`, tapılmayan bəndlər üçün ≥2 dildə `searched_refs`, `{{search_appendix}}` | Claude tapdı: jurnalı yalnız SearXNG doldururdu, SearXNG olmayanda tapılmayan bəndi heç vaxt düzəltmək olmurdu. İndi daxili WebSearch çağırışları da hook ilə jurnala yazılır |
 | 0.10.2 | 2-ci rəyin verifier düzəlişləri: ümumi vahid parseri, calc formaları (×12/4/52/365, orta, artım faizi, CAGR), aralıq cavablar, istinad illəri, əsas mənbəyə ətribusiya | rəyçinin yanlış rədd halları indi PASS |
 | 0.10.3 | Claude öz reqressiyasını tapdı | 0.10.2-dəki "sitatda olan istənilən il keçir" qaydası 2024 rəqəminin "2023-cü ildə" kimi yazılmasına icazə verirdi (yanlış PASS). Qayda geri alındı, `r20_claude_years.py` halları əlavə olundu |
+| 0.10.4 | 3-cü müstəqil rəyin düzəlişləri | aşağıda |
 
 **Müstəqil rəy (2-ci dövrə, v0.9.2).** Yeni təzə kontekstli rəyçi 13 səhv tapdı. Bu dəfə əksəriyyəti yanlış rədd idi: düzgün hesabat vahid yazılışına (`mn`, `тыс.`, `%`), meşru calc formalarına, istinad illərinə ("2023-cü ilə nisbətən") və əsas mənbəyə ətribusiyaya görə rədd edilirdi. Qalanları SEC, guard, snowball və brainstorm səhvləri idi (yuxarıdakı cədvəldə). Hamısı düzəldi. Hər iki rəyçinin hal faylları main-də yenidən işlədildi: 63 haldan 62-si gözlənilən nəticəni verdi. Qalan 1 hal (`t_y15`) halın özünün xətasıdır: eyni səhifə iki hostda güzgülənib və bucaq müstəqilliyi qaydası onu düzgün rədd edir.
 
-Rəqib halları dəsti (v0.10.3): 654 hal, 620 gözlənilən nəticə, 34 bilinən məhdudiyyət, 0 uğursuz. `claude plugin validate . --strict` keçdi.
+**Müstəqil rəy (3-cü dövrə, v0.10.3).** Yalnız ən yeni kodu (ətribusiya, axtarış jurnalı, calc, illər) yoxlayan təzə rəyçi 20+ yanlış PASS tapdı. Hər birinin yanında düzgün nəzarət halı var idi. Düzəldilənlər (v0.10.4):
+- **ətribusiya:** cədvəl sətrindəki, başlıqdakı, kod blokundakı və istinad sətrinə bənzəyən sətirdəki iddia `extract_claims` tərəfindən atlanırdı və hakimə heç çatmırdı (`| 2024 idxalı | 12,1 |` sitat ixrac deyəndə keçirdi). İndi fakt tokenli heç bir sətir atlanmır; cədvəl sətri "Başlıq: xana" şəklində iddia olur. Hökmü olmayan əsas olmayan cümlə `quality.md`-də "hökm yoxdur" kimi göstərilir;
+- **calc:** illik rəqəmi `* 12` və ya `/ 365` ilə saxtalaşdırmaq; fərqə `+ 1` əlavə etmək; 1 illik fərq üçün CAGR-də `n = 50`; tərsinə CAGR (`b / a`). İndi vaxt sabiti yalnız aylıq/rüblük/... tapıntı olanda, `1` yalnız nisbət və ya CAGR yanında, CAGR-in `n`-i dövrlərin il fərqinə bərabər və surət sonrakı il olmalıdır;
+- **illər:** "2023-cü ildə ixrac X olub və 2024-cü ildə də artım davam edib" (dövr 2024) keçirdi, çünki bənddə icazəli il var idi. İndi rəqəmdən əvvəlki ən yaxın dövr ili həlledicidir; ingiliscə "X in 2025" sırası da tanınır;
+- **axtarış jurnalı:** eyni sorğu iki dil etiketi ilə və ya bir girişdə `lang: ["az","en"]` "2 dil" sayılırdı. İndi 2 fərqli sorğu, hər biri ayrı dildə lazımdır.
+
+Bilinən kimi qalanlar (KNOWN-a əlavə olundu, səbəbləri ilə): sorğunun bəndə aidiyyəti (deterministik yoxlanmır), hipotezin sərbəst `expect` həddi, "last year" / "2023 export reports" / "Compared with 2023" kimi qeyri-müəyyən il ifadələri (hakim tam cümləni görür), ilin növbəti cümlədə olması, cari ilə aid tapıntıda sitat il yazmayanda il yoxlamasının atlanması. Axtarış jurnalı imzalanmır, agent onu özü yaza bilər.
+
+Rəqib halları dəsti (v0.10.4): 689 hal, 646 gözlənilən nəticə, 43 bilinən məhdudiyyət, 0 uğursuz. `claude plugin validate . --strict` keçdi.
 
 Hələ edilməyib: bu versiyalarla real uçdan-uca Claude sessiyası (bütün məcburi sidecar-larla bir tam hesabat) və 50+ suallıq qızıl benchmark.
 

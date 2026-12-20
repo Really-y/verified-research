@@ -98,13 +98,36 @@ def split_sentences(text):
     return out
 
 
+def _has_fact(s):
+    return bool(FINDING_TOKEN_RE.search(s))
+
+
+def _table_cells(row):
+    row = row.strip()
+    if row.startswith("|"):
+        row = row[1:]
+    if row.endswith("|"):
+        row = row[:-1]
+    return [c.strip() for c in row.split("|")]
+
+
 def body_blocks(text):
     """Hesabat mətnini məntiqi bloklara ayırır: başlıq/cədvəl/direktiv sətirləri atlanır,
-    abzas sətirləri birləşir, hər siyahı bəndi öz bloku olur."""
-    text = re.sub(r"(?s)```.*?```", " ", str(text))
-    text = re.sub(r"(?s)~~~.*?~~~", " ", text)
-    text = re.sub(r"<!--.*?-->", " ", text, flags=re.S)
+    abzas sətirləri birləşir, hər siyahı bəndi öz bloku olur.
+
+    Fakt tokeni ({{f:}}/{{fu:}}) olan sətir HEÇ VAXT atlanmır: başlıq öz bloku olur,
+    cədvəl sətri "Başlıq: xana; ..." şəklində blok olur, kod bloku içindəki və istinad
+    sətrinə bənzəyən sətirlər də yoxlanır (əks halda iddia hakimdən yayına bilər)."""
+    text = str(text)
+    # kod blokları: fakt tokeni yoxdursa atılır, varsa məzmunu adi mətn kimi qalır
+    def _fence(m):
+        body = m.group(0)
+        return body.strip("`~") if _has_fact(body) else " "
+    text = re.sub(r"(?s)```.*?```", _fence, text)
+    text = re.sub(r"(?s)~~~.*?~~~", _fence, text)
+    text = re.sub(r"<!--.*?-->", lambda m: m.group(0)[4:-3] if _has_fact(m.group(0)) else " ", text, flags=re.S)
     blocks, buf = [], []
+    header = None
 
     def flush():
         if buf:
@@ -115,11 +138,37 @@ def body_blocks(text):
         st = re.sub(r"<[^>]+>", " ", ln).strip() if re.search(r"</?[A-Za-z]", ln) and "{{" not in ln.split("<", 1)[0] else ln.strip()
         if not st:
             flush()
+            header = None
             continue
-        if st.startswith("#") or st.startswith("|") or re.fullmatch(r"[-*_]{3,}", st):
+        if st.startswith("|"):
+            flush()
+            cells = _table_cells(st)
+            if all(re.fullmatch(r":?-{2,}:?", c or "--") for c in cells):
+                continue                      # ayırıcı sətir
+            if header is None:
+                header = cells
+                if _has_fact(st):
+                    blocks.append("; ".join(c for c in cells if c))
+                continue
+            if _has_fact(st):
+                parts = []
+                for i, c in enumerate(cells):
+                    if not c:
+                        continue
+                    h = header[i] if i < len(header) and header[i] and not _has_fact(header[i]) else ""
+                    parts.append(f"{h}: {c}" if h else c)
+                blocks.append("; ".join(parts))
+            continue
+        header = None
+        if st.startswith("#"):
+            flush()
+            if _has_fact(st):
+                blocks.append(st.lstrip("#").strip())
+            continue
+        if re.fullmatch(r"[-*_]{3,}", st):
             flush()
             continue
-        if re.match(r"^\[[^\]]+\]:\s*https?://", st):   # istinad sətri
+        if re.match(r"^\[[^\]]+\]:\s*https?://", st) and not _has_fact(st):   # istinad sətri
             flush()
             continue
         if DIRECTIVE_ONLY_RE.match(st):

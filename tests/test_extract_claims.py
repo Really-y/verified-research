@@ -45,15 +45,27 @@ src = ("# Hesabat\n\n## Xülasə\n"
        "## Əsas rəqəmlər\n| Dövriyyə | {{f:d1}} mlrd manat |\n{{key_table}}\n\n"
        "- {{f:big}} manatlıq siyahı qeydi\n")
 claims = EC.extract_claims(src, F)
-assert [c["cid"] for c in claims] == ["C1", "C2", "C3"], claims
+assert [c["cid"] for c in claims] == ["C1", "C2", "C3", "C4"], claims
 assert claims[0] == {"cid": "C1", "sentence": "2025-ci ildə dövriyyə 57,4 mlrd manat olub.",
                      "findings": ["d1"],
                      "evidence": [{"id": "d1", "indicator": "Dövriyyə", "value": "57,4", "unit": "mlrd manat",
                                    "period": "2025", "country": "AZ", "quote": "dövriyyə 57,4 milyard manat",
                                    "source_url": "https://example.org/a"}]}, claims[0]
 assert claims[1]["findings"] == ["p1"] and claims[1]["sentence"] == "Onlayn pay 12.5% və yenidən 12.5 təşkil edir.", claims[1]
-assert claims[2]["findings"] == ["big"], claims[2]   # siyahı bəndi iddia olur, cədvəl sətri və {{key_table}} olmur
+# v0.10.4: fakt tokenli cədvəl sətri də iddiadır (əvvəl atlanırdı və hakimdən yayınırdı); {{key_table}} yox
+assert claims[2]["findings"] == ["d1"] and claims[2]["sentence"].startswith("Dövriyyə"), claims[2]
+assert claims[3]["findings"] == ["big"], claims[3]   # siyahı bəndi iddia olur
 print("claims: OK")
+
+# 4b) Başlıq, kod bloku, istinad sətrinə bənzəyən sətir: fakt tokeni varsa iddia olur (3-cü müstəqil rəy)
+src2 = ("# Hesabat\n\n### 2025 dövriyyə {{f:d1}} olub\n\n```\nonlayn {{f:p1}}\n```\n\n"
+        "[1]: https://example.org dövriyyə {{f:d1}} olub.\n\n[2]: https://example.org/a\n\n"
+        "| İl | Göstərici | Dəyər |\n|---|---|---|\n| 2025 | idxal | {{f:d1}} |\n")
+c2 = EC.extract_claims(src2, F)
+assert len(c2) == 4, c2
+assert c2[0]["sentence"].startswith("2025 dövriyyə") and c2[1]["findings"] == ["p1"], c2
+assert c2[3]["sentence"] == "İl: 2025; Göstərici: idxal; Dəyər: 57,4", c2[3]
+print("headings/fences/tables: OK")
 
 # 5) Bilinməyən id: claim qalır, evidence sahələri None olur
 claims = EC.extract_claims("Dəyər {{f:yoxdur}} olub.", F)

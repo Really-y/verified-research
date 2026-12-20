@@ -2442,6 +2442,8 @@ def check_attribution(R, stem, findings, src_text):
         if v is None:
             if is_key:
                 R.bad("CÜMLƏ-SÜBUT HÖKMÜ YOXDUR: %s. Əsas tapıntılı cümlə üçün attribution-judge hökmü lazımdır" % lab)
+            else:
+                info["manual"].append("%s (əsas olmayan tapıntı): hökm yoxdur, cümlə yoxlanmayıb — %s" % (cid, c["sentence"]))
             continue
         bind_miss = []
         if re.sub(r"\s+", " ", str(v.get("sentence") or "")).strip() != re.sub(r"\s+", " ", c["sentence"]).strip():
@@ -2513,9 +2515,20 @@ def check_search_refs(R, key, item, report_path):
               "(mövcud: %s). searx_search.py çıxışındakı sid-i searched_refs-ə yaz"
               % (key, ", ".join(missing), ", ".join(sorted(by_sid)) or "yoxdur"))
         return
-    langs = set()
+    # Eyni sorğu iki dil etiketi ilə (və ya bir girişdə dil siyahısı ilə) iki dil sayılmır:
+    # ən azı 2 FƏRQLİ sorğu, hər biri ayrı dildə olmalıdır.
+    by_query = {}
     for r in refs:
-        langs |= SL.languages_of(by_sid[r])
+        e = by_sid[r]
+        qn = re.sub(r"\s+", " ", str(e.get("query") or r)).strip().casefold()
+        by_query.setdefault(qn, set()).update(SL.languages_of(e))
+    langs = set()
+    for v in by_query.values():
+        langs |= v
+    qsets = list(by_query.values())
+    two_ok = any(l1 != l2 for i, a in enumerate(qsets) for b in qsets[i + 1:] for l1 in a for l2 in b)
+    if not two_ok:
+        langs = set(list(langs)[:1]) if langs else langs
     if len(langs) < 2:
         R.bad("AXTARIŞ JURNALINDA DİL AZDIR: %s üçün istinad edilən axtarışlar (%s) yalnız %d fərqli dildədir "
               "(%s); not_found/partial üçün ən azı 2 dildə axtarış et və müvafiq sid-ləri searched_refs-də göstər"
@@ -2678,6 +2691,22 @@ def _hyp_unit_scale(f):
     return scale
 
 
+_SUBANNUAL_RE = re.compile(
+    r"\b(?:ayl[ıi]q|aylar[ıi]|monthly|per\s+month|a\s+month|/\s*(?:ay|month|mo)\b|r[üu]bl[üu]k|quarterly|"
+    r"per\s+quarter|h[əe]ft[əe]lik|weekly|per\s+week|g[üu]nd[əe]lik|daily|per\s+day|a\s+day|/\s*(?:g[üu]n|day)\b|"
+    r"saatl[ıi]q|hourly|per\s+hour|/\s*(?:saat|hour|h)\b|ежемесячн|месячн|в\s+месяц|квартал|недел|в\s+день|суточн)",
+    re.I)
+_SUBANNUAL_PERIOD_RE = re.compile(r"(?:19|20)\d{2}\s*-?\s*(?:M?\d{1,2}\b|Q[1-4]|[1-4]Q|W\d{1,2}|\d{2}-\d{2})", re.I)
+
+
+def _is_subannual(f):
+    """Tapıntı aydan/rübdən/həftədən/gündən kiçik dövrə aiddirmi (vaxt sabiti ×12, ×365 yalnız onda məna verir)."""
+    if not isinstance(f, dict):
+        return False
+    txt = " ".join(str(f.get(k) or "") for k in ("indicator", "unit", "period"))
+    return bool(_SUBANNUAL_RE.search(txt) or _SUBANNUAL_PERIOD_RE.search(str(f.get("period") or "")))
+
+
 def _hyp_calc(calc, findings, evidence=None):
     """(nəticə, xəta). safe_calc ilə hesablanır və AST üzərində yoxlanılır: hər ədəd proqnozun
     sübut tapıntılarının dəyərindən olmalı, ya da icazəli sabitdən — vurma/bölmədə 100 və ya 10^n,
@@ -2777,6 +2806,17 @@ def _hyp_calc(calc, findings, evidence=None):
         return (isinstance(node, ast.Constant) and isinstance(node.value, (int, float))
                 and not isinstance(node.value, bool) and _close(float(node.value), val))
 
+    def _findings_in(node):
+        out = []
+        for c in _consts(node):
+            for f, _x, _r in _matches(float(c.value)):
+                if not any(f is o for o in out):
+                    out.append(f)
+        return out
+
+    _calc_findings = _findings_in(tree)
+    _has_subannual = any(_is_subannual(f) for f in _calc_findings)
+
     def _add_flatten(node, sign, out):
         if isinstance(node, ast.BinOp) and isinstance(node.op, ast.Add):
             _add_flatten(node.left, sign, out); _add_flatten(node.right, sign, out)
@@ -2800,6 +2840,16 @@ def _hyp_calc(calc, findings, evidence=None):
                 and isinstance(exp, ast.BinOp) and isinstance(exp.op, ast.Div)
                 and _is_const_val(exp.left, 1.0) and n_ok):
             return None, "calc-da qüvvət yalnız CAGR formasında ola bilər ((a/b)**(1/n)-1): %s" % calc
+        n_val = float(exp.right.value)
+        top_ys = {int(y) for f in _findings_in(base.left) for y in _period_years(f)}
+        bot_ys = {int(y) for f in _findings_in(base.right) for y in _period_years(f)}
+        gaps = {a - b for a in top_ys for b in bot_ys if a > b}
+        if not gaps:
+            return None, ("calc-da CAGR (a/b)**(1/n): surətdəki tapıntının dövrü məxrəcdəkindən sonra olmalıdır "
+                          "(sonrakı il / əvvəlki il): %s" % calc)
+        if not any(_close(n_val, float(g)) for g in gaps):
+            return None, ("calc-da CAGR-in n-i (%g) tapıntıların dövrləri arasındakı il fərqinə (%s) bərabər deyil: %s"
+                          % (n_val, ", ".join(str(g) for g in sorted(gaps)), calc))
         _cagr_exp_divs.add(id(exp))
         _cagr_exp_consts.add(id(exp.left)); _cagr_exp_consts.add(id(exp.right))
 
@@ -2859,7 +2909,7 @@ def _hyp_calc(calc, findings, evidence=None):
         if len(cands) == 1 and any(s > 0 and _is_ratio100_term(t) for t, s in terms):
             _growth100_ok.add(id(cands[0]))
 
-    loose, bad_add, one_count = [], [], 0
+    loose, bad_add, one_count, time_bad, one_bad = [], [], 0, [], False
     for cnode in _consts(tree):
         v = float(cnode.value)
         if not math.isfinite(v):
@@ -2878,9 +2928,12 @@ def _hyp_calc(calc, findings, evidence=None):
         if isinstance(parent.op, (ast.Mult, ast.Div)):
             if operand is not cnode:   # unary ilə sarılmış sabit (subtree tutardı, ehtiyat)
                 loose.append("%g" % v)
-            elif _close(v, 100.0) or _pow10(v) or any(_close(v, tc) for tc in _TIME_CONSTS) \
-                    or _is_average_divisor(cnode, parent):
-                continue   # 100/10^n, vaxt sabiti (12, 365...) və ya orta böləni (a+b)/2
+            elif _close(v, 100.0) or _pow10(v) or _is_average_divisor(cnode, parent):
+                continue   # 100/10^n və ya orta böləni (a+b)/2
+            elif any(_close(v, tc) for tc in _TIME_CONSTS):
+                if _has_subannual:
+                    continue   # vaxt sabiti (aylıq*12 ...): yalnız calc-da aylıq/rüblük/... tapıntı olanda
+                time_bad.append("%g" % v)
             else:
                 loose.append("%g" % v)
         elif isinstance(parent.op, (ast.Add, ast.Sub)):
@@ -2891,6 +2944,8 @@ def _hyp_calc(calc, findings, evidence=None):
                 other = parent.right if parent.left is operand else parent.left
                 if not _contains_evidence(other):
                     bad_add.append(v)
+                elif not (isinstance(other, ast.BinOp) and isinstance(other.op, (ast.Div, ast.Pow))):
+                    one_bad = True   # 1 yalnız nisbətin (a/b - 1) və ya CAGR qüvvətinin yanında
             elif _close(v, 100.0) and id(cnode) in _growth100_ok:
                 continue   # a/b*100 - 100 artım forması
             else:
@@ -2906,6 +2961,13 @@ def _hyp_calc(calc, findings, evidence=None):
                       % ", ".join("%g" % c for c in bad_add[:4]))
     if one_count > 1:
         return None, "calc-da toplanan/çıxılan sabit 1 bir dəfədən çox işlənib (yalnız 1 icazəlidir)"
+    if one_bad:
+        return None, ("calc-da toplanan/çıxılan 1 yalnız nisbət (a/b - 1) və ya CAGR ((a/b)**(1/n) - 1) "
+                      "yanında ola bilər; fərqə 1 əlavə etmək sınağın nəticəsini dəyişir: %s" % calc)
+    if time_bad:
+        return None, ("calc-da vaxt sabiti %s işlənib, amma calc-dakı tapıntıların heç biri aylıq/rüblük/həftəlik/"
+                      "gündəlik deyil (göstərici, vahid və ya dövr belə göstərmir); illik rəqəmi 12-yə vurmaq "
+                      "sınağı saxtalaşdırır: %s" % (", ".join(time_bad[:4]), calc))
 
     # --- miqyas: sübut literalı (və ya birbaşa vurma/bölmə sabiti ilə miqyaslanmış sübut) ---
     used = []   # calc-da işlənən tapıntılar (obyekt kimliyi ilə)
@@ -4369,6 +4431,10 @@ def _year_ctx_for(clause, sent, allowed, fig_pos=None):
     return sent[:fig_pos] if fig_pos is not None else sent
 
 
+_YEAR_AFTER_FIG_RE = re.compile(
+    r"^[^.;]{0,40}?\b(?:in|for|during|as\s+of|by\s+end\s+of|at\s+the\s+end\s+of|в|за|на\s+конец)\s+"
+    r"(?:(?:fiscal|FY|calendar)\s+)?(?:19|20)\d{2}\b", re.I)
+
 _REL_PREV_YEAR_RE = re.compile(
     r"(?i)əvvəlki il|ötən il|keçən il|bir il əvvəl|il əvvəl|previous year|prior year|a year earlier|a year before|"
     r"year earlier|year before|last year|годом ранее|прошл\w* год|предыдущ\w* год|geçen yıl|önceki yıl|bir önceki")
@@ -4468,6 +4534,25 @@ def check_report_years(R, findings, md, src=None, token_mode=False):
                 continue
             clause, sent, fpos = _year_unit_context(work, st)
             ctx = _year_ctx_for(clause, sent, allowed, fpos)
+            # Rəqəmdən əvvəl eyni bənddə ən yaxın dövr ili həlledicidir: "2023-cü ildə ixrac X olub və
+            # 2024-cü ildə də artım davam edib" cümləsində sonrakı 2024 əvvəlki 2023-ü "ört-basdır" etməməlidir.
+            cidx = sent.find(clause) if clause else -1
+            if cidx >= 0 and cidx <= fpos <= cidx + len(clause) and not _REL_PREV_YEAR_RE.search(clause):
+                head = clause[:fpos - cidx]
+                head = head[head.rfind("\x01") + 1:]            # əvvəlki rəqəmdən sonrakı hissə
+                tail = clause[fpos - cidx + 1:].split("\x01", 1)[0]
+                after = _YEAR_AFTER_FIG_RE.match(tail)          # "X bn in 2025": sonrakı il həlledicidir
+                pre = [] if after else [m for m in REPORT_YEAR_RE.finditer(head)
+                                        if not _year_ref_ok(head, m) and _year_is_period_like(head, m)]
+                if pre and pre[-1].group() not in allowed:
+                    y = pre[-1].group()
+                    key = (f.get("indicator", fid), y, str(f.get("period")), str(f.get("value")))
+                    if key not in seen:
+                        seen.add(key)
+                        R.bad("İL UYĞUN DEYİL: %s, hesabatda rəqəmdən əvvəl %s, tapıntının dövrü %s. Cümlədəki ili "
+                              "tapıntının dövrü ilə uyğunlaşdır və ya düzgün tapıntıya istinad et"
+                              % (f.get("indicator", fid), y, f.get("period")))
+                    continue
             _year_problem(R, f.get("indicator", fid), f, ctx, allowed, seen)
         return
     clean = drop_comments(md)

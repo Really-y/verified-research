@@ -95,7 +95,7 @@ hcase("t174_two_year_average", F5, B5, h1("(7.4 + 5.0) / 2", "> 6"), "supported"
       note="average: divisor equals evidence terms")
 hcase("s174_average_wrong_divisor", F5, B5, h1("(7.4 + 5.0) / 3", "> 0", "contradicts"), "refuted",
       note="WRONG: /3 for a two-term sum")
-hcase("t175_cagr", F5, B5, h1("(7.4 / 5.0) ** (1/4) - 1", "> 0.05"), "supported",
+hcase("t175_cagr", F5, B5, h1("(7.4 / 5.0) ** (1/1) - 1", "> 0.05"), "supported",
       note="CAGR (a/b)**(1/n)-1")
 hcase("s175_cagr_pow_other", F5, B5, h1("7.4 ** 2 - 5.0", "> 0", "contradicts"), "refuted",
       note="WRONG: ** only in CAGR form")
