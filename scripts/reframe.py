@@ -149,6 +149,9 @@ QUERY_LEADS = {
 }
 
 
+PLACEHOLDER = "[YENİDƏN YAZ]"
+
+
 def _clean(question):
     return " ".join(str(question or "").split()).strip()
 
@@ -198,7 +201,8 @@ def make_skeleton(question, research_type, lang="az"):
         angles.append({
             "id": "A%d" % i,
             "approach": approach,
-            "question": reframed_question(q, approach, lang),
+            # marker: yoxlayıcı redaktə olunmamış şablon sualı rədd edir; agent sualı öz mövzusuna uyğun yenidən yazmalıdır
+            "question": PLACEHOLDER + " " + reframed_question(q, approach, lang),
             "findings": [],
             "answer": "",
             "status": "not_found",
@@ -213,7 +217,8 @@ def make_skeleton(question, research_type, lang="az"):
 
 
 def _print_queries(skeleton, lang, stream):
-    print("Axtarış nümunələri (yalnız nümunədir, şəbəkəyə gedilmir):", file=stream)
+    print("Şablon suallar və kobud axtarış nümunələri (şəbəkəyə gedilmir). Hər sualı öz mövzuna uyğun konkret yaz "
+          "(ölkə, dövr, vahid, hansı data) və %s işarəsini sil; yoxlama şablonu rədd edir:" % PLACEHOLDER, file=stream)
     for angle in skeleton["angles"]:
         print("%s [%s] %s" % (angle["id"], angle["approach"], angle["question"]), file=stream)
         for pattern in suggested_queries(skeleton["question"], angle["approach"], lang):

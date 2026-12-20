@@ -99,7 +99,7 @@ with tempfile.TemporaryDirectory() as td:
         assert p.returncode == 0, (lang, p.stderr)
         got = json.loads(p.stdout)  # stdout təmiz JSON-dur, nümunələr stderr-dədir
         assert all(mark in a["question"] for a in got["angles"]), (lang, got["angles"])
-        assert "Axtarış nümunələri" in p.stderr, (lang, p.stderr[:200])
+        assert "axtarış nümunələri" in p.stderr and "[YENİDƏN YAZ]" in p.stderr, (lang, p.stderr[:200])
 
     # 11) Tanınmayan növ / boş sual rədd olunur
     assert run([Q, "--type", "markt"], td).returncode != 0
