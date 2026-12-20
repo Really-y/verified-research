@@ -12,7 +12,9 @@ description: Use to decide where to get data for a given country or topic - offi
 "əlçatmaz" yazılan sayta yükləmə cəhdi etmə: real sessiyalarda bloklanan saytlara eyni araşdırmada onlarla cəhd olunurdu. "yoxlanılmayıb" statuslu mənbəni istifadə etməzdən əvvəl aç, işlədiyini təsdiqlə və statusu yenilə.
 
 ## Xəritəsi olmayan ölkə üçün
-Fayl yoxdursa, əvvəlcə onu yarat (`research-data/sources/<ISO2>.md`). Hər sətir üçün qurumu tap, rəsmi saytını aç və nə formatda data verdiyini yaz:
+Fayl yoxdursa, əvvəlcə Wikidata-dan avtomatik qaralamanı işlət:
+`python3 "${CLAUDE_PLUGIN_ROOT}/scripts/country_sources.py" <ISO2> --check --out research-data/sources/<ISO2>.md`
+Sonra qaralamanı yoxla və tamamla (data formatlarını təsdiqlə, "tapılmadı" rollarını əl ilə axtar) və yalnız bundan sonra araşdır. Qaralama özü də yaradıla bilməsə, faylı əl ilə yarat (`research-data/sources/<ISO2>.md`). Hər sətir üçün qurumu tap, rəsmi saytını aç və nə formatda data verdiyini yaz:
 
 1. Milli statistika qurumu
 2. Mərkəzi bank
