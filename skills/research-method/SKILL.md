@@ -1,7 +1,7 @@
 ---
 name: research-method
 description: Use FIRST for any question that asks for facts or figures from external sources (for example "how big is the X market in Baku?", "how has Y changed?"), in any country, language or field (market, business, academic, regulatory, technical, financial, policy). Also use for every follow-up after a report (a new question, a hypothesis such as "I think X because Y", or an objection): it is a new research question, not a chat answer. Also use when the user wants "just a quick number" or says no source is needed: never give a statistic from memory, find it in a source first. Requires a source and a verbatim quote for every figure and machine-verifies the report.
-allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" *)
+allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/save_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/merge_findings.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" *)
 ---
 
 # Araşdırma metodu
@@ -110,6 +110,7 @@ Sitat qaydaları:
 - Rəqəm sitatın içində olmalıdır. Cədvəl sətri də sitat ola bilər, amma sətrin adı ilə birlikdə: sitatda rəqəmin nəyə aid olduğunu göstərən ən azı bir söz olmalıdır (yalnız `13.9 14.4 12.6` rədd edilir). Sitat ədədin ortasından başlaya və ya bitə bilməz.
 - PDF-dən sitat götürəndə çıxarılmış mətndən götür: sətir sonu defisləri itə bilər.
 - JavaScript ilə yüklənən səhifədə sitat tapılmaya bilər; statik səhifə, PDF və ya API variantını axtar.
+- IMF və Dünya Bankı rəqəmləri üçün JSON mətnindən sitat köçürmə: əvvəlcə `api_data.py` işlət (məs. `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" imf --dataset IMF.RES/WEO --series AZE.NGDP_RPCH.A --period 2025`, worldbank üçün `--indicator ... --country ... --period ...`), çıxışdakı hazır `data_query` obyektini tapıntıya olduğu kimi yaz və `source_url` kimi çıxışdakı URL-i götür; `quote` lazım deyil. Yoxlama skripti sorğunu yenidən işlədib dəqiq xananı dəyərinlə müqayisə edir; sorğudakı ölkə və dövr tapıntının `country` və `period` sahələri ilə eyni olmalıdır.
 
 ## Yoxlama
 Hesabatı yazdıqdan sonra işə sal:

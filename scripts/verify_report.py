@@ -13,6 +13,7 @@ import argparse
 import gzip
 import datetime
 import html
+import inspect
 import io
 import json
 import os
@@ -26,6 +27,8 @@ import urllib.error
 import urllib.parse
 import urllib.request
 from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
 UA = "verified-research/0.5 (+report verification)"
 SPACES = "\u00a0\u2009\u202f\u2007"
@@ -529,11 +532,23 @@ RETRY_STATUS = {202, 429, 500, 502, 503, 504}
 RETRIES = int(os.environ.get("VERIFY_RETRIES", "3"))
 
 
-def fetch(url, timeout=25):
+def _accepts_kwarg(fn, name):
+    """fn(name=...) qəbul edirmi; köhnə imzalı mock-ları TypeError tutmadan dəstəkləmək üçün."""
+    try:
+        params = inspect.signature(fn).parameters.values()
+    except (TypeError, ValueError):
+        return False
+    return any(p.kind == inspect.Parameter.VAR_KEYWORD or
+               (p.kind in (inspect.Parameter.POSITIONAL_OR_KEYWORD, inspect.Parameter.KEYWORD_ONLY) and p.name == name)
+               for p in params)
+
+
+def fetch(url, timeout=25, headers=None):
     """(status, text, qeyd, xam_html) qaytarır. Müvəqqəti xətalarda (429, 5xx, bağlantı qırılması)
     gözləyib yenidən cəhd edir: real sınaqda UN Comtrade API-nin 429 cavabı ölü link kimi rədd edilirdi."""
     for attempt in range(RETRIES + 1):
-        r = _fetch_once(url, timeout)
+        use_headers = headers is not None and _accepts_kwarg(_fetch_once, "headers")
+        r = _fetch_once(url, timeout, headers=headers) if use_headers else _fetch_once(url, timeout)
         status, note = r[0], r[2]
         transient = status in RETRY_STATUS or (status == 0 and re.search(
             r"(?i)reset|timed? ?out|temporar|refused|remote end closed|incomplete", note or ""))
@@ -622,9 +637,9 @@ def xlsx_text(body):
     return "\n".join(out)
 
 
-def _fetch_once(url, timeout=25):
+def _fetch_once(url, timeout=25, headers=None):
     try:
-        req = urllib.request.Request(safe_url(url), headers={"User-Agent": UA, "Accept-Language": "*"})
+        req = urllib.request.Request(safe_url(url), headers={"User-Agent": UA, "Accept-Language": "*", **(headers or {})})
         with urllib.request.urlopen(req, timeout=timeout) as r:
             status = r.status
             ctype = (r.headers.get("Content-Type") or "").lower()
@@ -709,8 +724,9 @@ def snap_path(url):
     return SNAP_DIR / (hashlib.sha256(str(url).encode("utf-8")).hexdigest()[:24] + ".json.gz")
 
 
-def fetch_snap(url):
-    """fetch() kimi, amma əvvəlcə arxivə baxır; uğurlu (200) cavabı arxivə yazır."""
+def fetch_snap(url, headers=None):
+    """fetch() kimi, amma əvvəlcə arxivə baxır; uğurlu (200) cavabı arxivə yazır.
+    headers (məs. API-lər üçün Accept) yalnız canlı yükləməyə gedir, arxiv açarı URL-in özüdür."""
     if SNAP_DIR is not None and not LIVE:
         try:
             d = json.loads(gzip.decompress(snap_path(url).read_bytes()))
@@ -721,7 +737,8 @@ def fetch_snap(url):
                 return d["status"], d["text"], d["note"], d["raw"]
         except Exception:   # pozuq və ya obyekt olmayan arxiv faylı: canlı yüklə
             pass
-    r = fetch(url)
+    use_headers = headers is not None and _accepts_kwarg(fetch, "headers")
+    r = fetch(url, headers=headers) if use_headers else fetch(url)
     if LIVE and SNAP_DIR is not None and (r[0] == 0 or r[0] >= 500):
         # sayt müvəqqəti cavab vermir (real sessiya: eeas.europa.eu 502): araşdırma zamanı saxlanmış nüsxə ilə yoxla, "ok-archive" kimi işarələ
         try:
@@ -1235,6 +1252,58 @@ class Run:
             return False
         return True
 
+    def check_data_query(self, label, f):
+        """`data_query` olan tapıntı: sorğu yenidən işlədilir və dəqiq API xanası tapıntı dəyəri ilə tutuşdurulur.
+
+        Sitat köçürülmür və mətn-sitat yoxlaması (`check_source`) bu tapıntı üçün keçirilmir. Səviyyə,
+        köhnəlik və əsas rəqəm qaydaları adi qaydada qalır (çağıran hissə onları ayrıca yoxlayır)."""
+        q = f.get("data_query")
+        try:
+            import api_data as A
+            canonical = A.canonical_url(q)
+            query = A.normalize_query(q)
+        except Exception as e:
+            self.bad("API SORĞUSU İŞLƏMƏDİ: %s, %s. data_query-ni api_data.py çıxışındakı kimi yazın" % (label, e))
+            return False
+        if str(query.get("period", "")).strip() != str(f.get("period", "")).strip():
+            self.bad("API SORĞUSU DÖVRƏ UYĞUN DEYİL: %s, data_query.period \"%s\", tapıntı period \"%s\"; "
+                     "dövrü eyniləşdirin" % (label, query.get("period"), f.get("period")))
+            return False
+        f_country = str(f.get("country", "")).strip().upper()
+        if len(f_country) == 3:
+            try:
+                f_country = A.iso3_to_iso2(f_country)
+            except Exception:
+                pass
+        try:
+            q_country = A.query_country_iso2(query)
+        except Exception as e:
+            self.bad("API ÖLKƏ KODU TANINMIR: %s, %s. Kodu scripts/api_data.py-dəki ISO2↔ISO3 cədvəlinə əlavə edin"
+                     % (label, e))
+            return False
+        if not f_country or q_country != f_country:
+            self.bad("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL: %s, sorğu ölkəsi %s, tapıntı country \"%s\" (ISO2); "
+                     "ölkəni eyniləşdirin" % (label, q_country, f.get("country")))
+            return False
+        source_url = str(f.get("source_url", "")).strip()
+        if source_url != canonical:
+            self.bad("API SORĞUSU URL-Ə UYĞUN DEYİL: %s, source_url \"%s\" olmalıdır (api_data.py çıxışındakı "
+                     "kanonik URL), yazılıb \"%s\"" % (label, canonical, source_url))
+            return False
+        try:
+            url2, api_value, api_label = A.run_query(query)
+        except Exception as e:
+            self.bad("API SORĞUSU İŞLƏMƏDİ: %s, %s (%s)" % (label, e, canonical))
+            return False
+        if url2 != canonical:
+            self.bad("API SORĞUSU URL-Ə UYĞUN DEYİL: %s, adapter \"%s\" qaytardı, \"%s\" gözlənirdi" % (label, url2, canonical))
+            return False
+        if not api_value_matches(f, api_value):
+            self.bad("API DƏYƏRİ UYĞUN DEYİL: %s = %s, API cavabı %s (%s). Dəyəri və ya data_query-ni düzəldin"
+                     % (label, f.get("value"), api_value, api_label))
+            return False
+        return True
+
     def check_period(self, label, f):
         """Dövrün ili sitatda, `context`-də və ya səhifədə sitatın yaxınlığında görünməlidir (müstəqil Fable tənqidi:
         "2024, USD" yazılmış tapıntı 2023-cü ilin sətrini sitat gətirəndə keçirdi)."""
@@ -1325,6 +1394,71 @@ def _scaled_eq(a, b, rel=1e-6):
     if a == 0 or b == 0:
         return a == b
     return any(abs(a - b * 1000.0 ** k) <= rel * abs(a) for k in range(-4, 5))
+
+
+def api_value_matches(f, api_value):
+    """API xanası tapıntı dəyərinə uyğun gəlirmi.
+
+    Görünən `value` vahidin miqyas sözləri ilə (`mlrd`, `mln`, ...) birgə API dəyərinə, `value`-da yazılan
+    onluqlara qədər yuvarlaqlaşdırılmış şəkildə uyğun gəlməlidir: 1.4123, "1,4" üçün keçir. `value_num` varsa o da
+    API ilə eyni qaydada uyğun olmalıdır (API vahidində və ya `value`-nun vahidində) və yalnız `value`-nun
+    birmənalı olmayan oxunuşlarını (məs. "1,234" = 1,234 və ya 1234) seçməyə kömək edir, `value`-nu əvəz etmir."""
+    from decimal import Decimal, ROUND_HALF_UP
+    try:
+        api_dec = Decimal(str(api_value))
+    except Exception:
+        return False
+    value_str = str(f.get("value", ""))
+    nums = raw_numbers(value_str)
+    if len(nums) != 1:
+        return False
+    sign = Decimal(-1) if re.match(r"\s*[-−–]\s*\d", to_ascii(value_str)) else Decimal(1)
+    interps = []
+    for c in canon(nums[0]):
+        try:
+            interps.append((Decimal(c) * sign, len(c.split(".")[1]) if "." in c else 0))
+        except Exception:
+            pass
+    if not interps:
+        return False
+    scales = [Decimal(str(s)) for s in unit_scales(f.get("unit"))] or [Decimal(1)]
+    vn = f.get("value_num")
+    has_vn = isinstance(vn, (int, float)) and not isinstance(vn, bool)
+    vn_dec = None
+    if has_vn:
+        try:
+            vn_dec = Decimal(str(vn))
+        except Exception:
+            return False
+    if len(interps) > 1:
+        if not has_vn:
+            return False   # "1,234" kimi birmənalı olmayan yazılış value_num-suz API ilə müqayisə oluna bilmir
+        close = [(v, d) for v, d in interps
+                 if any(abs(vn_dec - v * sc) <= (Decimal(10) ** -d) * abs(sc) for sc in scales)]
+        if not close:
+            return False
+        interps = close
+
+    def rounded_match(target, step):
+        try:
+            return (api_dec / step).quantize(Decimal("1"), rounding=ROUND_HALF_UP) * step == target
+        except Exception:
+            return False
+
+    matched = []
+    for val_dec, dec in interps:
+        step = Decimal(10) ** -dec
+        for sc in scales:
+            if rounded_match(val_dec * sc, step * sc):
+                matched.append((dec, sc))
+    if not matched:
+        return False
+    if has_vn:
+        # value_num da API ilə uyğun olmalıdır: API vahidində və ya value-nun vahidində (məs. mlrd), eyni onluqlarla
+        return any(rounded_match(vn_dec, (Decimal(10) ** -dec) * sc) or
+                   rounded_match(vn_dec * sc, (Decimal(10) ** -dec) * sc)
+                   for dec, sc in matched)
+    return True
 
 
 def _is_constant(x):
@@ -2105,9 +2239,13 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if not value_in(val, scan):
             R.lines.append("  · qeyd: bu dəyər hesabat mətnində istifadə olunmayıb")
         n0 = len(R.problems)
-        src_ok = R.check_source(name, f.get("value"), f.get("source_url", ""), f.get("quote", ""))
-        if src_ok:
-            R.check_period(name, f)
+        has_api_query = f.get("data_query") not in (None, "")
+        if has_api_query:
+            src_ok = R.check_data_query(name, f)   # sorğu yenidən işlədilir; sitat və dövr-mətn yoxlaması keçirilmir
+        else:
+            src_ok = R.check_source(name, f.get("value"), f.get("source_url", ""), f.get("quote", ""))
+            if src_ok:
+                R.check_period(name, f)
         tier, how = R.check_tier(name, f)
         if tier:
             st["tiers"][tier] = st["tiers"].get(tier, 0) + 1
@@ -2150,8 +2288,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             if registrable(c_origin) == base:
                 R.bad("MÜSTƏQİL DEYİL: %s əsas mənbə ilə eyni domendədir (%s)" % (lab, base))
                 continue
-            c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
-            m_page = R.page(f.get("source_url", "")) if f.get("source_url") else (0, "", "", "")
+            if has_api_query:   # API cavabı mətn sitatı daşımır: səhifə köçürmə yoxlaması API URL-ni əbəs yükləməsin
+                c_page = m_page = (0, "", "", "")
+            else:
+                c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
+                m_page = R.page(f.get("source_url", "")) if f.get("source_url") else (0, "", "", "")
             if (c_page[0] == 200 and len(str(f.get("quote", ""))) >= 10 and quote_in_text(f.get("quote", ""), c_page[1])) or \
                     (m_page[0] == 200 and len(str(c.get("quote", ""))) >= 8 and quote_in_text(c.get("quote", ""), m_page[1])):
                 R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsində əsas mənbənin sitatı hərfi keçir (eyni mətnin surəti). "
@@ -2270,14 +2411,14 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     # Miqyas: mənbədə "57,4 milyard", hesabatda "57,4 trilyon" (müstəqil tənqid a01)
     quote_scale = {}
     for f in findings:
-        if isinstance(f, dict) and f.get("type") != "estimate" and f.get("quote"):
+        if isinstance(f, dict) and f.get("type") != "estimate" and f.get("quote") and not f.get("data_query"):
             for m in NUM_RE.finditer(to_ascii(f["quote"])):
                 sc = scale_at(to_ascii(f["quote"]), m.end())
                 if sc:
                     quote_scale.setdefault(norm_num(m.group()), set()).add(sc)
     quote_kind = {}
     for f in findings:
-        if isinstance(f, dict) and f.get("type") != "estimate" and f.get("quote"):
+        if isinstance(f, dict) and f.get("type") != "estimate" and f.get("quote") and not f.get("data_query"):
             qa_ = to_ascii(f["quote"])
             for m in NUM_RE.finditer(qa_):
                 quote_kind.setdefault(norm_num(m.group()), set()).add(unit_kind(qa_, m.end()))

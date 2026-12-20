@@ -9,7 +9,7 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 | Mövzu | Mənbə | URL (işləyən giriş nöqtəsi) | Səviyyə | Status |
 |---|---|---|---|---|
 | Makroiqtisadiyyat | Dünya Bankı API | https://api.worldbank.org/v2/country/AZ/indicator/NY.GDP.MKTP.CD?format=json | 2 | işləyir (API JSON). Veb sayt `data.worldbank.org` botlara 403 qaytarır, sitat üçün API URL-i işlət |
-| Makroiqtisadiyyat | IMF Data, WEO, DataMapper API | https://www.imf.org/external/datamapper/api/v1/NGDP_RPCH/AZE | 2 | əlçatmaz (bütün `imf.org` və `data.imf.org` avtomatik sorğulara 403, `robots.txt` də bağlıdır). Rəqəmi Dünya Bankı API-dən və ya milli mənbədən götür |
+| Makroiqtisadiyyat | IMF Data, WEO, DataMapper API | https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/WEO/+/AZE.NGDP_RPCH.A?dimensionAtObservation=TIME_PERIOD&attributes=dsd&measures=all | 2 | işləyir (SDMX 3.0 API, api.imf.org, JSON; 2026-12-20 sınanıb). Köhnə imf.org saytı və DataMapper hələ də bloklayır |
 | Makro, sosial | OECD Data Explorer, SDMX API | https://sdmx.oecd.org/public/rest/ , https://data-explorer.oecd.org | 2 | işləyir (API SDMX-XML/CSV; Data Explorer HTML). Köhnə `data.oecd.org` 403 qaytarır |
 | Ümumi statistika | UNdata | https://data.un.org/Data.aspx , https://data.un.org/ws/rest/ | 2 | işləyir (HTML cədvəl; SDMX API) |
 | Avropa | Eurostat API | https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?geo=DE&unit=CP_MEUR&na_item=B1GQ&time=2023 | 1 | işləyir (API JSON-stat; sayt HTML) |

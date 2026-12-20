@@ -185,6 +185,7 @@ python3 "$ROOT/tests/test_merge.py" || FAIL=1
 python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
 python3 "$ROOT/tests/test_fields.py" || FAIL=1
+python3 "$ROOT/tests/test_api_data.py" || FAIL=1
 python3 "$ROOT/tests/test_wayback.py" || FAIL=1
 python3 "$ROOT/tests/test_searxng.py" || FAIL=1
 
