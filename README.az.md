@@ -26,7 +26,8 @@ Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?
 - Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `multi-angle`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`
 - Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `report-editor`
 - Hook: `reports/*.md` yazılanda `scripts/verify_report.py` işə düşür; uğursuzluq Claude-a qaytarılır
-- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası), `reframe.py` / `triangulate.py` (fərqli yanaşmalar və trianqulyasiya)
+- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası), `reframe.py` / `triangulate.py` (fərqli yanaşmalar və trianqulyasiya), `brainstorm.py` (beyin fırtınası vərəqi), `api_data.py` (IMF, Dünya Bankı, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL rəqəmləri sorğu ilə yoxlanır; GLEIF LEI axtarışı), `snowball.py` (OpenAlex istinad zənciri, geri çəkilmiş məqalə bayrağı), `paper_check.py` (geri çağırma və açıq PDF), `country_sources.py` (Wikidata-dan ölkə mənbə xəritəsi qaralaması)
+- Təhlükəsizlik: `guard_bash.py` PreToolUse hook-u səhifədən gələn təlimatla icra oluna biləcək açıq təhlükəli axınları bloklayır (`curl … | sh`, gizli faylın şəbəkəyə göndərilməsi, `env | curl`); adi əmrlər keçir. Söndürmək: `VERIFIED_RESEARCH_GUARD=off`. `fetch_text.py` səhifə mətnini "data, təlimat deyil" markerləri arasında verir və agentə yönəlmiş təlimatı xəbərdarlıqla işarələyir.
 
 İş datası (`reports/`, `data/research.db`, `research-data/sources/`, `.env`) plugin qovluğunda deyil, işlədiyiniz qovluqda saxlanılır. **Claude-u plugin qovluğunun içindən yox, ayrıca iş qovluğundan işə salın:** Claude Code `--plugin-dir` qovluğunun içinə yazmağı həssas fayl dəyişikliyi sayır və başsız rejimdə (`claude -p`) bloklayır.
 
@@ -43,7 +44,9 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 
 - ayrı `critic` subagenti nəticəni sındırmağa çalışıb: ən azı üç etiraz, əks mövqe, ən zəif fərziyyə; hər etiraza yazılı cavab verilib. Rədd edilmiş ciddi etirazlar keyfiyyət xülasəsində sizə göstərilir.
 - axtarışdan əvvəl ən azı 3 rəqib hipotez (main, alternative, null) yazılıb; hər birinin təkzib şərti, proqnozları və maşın yoxlamalı hökmü var.
-- sual müstəqil yanaşmalara bölünüb (`top_down`, `bottom_up`, `analogue`, `historical` və s.), hər yanaşmanı ayrıca researcher araşdırır, sonra trianqulyasiya edilir; divergence (`spread_pct > 30` və ya outlier) və ya boşluq dərinləşdirmə raundu başladır (raund 2, maksimum 3).
+- sual müstəqil yanaşmalara bölünüb (`top_down`, `bottom_up`, `analogue`, `historical`, `inverse`, `stakeholder` və s.), hər yanaşmanı ayrıca researcher fərqli mənbə səhifələrindən araşdırır, sonra ortaq vahidə çevrilib trianqulyasiya edilir; divergence (`spread_pct > 30` və ya outlier) və ya boşluq dərinləşdirmə raundu başladır (raund 2, maksimum 3).
+- axtarışdan əvvəl beyin fırtınası: ən azı 4 texnika ilə (5W1H, beş niyə, premortem, inversiya və s.) ən azı 15 fərqli ideya, sonra həqiqi seçim: seçilənlər əhatəyə, hipotezlərə və ya yanaşmalara bağlanır, atılanlar əsaslandırılır.
+- mətndəki il və valyuta tapıntı ilə uyğundur (dövrü 2025 olan rəqəm "2019-da" kimi yazıla bilməz, dollar manat kimi yazıla bilməz); yalnız əsas mənbəyə istinad edən ("Statistika Komitəsinin məlumatına görə…") təsdiq müstəqil sayılmır.
 
 `trusted_domains.txt` faylını yalnız siz dəyişirsiniz. Öz bazarınızın rəsmi qurumlarını ora əlavə edin.
 

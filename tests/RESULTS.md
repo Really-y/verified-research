@@ -1,5 +1,35 @@
 # Sınaq nəticələri
 
+## 2026-12-20/21, v0.6.38–0.9.2: düşünmə mərhələləri, yeni mənbələr, müstəqil rəy
+
+Eyni iş üsulu: kodu OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı worktree-lərdə yazdı, Claude hər dəyişikliyi oxudu, öz halları ilə yoxladı, lazım gələndə qaytardı. Sonra **təzə kontekstli müstəqil rəyçi agent** (müəlliflərin izahını görmədən, yalnız kod və SKILL spesifikasiyası ilə) öz rəqib hallarını yazdı.
+
+| Versiya | Nə | Yoxlama |
+|---|---|---|
+| 0.6.38 | `country_sources.py`: Wikidata-dan ölkə mənbə xəritəsi qaralaması | WDQS 429 kəsintisindən sonra canlı: DE 8 rolun 8-i düzgün (Frankfurt birjası daxil). Claude-un yoxlamasında regional qurumlar (Lagos qəzeti, Gombe vergi) və səhv birja seçilirdi, düzəldildi |
+| 0.7.0 | hipotezlər (`hypotheses.json`): main/alternative/null, `refute_if`, maşın sınağı (`calc` + `expect`) | Claude-un halında calc sübut olmayan ədədlərlə və sabitlərlə nəticəni dəyişə bilirdi, düzəldildi |
+| 0.8.0 | fərqli yanaşmalar (`angles.json`, `reframe.py`, `triangulate.py`) | Claude-un 4 halı (şablon sual, bütün bucaqlar bir səhifədən, boş cavab, bir sözlük izah) əvvəl keçirdi, indi rədd |
+| 0.8.1 | prompt injection qoruması: `guard_bash.py` (PreToolUse), `fetch_text` markerləri və xəbərdarlıq | işçinin ilk versiyası `curl … \| python3 -m json.tool`, `ssh -i ~/.ssh/key`, `curl --cacert ca.pem` kimi adi əmrləri bloklayırdı, Claude daraltdı |
+| 0.8.2 | `api_data.py`: OECD, Eurostat, ECB, BIS | canlı dəyərlər ayrıca CSV endpoint-ləri ilə çarpaz yoxlandı (DE CPI 2024-01 2.887139; DE ÜDM 2023 4 254 930 mln €; USD/EUR 2024-01 1.0905136; ABŞ siyasət faizi 5.375). Claude tapdı: joker açar (`M.`) ilk seriyanı götürürdü, başqa ölkənin rəqəmi təsdiqlənə bilərdi |
+| 0.8.3 | `guard_bash.py` shell tokenizer ilə yenidən | müstəqil rəyçinin 20+ yanlış blok və yan keçid halı testə əlavə olundu |
+| 0.8.4 | SEC EDGAR XBRL, GLEIF | canlı: Apple FY2023 383 285 mln, MSFT FY2023 211 915 mln, Walmart FY2024 648 125 mln USD, Apple LEI HWUPKR0MPOU8FGXBT394 |
+| 0.8.5 | `snowball.py`: OpenAlex istinad zənciri | canlı: Wakefield 1998 GERİ ÇƏKİLİB kimi işarələnir |
+| 0.9.0 | beyin fırtınası (`brainstorm.json`): ≥15 ideya, ≥4 növ, ≥4 texnika, seçim və əsaslandırma | Claude-un 4 halı (qısa zibil ideyalar, durğu fərqli təkrarlar, bir hərfli `why`, hamısının seçilməsi) əvvəl keçirdi, indi rədd. Bilinən: bir doldurucu sözü dəyişmək 0.8 oxşarlıq həddindən keçə bilir |
+| 0.9.1–0.9.2 | müstəqil rəyin düzəlişləri | aşağıda |
+
+**Müstəqil rəy (1-ci dövrə, v0.8.2).** Rəyçi 14 səhv tapdı və hamısını təkrarladı. Ən ağırları yanlış təsdiq idi:
+- hipotez calc-ında gizli sabit (`7.4 - 7.4 + -100`, `× 1` ilə parser xətası, `1 + 1 + 1`);
+- tək operandın ×1000 miqyaslanması ilə yanlış nəticə;
+- bütün bucaqların eyni `answer_id` ilə "üst-üstə düşməsi";
+- `value_num` 1000 dəfə səhv olan cavab;
+- 2030 proqnozunun "2024-cü ildə olub" kimi yazılması;
+- "mlrd." nöqtəsi ilə dollar→manat dəyişməsi.
+Yanlış rədd də var idi: `value_num` əsas vahiddə yazılanda düzgün hesabat rədd edilirdi. Bütün 14 səhv düzəldi. Rəyçinin öz hal faylları main-də yenidən işlədildi: hər s-halı gözlənilən səbəblə REJECT, nəzarət halları PASS.
+
+Rəqib halları dəsti (v0.9.2): 557 hal, 523 gözlənilən nəticə, 34 bilinən məhdudiyyət, 0 uğursuz.
+
+Bu konteynerdən əlçatanlıq dəyişdi (2026-12-20 axşam): ECB API indi işləyir (səhər vaxt aşımı verirdi); Wikidata WDQS kəsintidən sonra qismən bərpa olundu.
+
 ## 2026-12-20, v0.6.29–0.6.37: yeni yoxlamalar və mənbələr (OpenCode işçiləri + Claude yoxlaması)
 
 Kodu OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı git worktree-lərdə yazdı; hər dəyişikliyi Claude oxudu, öz rəqib hallarını yazıb işlətdi, lazım gələndə digər modelə düzəltdirdi, sonra birləşdirdi. İşçilərin xərci tapşırıq başına təxminən 0,02–0,09 USD.
