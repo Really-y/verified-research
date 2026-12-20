@@ -1,5 +1,21 @@
 # Sınaq nəticələri
 
+## 2026-12-21, v0.9.3–0.10.3: ətribusiya hakimi, axtarış jurnalı, müstəqil rəy (2-ci dövrə)
+
+| Versiya | Nə | Yoxlama |
+|---|---|---|
+| 0.9.3 | 2-ci rəyin Claude tərəfindən düzəldilən səhvləri | SEC: yanvarda bitən maliyyə ili (Home Depot) əvvəlki ilin müqayisə rəqəmini götürürdü; düzəldildi, canlı FY2023 15 143 mln, FY2024 14 806 mln USD. Guard: mətn regex-i interpretator olmadan da bloklayırdı; `~/.ssh/config`, `known_hosts`, `authorized_keys` gizli sayılırdı. Snowball: SICI DOI-ləri `<` işarəsində kəsilirdi. Brainstorm: 0.8 oxşarlıq qaydası "İdxal…/İxrac…" kimi fərqli ideyaları təkrar sayırdı, alt-çoxluq qaydası ilə əvəzləndi |
+| 0.10.0 | ətribusiya hakimi: `extract_claims.py`, `attribution-judge` agenti, `check_attribution` | Claude tapdı: hökm qəbzi iddia faylına bağlı deyildi, yalnız `extract_claims` yenidən işlədilsə köhnə hökm keçirdi. İndi qəbz `.claims.json`-un heşini də daxil edir |
+| 0.10.1 | axtarış jurnalı (PRISMA-S): `search-log.jsonl`, `search_log.py summary`, tapılmayan bəndlər üçün ≥2 dildə `searched_refs`, `{{search_appendix}}` | Claude tapdı: jurnalı yalnız SearXNG doldururdu, SearXNG olmayanda tapılmayan bəndi heç vaxt düzəltmək olmurdu. İndi daxili WebSearch çağırışları da hook ilə jurnala yazılır |
+| 0.10.2 | 2-ci rəyin verifier düzəlişləri: ümumi vahid parseri, calc formaları (×12/4/52/365, orta, artım faizi, CAGR), aralıq cavablar, istinad illəri, əsas mənbəyə ətribusiya | rəyçinin yanlış rədd halları indi PASS |
+| 0.10.3 | Claude öz reqressiyasını tapdı | 0.10.2-dəki "sitatda olan istənilən il keçir" qaydası 2024 rəqəminin "2023-cü ildə" kimi yazılmasına icazə verirdi (yanlış PASS). Qayda geri alındı, `r20_claude_years.py` halları əlavə olundu |
+
+**Müstəqil rəy (2-ci dövrə, v0.9.2).** Yeni təzə kontekstli rəyçi 13 səhv tapdı. Bu dəfə əksəriyyəti yanlış rədd idi: düzgün hesabat vahid yazılışına (`mn`, `тыс.`, `%`), meşru calc formalarına, istinad illərinə ("2023-cü ilə nisbətən") və əsas mənbəyə ətribusiyaya görə rədd edilirdi. Qalanları SEC, guard, snowball və brainstorm səhvləri idi (yuxarıdakı cədvəldə). Hamısı düzəldi. Hər iki rəyçinin hal faylları main-də yenidən işlədildi: 63 haldan 62-si gözlənilən nəticəni verdi. Qalan 1 hal (`t_y15`) halın özünün xətasıdır: eyni səhifə iki hostda güzgülənib və bucaq müstəqilliyi qaydası onu düzgün rədd edir.
+
+Rəqib halları dəsti (v0.10.3): 654 hal, 620 gözlənilən nəticə, 34 bilinən məhdudiyyət, 0 uğursuz. `claude plugin validate . --strict` keçdi.
+
+Hələ edilməyib: bu versiyalarla real uçdan-uca Claude sessiyası (bütün məcburi sidecar-larla bir tam hesabat) və 50+ suallıq qızıl benchmark.
+
 ## 2026-12-20/21, v0.6.38–0.9.2: düşünmə mərhələləri, yeni mənbələr, müstəqil rəy
 
 Eyni iş üsulu: kodu OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı worktree-lərdə yazdı, Claude hər dəyişikliyi oxudu, öz halları ilə yoxladı, lazım gələndə qaytardı. Sonra **təzə kontekstli müstəqil rəyçi agent** (müəlliflərin izahını görmədən, yalnız kod və SKILL spesifikasiyası ilə) öz rəqib hallarını yazdı.
