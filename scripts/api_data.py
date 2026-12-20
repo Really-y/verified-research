@@ -8,6 +8,8 @@
   api_data.py eurostat --dataset nama_10_gdp --country DE --period 2023 --filter unit=CP_MEUR --filter na_item=B1GQ
   api_data.py ecb --dataset EXR --series M.USD.EUR.SP00.A --period 2024-01 --country US
   api_data.py bis --dataset WS_CBPOL --series M.US --period 2024-01
+  api_data.py sec --cik 0000320193 --taxonomy us-gaap --tag RevenueFromContractWithCustomerExcludingAssessedTax --unit USD --period 2023
+  api_data.py gleif --lei HWUPKR0MPOU8FGXBT394 --field legalName
 
 Çıxışda dəyər, kanonik URL və tapıntıya köçürüləcək hazır `data_query` JSON obyekti çap olunur.
 Cavab verifier-in səhifə arxivi (research-data/pages/) vasitəsilə yüklənir, ona görə təkrar yoxlama
@@ -23,6 +25,13 @@ Provayderlər (hamısı eyni müqavilə: sorğu dict -> kanonik URL -> (url, də
             istisna: Yunanıstan EL, Birləşmiş Krallıq UK (country sahəsi ISO2 qalır: GR/GB)
   ecb       {dataset="<flow>", series="<key>", period[, country]}
   bis       {dataset="<flow>", series="<key>", period, version="1.0"[, country]}
+  sec       {cik, taxonomy="us-gaap", tag, period="2023"|"2023-Q2"[, unit][, form][, country="US"]}
+            SEC EDGAR XBRL companyconcept; User-Agent: VERIFIED_RESEARCH_SEC_UA mühiti,
+            standart "verified-research/1.0 (research tool; contact: admin@example.invalid)"
+  gleif     CLI-YALNIZ baxış: api_data.py gleif --lei <LEI> --field <sahə>. data_query DEYİL:
+            verify_report.py check_data_query yalnız ədədi dəyər + period + ölkə müqayisə edir,
+            GLEIF mətn sahələri (legalName, jurisdiction, status, ...) ona görə keçə bilməz.
+            Şəxsiyyət yoxlaması (hüquqi ad, yurisdiksiya, status) üçün CLI nəticəsini və URL-i işlət.
 OECD/ECB/BIS-də ölkə adətən seriyanın özündədir (REF_AREA: DEU/DE/US...); seriyada
 birmənalı ölkə kodu yoxdursa (məs. ECB EXR valyuta cütü), `country` sahəsini yazın.
 """
@@ -30,7 +39,9 @@ import argparse
 import hashlib
 import json
 import os
+import re
 import sys
+from datetime import date
 from pathlib import Path
 from urllib.parse import urlencode
 
@@ -53,6 +64,10 @@ OECD_BASE = "https://sdmx.oecd.org/public/rest/data"
 EUROSTAT_BASE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
 ECB_BASE = "https://data-api.ecb.europa.eu/service/data"
 BIS_BASE = "https://stats.bis.org/api/v2/data/dataflow/BIS"
+SEC_BASE = "https://data.sec.gov/api/xbrl/companyconcept"
+GLEIF_BASE = "https://api.gleif.org/api/v1/lei-records"
+# SEC qaydası: User-Agent-də əlaqə olmalıdır; real şəxsi e-poçt koda yazılmır, mühitdən dəyişilir
+SEC_DEFAULT_UA = "verified-research/1.0 (research tool; contact: admin@example.invalid)"
 
 
 class ApiError(Exception):
@@ -211,8 +226,20 @@ def parse_sdmx_json(data, series, period, provider="SDMX"):
             if ok and isinstance(val, dict):
                 entries.append(val)
     if not entries and not matched_by_dims and len(series_map) == 1:
-        val = next(iter(series_map.values()))
+        key, val = next(iter(series_map.items()))
         if isinstance(val, dict):
+            # Açar hissələrinin sayı ölçü sayından fərqlidir: heç olmasa hər hissə seriyanın kodları arasında olmalıdır
+            # (əks halda FRA.B1GQ.X sorğusu DEU seriyasını qaytara bilərdi).
+            codes = set()
+            for pos, ix in enumerate(str(key).split(":")):
+                try:
+                    codes.add(ser_codes[pos][int(ix)].upper())
+                except (ValueError, IndexError, TypeError):
+                    pass
+            missing = [p for p in parts if p and codes and p not in codes]
+            if missing:
+                raise ApiError("seriya açarı cavabdakı seriyaya uyğun deyil: %s (tapılmayan kod: %s)"
+                               % (series, ", ".join(missing)))
             entries = [val]
     if len(entries) > 1:
         raise ApiError("seriya açarı %d seriyaya uyğun gəlir: %s; dəqiq açar yazın" % (len(entries), series))
@@ -409,8 +436,12 @@ def parse_eurostat_response(data, dataset, country, period, filters=None):
     if not isinstance(dims, list) or not isinstance(sizes, list) or len(dims) != len(sizes):
         raise ApiError("Eurostat cavabı gözlənilməz formatdadır (id/size uyğun deyil)")
     selection = {"geo": eurostat_geo(country), "time": period}
+    known = {str(d).lower() for d in dims}
     for dim, code in filters.items():
         if dim not in ("geo", "time"):
+            if dim not in known:
+                raise ApiError("ölçü datasetdə yoxdur: %s (dataset %s; mövcud ölçülər: %s)"
+                               % (dim, dataset, ", ".join(str(d) for d in dims)))
             selection[dim] = code
     indexes = {}
     for dim, size in zip(dims, sizes):
@@ -461,6 +492,239 @@ def fetch_eurostat(dataset, country, period, filters=None, live=False):
     url = eurostat_url(dataset, country, period, filters)
     data = fetch_json(url, headers={"Accept": "application/json"}, live=live)
     value, label = parse_eurostat_response(data, dataset, country, period, filters)
+    return url, value, label
+
+
+# ---------- SEC EDGAR XBRL companyconcept ----------
+def sec_user_agent():
+    """SEC-in tələb etdiyi əlaqəli User-Agent: VERIFIED_RESEARCH_SEC_UA, yoxsa standart."""
+    return _s(os.environ.get("VERIFIED_RESEARCH_SEC_UA")) or SEC_DEFAULT_UA
+
+
+def _sec_cik(value):
+    """CIK-i 10 rəqəmli kanonik formaya gətirir ('CIK0000320193'/'320193' -> '0000320193')."""
+    c = _s(value).upper()
+    if c.startswith("CIK"):
+        c = c[3:]
+    c = c.replace("-", "").strip()
+    if not c.isdigit() or not (1 <= len(c) <= 10):
+        raise ApiError("cik rəqəmlərdən ibarət olmalıdır (məs. 0000320193): %r" % value)
+    return c.zfill(10)
+
+
+def _sec_name(value, what):
+    v = _s(value)
+    if not v or "/" in v or any(ch.isspace() for ch in v):
+        raise ApiError("%s boşluqsuz, tək hissə olmalıdır: %r" % (what, value))
+    return v
+
+
+def _sec_period(period):
+    """'2023' -> ('2023', 2023, 'FY'); '2023-Q2'/'2023Q2' -> ('2023-Q2', 2023, 'Q2')."""
+    p = _s(period).upper().replace("_", "-")
+    if re.fullmatch(r"(?:FY)?\d{4}", p):
+        return "%04d" % int(p[-4:]), int(p[-4:]), "FY"
+    m = re.fullmatch(r"(\d{4})-?Q([1-4])", p)
+    if m:
+        return "%s-Q%s" % (m.group(1), m.group(2)), int(m.group(1)), "Q" + m.group(2)
+    raise ApiError("period belə yazılır: '2023' (maliyyə ili) və ya '2023-Q2': %r" % period)
+
+
+def _sec_default_form(fp):
+    return "10-K" if fp == "FY" else "10-Q"
+
+
+def _sec_forms(form, fp):
+    """Form filtrinin çoxluğu: standart 10-K/10-Q düzəlişləri (10-K/A, 10-Q/A) də daxildir."""
+    f = _s(form).upper() or _sec_default_form(fp)
+    if f in ("10-K", "10-Q"):
+        return f, {f, f + "/A"}
+    return f, {f}
+
+
+def sec_url(cik, taxonomy, tag):
+    return "%s/CIK%s/%s/%s.json" % (SEC_BASE, _sec_cik(cik),
+                                    _sec_name(taxonomy or "us-gaap", "taxonomy"),
+                                    _sec_name(tag, "tag"))
+
+
+def _sec_date(value):
+    try:
+        y, m, d = _s(value).split("-")
+        return date(int(y), int(m), int(d))
+    except Exception:
+        return None
+
+
+def _sec_end_agrees(fact, fy):
+    end = _sec_date(fact.get("end"))
+    return end is not None and end.year == fy
+
+
+def _sec_end_relaxed(fact, fy):
+    """Yanvar-martda bitən maliyyə ili (fy+1-in əvvəlində bitən pərakəndə ili kimi): yalnız
+    sərt uyğunluq heç nə verməyəndə ehtiyat variantı kimi işlədilir."""
+    end = _sec_date(fact.get("end"))
+    return end is not None and end.year == fy + 1 and end.month <= 3
+
+
+def _sec_span_ok(fact, fp):
+    """Faktın öz dövrü (start..end) tələb olunan dövrü əhatə edir: FY ~ 1 il, rüb ~ 3 ay.
+    EDGAR 10-Q-da illikdən əvvəlki dövr (YTD) faktını da eyni fy/fp ilə verir; müddət
+    onu rüblük faktdan ayırır. Instant faktlarda (start yoxdur) müddət yoxlanmır."""
+    start, end = _sec_date(fact.get("start")), _sec_date(fact.get("end"))
+    if start is None or end is None:
+        return True
+    days = (end - start).days
+    if fp == "FY":
+        return 300 <= days <= 440
+    return 55 <= days <= 125
+
+
+def parse_sec_response(data, period, unit="", form="", cik=None, taxonomy=None, tag=None):
+    """EDGAR companyconcept JSON -> (value_as_float, label_text); tək fakt seçilir.
+
+    Filtrlər: vahid -> forma (standart: FY üçün 10-K, rüb üçün 10-Q; /A düzəlişləri daxil)
+    -> fy/fp -> faktın özünün end tarixi fy ilə razılaşmalı AYNI fy-nin müqayisə sütunundakı
+    əvvəlki il faktları end ilinə görə rədd edilir) -> start..end müddəti (FY ~ il, rüb ~ 3 ay;
+    YTD faktı rədd edilir). Qalan faktlar eyni dəyəri verərsə ən təzə `filed` seçilir;
+    müxtəlif dəyərlər qalarsa birmənalıq xətası qaldırılır."""
+    canon_period, fy, fp = _sec_period(period)
+    resolved_form, forms = _sec_forms(form, fp)
+    want_unit = _s(unit)
+    if not isinstance(data, dict) or not isinstance(data.get("units"), dict) or not data["units"]:
+        raise ApiError("SEC cavabı gözlənilməz formatdadır (units yoxdur)")
+    if cik is not None:
+        try:
+            got_cik = int(data.get("cik") or 0)
+        except (TypeError, ValueError):
+            got_cik = None
+        if got_cik != int(_sec_cik(cik)):
+            raise ApiError("SEC cavabı başqa şirkətindir: cik %s, sorğu CIK%s" % (got_cik, _sec_cik(cik)))
+    if taxonomy is not None and _s(data.get("taxonomy")) and _s(data.get("taxonomy")) != _s(taxonomy):
+        raise ApiError("SEC cavabı başqa taksonomiyadandır: %s, sorğu %s" % (data.get("taxonomy"), taxonomy))
+    if tag is not None and _s(data.get("tag")) and _s(data.get("tag")) != _s(tag):
+        raise ApiError("SEC cavabı başqa teqindir: %s, sorğu %s" % (data.get("tag"), tag))
+    units = data["units"]
+    if want_unit:
+        if want_unit not in units:
+            raise ApiError("vahid tapılmadı: %s (mövcud vahidlər: %s)" % (want_unit, ", ".join(sorted(units))))
+        unit_names = [want_unit]
+    else:
+        unit_names = sorted(units)
+    pool = []
+    for uname in unit_names:
+        for fact in units.get(uname) or []:
+            if isinstance(fact, dict):
+                pool.append((uname, fact))
+    def base_ok(fact):
+        try:
+            fact_fy = int(fact.get("fy"))
+        except (TypeError, ValueError):
+            return False
+        return (fact_fy == fy and _s(fact.get("fp")).upper() == fp
+                and _s(fact.get("form")).upper() in forms
+                and _sec_span_ok(fact, fp))
+    chosen = [(u, f) for u, f in pool if base_ok(f) and _sec_end_agrees(f, fy)]
+    if not chosen:   # sərt end-uyğunluğu heç nə vermədi: yanvar-martda bitən ili ehtiyatdan götür
+        chosen = [(u, f) for u, f in pool if base_ok(f) and _sec_end_relaxed(f, fy)]
+    if not chosen:
+        raise ApiError("dövr tapılmadı: %s (fy=%d, fp=%s, form=%s, vahid=%s; faktın end tarixi və ya müddəti "
+                       "dövrə uyğun deyil)" % (canon_period, fy, fp, resolved_form, want_unit or "*"))
+    values = {}
+    for uname, fact in chosen:
+        try:
+            v = float(fact.get("val"))
+        except (TypeError, ValueError):
+            continue
+        values.setdefault(v, []).append((uname, fact))
+    if not values:
+        raise ApiError("dövr tapılmadı: %s (dəyər ədəd deyil)" % canon_period)
+    if len(values) > 1:
+        listing = ", ".join("%s (%s, %s..%s, filed %s)" % (v, u, f.get("start"), f.get("end"), f.get("filed"))
+                            for v in sorted(values) for u, f in values[v][:1])
+        raise ApiError("fakt birmənalı deyil: %s üçün %d müxtəlif dəyər qaldı: %s; vahidi/formu dəqiqləşdirin"
+                       % (canon_period, len(values), listing))
+    value = next(iter(values))
+    # eyni dəyərin təkrarları: ən təzə təqdimat (filed, sonra accession)
+    uname, fact = max(values[value], key=lambda uf: (_s(uf[1].get("filed")), _s(uf[1].get("accn"))))
+    label = "%s (%s), CIK%s, %s, %s (form %s, fy %s fp %s, %s..%s, filed %s): %s" % (
+        _s(tag) or _s(data.get("tag")), _s(taxonomy) or _s(data.get("taxonomy")) or "us-gaap",
+        _sec_cik(cik) if cik is not None else str(data.get("cik") or "").zfill(10),
+        uname, canon_period, _s(fact.get("form")), fy, fp,
+        fact.get("start") or fact.get("end"), fact.get("end"), fact.get("filed"), fact.get("val"))
+    return value, label
+
+
+def fetch_sec(cik, taxonomy, tag, unit, period, form="", live=False):
+    """(canonical_url, value_as_float, label_text) qaytarır."""
+    cik10 = _sec_cik(cik)
+    tax = _sec_name(taxonomy or "us-gaap", "taxonomy")
+    tg = _sec_name(tag, "tag")
+    if not _s(period):
+        raise ApiError("period lazımdır (məs. 2023 və ya 2023-Q2)")
+    url = sec_url(cik10, tax, tg)
+    data = fetch_json(url, headers={"User-Agent": sec_user_agent(), "Accept": "application/json"}, live=live)
+    value, label = parse_sec_response(data, period, unit=unit, form=form, cik=cik10, taxonomy=tax, tag=tg)
+    return url, value, label
+
+
+# ---------- GLEIF (LEI reyestri) — CLI-yalnız, data_query deyil ----------
+# verify_report.py-nin check_data_query-si ədədi dəyər tələb edir (api_value_matches Decimal istəyir),
+# üstəlik period və ölkə müqayisəsi aparır; GLEIF sahələri mətn olduğundan bu adapter data_query
+# kimi keçə bilməz və saxta vəd yaratmamaq üçün normalize_query-də qərəzsiz rədd edilir.
+# Şəxsiyyət yoxlaması üçün CLI: api_data.py gleif --lei <LEI> --field <sahə>
+GLEIF_FIELDS = {
+    "legalName": ("entity", "legalName"),
+    "jurisdiction": ("entity", "jurisdiction"),
+    "status": ("entity", "status"),
+    "headquartersAddress.country": ("entity", "headquartersAddress", "country"),
+    "registration.initialRegistrationDate": ("registration", "initialRegistrationDate"),
+    "lei": ("lei",),
+    "registration.status": ("registration", "status"),
+    "legalAddress.country": ("entity", "legalAddress", "country"),
+}
+
+
+def gleif_url(lei):
+    code = _s(lei).upper()
+    if not re.fullmatch(r"[A-Z0-9]{20}", code):
+        raise ApiError("LEI 20 simvollu hərf-rəqəm kodu olmalıdır: %r" % lei)
+    return "%s/%s" % (GLEIF_BASE, code)
+
+
+def parse_gleif_response(data, field="legalName", lei=""):
+    """GLEIF lei-record JSON -> (text_value, label_text)."""
+    f = _s(field) or "legalName"
+    if f not in GLEIF_FIELDS:
+        raise ApiError("sahə tanınmır: %s (mümkün sahələr: %s)" % (field, ", ".join(sorted(GLEIF_FIELDS))))
+    rec = data.get("data") if isinstance(data, dict) else None
+    if isinstance(rec, list):
+        rec = rec[0] if rec else None
+    attrs = (rec or {}).get("attributes") if isinstance(rec, dict) else None
+    if not isinstance(attrs, dict):   # cavabın özü attributes ola bilər (sınaq/sadə forma)
+        attrs = data if isinstance(data, dict) and ("entity" in data or "registration" in data) else None
+    if not isinstance(attrs, dict):
+        raise ApiError("GLEIF cavabı gözlənilməz formatdadır (data.attributes yoxdur)")
+    cur = attrs
+    for part in GLEIF_FIELDS[f]:
+        if not isinstance(cur, dict) or part not in cur:
+            raise ApiError("sahə tapılmadı: %s (qaydada %s yoxdur)" % (f, part))
+        cur = cur[part]
+    if isinstance(cur, dict):   # legalName {"name": ..., "language": ...} ola bilər
+        cur = cur.get("name") or cur.get("value") or ""
+    text = _s(cur)
+    if not text:
+        raise ApiError("sahə boşdur: %s" % f)
+    code = _s(lei) or _s(attrs.get("lei"))
+    return text, "GLEIF %s, %s: %s" % (code, f, text)
+
+
+def fetch_gleif(lei, field="legalName", live=False):
+    """(canonical_url, text_value, label_text) qaytarır — dəyər MƏTNDİR, ədəd deyil (CLI-yalnız)."""
+    url = gleif_url(lei)
+    data = fetch_json(url, headers={"Accept": "application/json"}, live=live)
+    value, label = parse_gleif_response(data, field, lei=_s(lei).upper())
     return url, value, label
 
 
@@ -550,8 +814,29 @@ def normalize_query(query):
              "country": _country_to_iso2(country_raw) if country_raw else "",
              "period": _s(query.get("period")), "filters": _normalize_filters(query)}
         missing = [k for k in ("dataset", "country", "period") if not q[k]]
+    elif provider == "sec":
+        canon_period, fy, fp = _sec_period(query.get("period"))
+        resolved_form, _forms = _sec_forms(query.get("form"), fp)
+        q = {"provider": "sec", "cik": _sec_cik(query.get("cik")),
+             "taxonomy": _sec_name(query.get("taxonomy") or "us-gaap", "taxonomy"),
+             "tag": _sec_name(query.get("tag"), "tag"),
+             "period": canon_period, "form": resolved_form}
+        unit = _s(query.get("unit"))
+        if unit:
+            q["unit"] = unit
+        country_raw = _pick(query, "country", "geo")
+        if country_raw:
+            iso2 = _country_to_iso2(country_raw)
+            if iso2 != "US":
+                raise ApiError("SEC EDGAR yalnız ABŞ şirkətlərindir: country=%s yazıla bilməz (US olmalıdır)" % iso2)
+            q["country"] = "US"
+        missing = [k for k in ("cik", "tag") if not q[k]]   # period xətası _sec_period-da qalxır
+    elif provider == "gleif":
+        raise ApiError("gleif provayderi data_query kimi dəstəklənmir: verify_report yalnız ədədi dəyər, "
+                       "period və ölkə müqayisə edir, GLEIF sahələri isə mətnədirdir (legalName, jurisdiction, status). "
+                       "GLEIF yalnız CLI baxışıdır: api_data.py gleif --lei <LEI> --field legalName")
     else:
-        raise ApiError("provider tanınmır: %r (imf, worldbank, oecd, eurostat, ecb və ya bis olmalıdır)" % query.get("provider"))
+        raise ApiError("provider tanınmır: %r (imf, worldbank, oecd, eurostat, ecb, bis və ya sec olmalıdır)" % query.get("provider"))
     if missing:
         raise ApiError("data_query sahəsi çatmır: %s" % ", ".join(missing))
     return q
@@ -570,6 +855,8 @@ def canonical_url(query):
         return ecb_url(q["dataset"], q["series"], q["period"])
     if p == "bis":
         return bis_url(q["dataset"], q["series"], q["period"], version=q.get("version", "1.0"))
+    if p == "sec":
+        return sec_url(q["cik"], q["taxonomy"], q["tag"])
     return eurostat_url(q["dataset"], q["country"], q["period"], q.get("filters"))
 
 
@@ -581,6 +868,8 @@ def query_country_iso2(query):
         if len(iso3) != 3 or not iso3.isalpha():
             raise ApiError("seriyadan ölkə kodu oxunmadı: %s (seriya AZE.... kimi başlamalıdır)" % q["series"])
         return iso3_to_iso2(iso3)
+    if q["provider"] == "sec":
+        return "US"   # EDGAR yalnız ABŞ-dır; normalize_query ABŞ-dan başqa country-ni rədd edir
     if q["provider"] == "eurostat":
         return q["country"]   # normalize_query EL/UK/ISO3-ü ISO2-yə çevirib
     if q["provider"] in ("oecd", "ecb", "bis"):
@@ -617,6 +906,9 @@ def run_query(query, live=False):
         return fetch_ecb(q["dataset"], q["series"], q["period"], live=live)
     if p == "bis":
         return fetch_bis(q["dataset"], q["series"], q["period"], live=live, version=q.get("version", "1.0"))
+    if p == "sec":
+        return fetch_sec(q["cik"], q["taxonomy"], q["tag"], q.get("unit", ""), q["period"],
+                         form=q.get("form", ""), live=live)
     return fetch_eurostat(q["dataset"], q["country"], q["period"], q.get("filters"), live=live)
 
 
@@ -668,6 +960,20 @@ def main(argv=None):
     p_bis = sub.add_parser("bis", help="BIS SDMX API v2 (?format=sdmx-json)")
     add_sdmx(p_bis, flow_alias=True)
     p_bis.add_argument("--version", default=None, help="dataflow versiyası (standart 1.0)")
+    p_sec = sub.add_parser("sec", help="SEC EDGAR XBRL companyconcept (ABŞ şirkəti, ölkə US)")
+    p_sec.add_argument("--cik", required=True, help="CIK nömrəsi (məs. 0000320193)")
+    p_sec.add_argument("--taxonomy", default="us-gaap", help="XBRL taksonomiyası (standart us-gaap)")
+    p_sec.add_argument("--tag", required=True, help="XBRL teqi (məs. RevenueFromContractWithCustomerExcludingAssessedTax)")
+    p_sec.add_argument("--unit", default="", help="vahid (məs. USD, shares); verilməsə tək vahid qalmalıdır, yoxsa birmənalıq xətası")
+    p_sec.add_argument("--period", required=True, help="maliyyə ili (2023) və ya rüb (2023-Q2)")
+    p_sec.add_argument("--form", default="", help="forma (standart: FY üçün 10-K, rüb üçün 10-Q; /A düzəlişi daxil)")
+    p_sec.add_argument("--country", default=None, help="yalnız US ola bilər (EDGAR ABŞ-dır)")
+    add_live(p_sec)
+    p_gleif = sub.add_parser("gleif", help="GLEIF LEI reyestri (CLI-yalnız şəxsiyyət yoxlaması, data_query deyil)")
+    p_gleif.add_argument("--lei", required=True, help="20 simvollu LEI kodu")
+    p_gleif.add_argument("--field", default="legalName", choices=sorted(GLEIF_FIELDS),
+                         help="mətn sahəsi (standart legalName)")
+    add_live(p_gleif)
     a = ap.parse_args(argv)
     try:
         if a.provider == "imf":
@@ -684,6 +990,24 @@ def main(argv=None):
                 filters[_s(dim).lower()] = _s(code)
             raw = {"provider": "eurostat", "dataset": a.dataset, "country": a.country,
                    "period": a.period, "filters": filters}
+        elif a.provider == "sec":
+            raw = {"provider": "sec", "cik": a.cik, "taxonomy": a.taxonomy, "tag": a.tag,
+                   "period": a.period}
+            if _s(getattr(a, "unit", "")):
+                raw["unit"] = a.unit
+            if _s(getattr(a, "form", "")):
+                raw["form"] = a.form
+            if _s(getattr(a, "country", "")):
+                raw["country"] = a.country
+        elif a.provider == "gleif":
+            url, value, label = fetch_gleif(a.lei, a.field, live=a.live)
+            query = {"provider": "gleif", "lei": _s(a.lei).upper(), "field": a.field}
+            print("Dəyər: %s" % value)
+            print("Göstərici: %s" % label)
+            print("URL: %s" % url)
+            print("gleif sorğusu: %s (data_query DEYİL: verify_report yalnız ədədi müqayisə edir; "
+                  "şəxsiyyəti bu URL və sahə ilə yoxlayın)" % json.dumps(query, ensure_ascii=False))
+            return 0
         else:
             raw = {"provider": a.provider, "dataset": a.dataset, "series": a.series, "period": a.period}
             if _s(getattr(a, "country", "")):

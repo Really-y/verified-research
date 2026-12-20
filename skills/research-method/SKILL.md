@@ -129,6 +129,8 @@ Sitat qaydaları:
   - Eurostat: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" eurostat --dataset nama_10_gdp --country DE --period 2023 --filter unit=CP_MEUR --filter na_item=B1GQ` (əlavə ölçülər `--filter ölçü=kod` ilə təkrarlanır; `country` ISO2-dir, istisna: EL = Yunanıstan, UK)
   - ECB: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" ecb --dataset EXR --series M.USD.EUR.SP00.A --period 2024-01 --country US` (seriyada ölkə yoxdursa `--country` yaz; ölkə ölçülü seriyada, məs. ICP `M.DE.N.000000.4.ANR`, lazım deyil)
   - BIS: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" bis --dataset WS_CBPOL --series M.US --period 2024-01` (dataflow versiyası standart 1.0; `--version` ilə dəyişmək olar)
+  - SEC EDGAR: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" sec --cik 0000320193 --taxonomy us-gaap --tag RevenueFromContractWithCustomerExcludingAssessedTax --unit USD --period 2023` (`period` = maliyyə ili `2023`, standart forma 10-K/FY, və ya rüb `2023-Q2`, standart 10-Q; ölkə həmişə US-dir; `--unit` yazın, məs. USD; `--form` ilə formanı dəyişmək olar)
+  - GLEIF (yalnız şəxsiyyət yoxlaması, `data_query` DEYİL): `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" gleif --lei HWUPKR0MPOU8FGXBT394 --field legalName` (`--field`: `jurisdiction`, `status`, `headquartersAddress.country`, `registration.initialRegistrationDate`). GLEIF sahələri mətn olduğundan yoxlama skripti onları `data_query` kimi müqayisə edə bilmir; nəticəni adi tapıntı kimi ayrıca sitat və URL ilə yaz
 
 ## Yoxlama
 Hesabatı yazdıqdan sonra işə sal:

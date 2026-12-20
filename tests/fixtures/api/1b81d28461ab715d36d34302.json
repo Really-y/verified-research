@@ -1,0 +1,39 @@
+{
+ "data": {
+  "type": "lei-records",
+  "id": "HWUPKR0MPOU8FGXBT394",
+  "attributes": {
+   "lei": "HWUPKR0MPOU8FGXBT394",
+   "entity": {
+    "legalName": {
+     "name": "Apple Inc.",
+     "language": "en"
+    },
+    "jurisdiction": "US-CA",
+    "status": "ACTIVE",
+    "headquartersAddress": {
+     "language": "en",
+     "city": "Cupertino",
+     "region": "US-CA",
+     "country": "US",
+     "postalCode": "95014"
+    },
+    "legalAddress": {
+     "language": "en",
+     "city": "Glendale",
+     "region": "US-CA",
+     "country": "US",
+     "postalCode": "91203"
+    }
+   },
+   "registration": {
+    "initialRegistrationDate": "2012-06-06T15:53:00Z",
+    "lastUpdateDate": "2026-03-03T16:34:33Z",
+    "status": "ISSUED"
+   }
+  },
+  "links": {
+   "self": "https://api.gleif.org/api/v1/lei-records/HWUPKR0MPOU8FGXBT394"
+  }
+ }
+}

@@ -33,6 +33,13 @@ ECBICP_URL = "https://data-api.ecb.europa.eu/service/data/ICP/M.DE.N.000000.4.AN
 BIS_Q = {"provider": "bis", "dataset": "WS_CBPOL", "series": "M.US", "period": "2024-01"}
 BIS_URL = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/M.US?format=sdmx-json&startPeriod=2024-01&endPeriod=2024-01"
 BIS_QN = dict(BIS_Q, version="1.0")   # normalize_query versiyanı standartlaşdırır
+SEC_Q = {"provider": "sec", "cik": "0000320193", "taxonomy": "us-gaap",
+         "tag": "RevenueFromContractWithCustomerExcludingAssessedTax", "unit": "USD", "period": "2023"}
+SEC_URL = ("https://data.sec.gov/api/xbrl/companyconcept/CIK0000320193/us-gaap/"
+           "RevenueFromContractWithCustomerExcludingAssessedTax.json")
+SEC_QN = dict(SEC_Q, form="10-K")   # normalize_query standart formanı yazır (FY -> 10-K)
+GLEIF_LEI = "HWUPKR0MPOU8FGXBT394"   # Apple Inc. (api.gleif.org-da legalName axtarışı ilə tapıldı, 2026-12-20)
+GLEIF_URL = "https://api.gleif.org/api/v1/lei-records/" + GLEIF_LEI
 assert A.canonical_url(IMF_Q) == IMF_URL
 assert A.canonical_url(WB_Q) == WB_URL
 assert A.canonical_url(OECD_Q) == OECD_URL
@@ -40,7 +47,33 @@ assert A.canonical_url(ES_Q) == ES_URL
 assert A.canonical_url(ECB_Q) == ECB_URL
 assert A.canonical_url(ECBICP_Q) == ECBICP_URL
 assert A.canonical_url(BIS_Q) == BIS_URL
-assert A.normalize_query(BIS_Q) == BIS_QN and A.normalize_query(ES_Q) == ES_Q
+assert A.canonical_url(SEC_Q) == SEC_URL
+assert A.normalize_query(SEC_Q) == SEC_QN and A.normalize_query(BIS_Q) == BIS_QN and A.normalize_query(ES_Q) == ES_Q
+# SEC: CIK formaları eyni kanonik URL-i verir; rüb dövrü standart forması 10-Q olur
+assert A.canonical_url(dict(SEC_Q, cik="320193")) == SEC_URL
+assert A.canonical_url(dict(SEC_Q, cik="CIK0000320193")) == SEC_URL
+assert A.normalize_query(dict(SEC_Q, period="2023Q2"))["period"] == "2023-Q2"
+assert A.normalize_query(dict(SEC_Q, period="2023-Q2"))["form"] == "10-Q"
+assert A.query_country_iso2(SEC_Q) == "US" and A.query_country_iso2(dict(SEC_Q, country="USA")) == "US"
+assert A.gleif_url(GLEIF_LEI) == GLEIF_URL and A.gleif_url(GLEIF_LEI.lower()) == GLEIF_URL
+for bad_q in (dict(SEC_Q, country="DE"), dict(SEC_Q, period="2023-13"), dict(SEC_Q, cik="ABC"),
+              dict(SEC_Q, tag="")):
+    try:
+        A.normalize_query(bad_q)
+        raise AssertionError("SEC sorğusu rədd edilməli idi: %s" % bad_q)
+    except A.ApiError:
+        pass
+# GLEIF data_query deyil: normalize_query CLI-yalnız olduğunu açıq deyir
+try:
+    A.normalize_query({"provider": "gleif", "lei": GLEIF_LEI, "field": "legalName"})
+    raise AssertionError("gleif data_query rədd edilməli idi")
+except A.ApiError as e:
+    assert "CLI" in str(e) and "data_query" in str(e), e
+try:
+    A.gleif_url("ABC")
+    raise AssertionError("qısa LEI rədd edilməli idi")
+except A.ApiError:
+    pass
 assert A.iso3_to_iso2("AZE") == "AZ" and A.iso2_to_iso3("GE") == "GEO" and A.iso3_to_iso2("KAZ") == "KZ"
 assert A.iso3_to_iso2("GRC") == "GR" and A.iso2_to_iso3("GR") == "GRC"
 assert A.query_country_iso2(IMF_Q) == "AZ" and A.query_country_iso2(WB_Q) == "AZ"
@@ -78,6 +111,7 @@ assert V.known_tier("sdmx.oecd.org", V.load_trusted()) == 2
 assert V.known_tier("ec.europa.eu", V.load_trusted()) == 1
 assert V.known_tier("data-api.ecb.europa.eu", V.load_trusted()) == 1
 assert V.known_tier("stats.bis.org", V.load_trusted()) == 2
+assert V.known_tier("data.sec.gov", V.load_trusted()) == 1   # .gov domeni avtomatik 1-ci səviyyə
 print("api_data URL/ISO: OK")
 
 # --- adapterlərin sintetik cavablarla sınağı (şəbəkə və fixture-siz)
@@ -176,6 +210,109 @@ except A.ApiError:
     pass
 print("api_data Eurostat parser: OK")
 
+# --- SEC EDGAR parser: dedup (əvvəlki il təkrarları), birmənalıq, vahid və dövr/müddət filtrləri
+def _sec_fact(val, start="2022-09-25", end="2023-09-30", fy=2023, fp="FY", form="10-K", filed="2023-11-03"):
+    f = {"val": val, "fy": fy, "fp": fp, "form": form, "filed": filed, "accn": "0000320193-23-000106"}
+    if start:
+        f["start"] = start
+    if end:
+        f["end"] = end
+    return f
+
+def _sec_data(units):
+    return {"cik": 320193, "taxonomy": "us-gaap", "tag": "RevenueFromContractWithCustomerExcludingAssessedTax",
+            "entityName": "Apple Inc.", "units": units}
+
+# əvvəlki il müqayisə sətirləri (fy=2023, end=2022) və növbəti il faylındakı təkrar (fy=2024) atılır;
+# eyni dəyərin düzəliş təkrarında ən təzə filed seçilir
+_sec_dup = _sec_data({"USD": [
+    _sec_fact(365817000000, start="2020-09-27", end="2021-09-25"),
+    _sec_fact(394328000000, start="2021-09-26", end="2022-09-24"),
+    _sec_fact(383285000000),
+    _sec_fact(383285000000, form="10-K/A", filed="2024-01-15"),
+    _sec_fact(383285000000, fy=2024, filed="2024-11-01"),
+]})
+_val, _lab = A.parse_sec_response(_sec_dup, "2023", unit="USD", cik="0000320193",
+                                  taxonomy="us-gaap", tag="RevenueFromContractWithCustomerExcludingAssessedTax")
+assert _val == 383285000000 and "filed 2024-01-15" in _lab, (_val, _lab)   # /A düzəlişi, ən təzə filed
+# müxtəlif dəyərlər qalırsa birmənalıq xətası
+try:
+    A.parse_sec_response(_sec_data({"USD": [_sec_fact(100), _sec_fact(200, filed="2023-12-01")]}), "2023", unit="USD")
+    raise AssertionError("müxtəlif dəyərlər birmənalı olmalı deyil")
+except A.ApiError as e:
+    assert "birmənalı deyil" in str(e), e
+# vahid filtri: EUR ayrıca vahiddir; vahidsiz sorğu iki vahid arasında birmənalı deyil
+_sec_units = _sec_data({"USD": [_sec_fact(100)], "EUR": [_sec_fact(90)]})
+assert A.parse_sec_response(_sec_units, "2023", unit="EUR")[0] == 90
+assert A.parse_sec_response(_sec_units, "2023", unit="USD")[0] == 100
+for args in (("2023",), ("2023",)):
+    try:
+        A.parse_sec_response(_sec_units, args[0])
+        raise AssertionError("vahidsiz iki vahid birmənalı olmalı deyil")
+    except A.ApiError as e:
+        assert "birmənalı deyil" in str(e), e
+try:
+    A.parse_sec_response(_sec_units, "2023", unit="GBP")
+    raise AssertionError("olmayan vahid rədd edilməli idi")
+except A.ApiError as e:
+    assert "vahid tapılmadı" in str(e), e
+# dövr uyğunsuzluqları: yalnız əvvəlki il faktı; rübdə YTD faktı (müddət ~6 ay); FY sorğusunda rüb faktı
+for _data, _per, _kw in (
+        (_sec_data({"USD": [_sec_fact(394328000000, start="2021-09-26", end="2022-09-24")]}), "2023", {"unit": "USD"}),
+        (_sec_data({"USD": [_sec_fact(211990000000, start="2022-09-25", end="2023-04-01", fp="Q2", form="10-Q")]}), "2023-Q2", {"unit": "USD"}),
+        (_sec_data({"USD": [_sec_fact(94836000000, start="2023-01-01", end="2023-04-01", fp="Q2", form="10-Q")]}), "2023", {"unit": "USD"}),
+        (_sec_data({"USD": [_sec_fact(100)]}), "2023", {"unit": "USD", "form": "20-F"})):
+    try:
+        A.parse_sec_response(_data, _per, **_kw)
+        raise AssertionError("dövr uyğunsuzluğu rədd edilməli idi: %s %s" % (_per, _kw))
+    except A.ApiError as e:
+        assert "dövr tapılmadı" in str(e), e
+# rüb faktı: YTD atılır, 3 aylıq fakt götürülür; instant fakt (start yoxdur) end uyğunluğu ilə keçir
+_sec_q = _sec_data({"USD": [
+    _sec_fact(211990000000, start="2022-09-25", end="2023-04-01", fp="Q2", form="10-Q"),
+    _sec_fact(94836000000, start="2023-01-01", end="2023-04-01", fp="Q2", form="10-Q")]})
+assert A.parse_sec_response(_sec_q, "2023-Q2", unit="USD")[0] == 94836000000
+_ir = _sec_data({"USD": [_sec_fact(999, start=None, end="2023-09-30")]})
+assert A.parse_sec_response(_ir, "2023", unit="USD")[0] == 999
+# başqa şirkətin cavabı sorğu ilə uyğun deyil
+try:
+    A.parse_sec_response(_sec_dup, "2023", unit="USD", cik="0000000001")
+    raise AssertionError("başqa CIK rədd edilməli idi")
+except A.ApiError:
+    pass
+# SEC User-Agent: standart əlaqə ünvanı, VERIFIED_RESEARCH_SEC_UA ilə dəyişir
+assert "admin@example.invalid" in A.sec_user_agent()
+_old_ua = os.environ.get("VERIFIED_RESEARCH_SEC_UA")
+os.environ["VERIFIED_RESEARCH_SEC_UA"] = "test-agent/1.0 (contact: dev@example.invalid)"
+try:
+    assert A.sec_user_agent() == "test-agent/1.0 (contact: dev@example.invalid)"
+finally:
+    if _old_ua is None:
+        os.environ.pop("VERIFIED_RESEARCH_SEC_UA", None)
+    else:
+        os.environ["VERIFIED_RESEARCH_SEC_UA"] = _old_ua
+print("api_data SEC parser: OK")
+
+# --- GLEIF parser: mətn sahələri (CLI-yalnız); legalName sətir forması da tanınır
+_gleif_data = {"data": {"attributes": {"lei": GLEIF_LEI, "entity": {
+    "legalName": {"name": "Apple Inc.", "language": "en"}, "jurisdiction": "US-CA", "status": "ACTIVE",
+    "headquartersAddress": {"country": "US"}},
+    "registration": {"initialRegistrationDate": "2012-06-06T15:53:00Z", "status": "ISSUED"}}}}
+for _field, _want in (("legalName", "Apple Inc."), ("jurisdiction", "US-CA"), ("status", "ACTIVE"),
+                      ("headquartersAddress.country", "US"),
+                      ("registration.initialRegistrationDate", "2012-06-06T15:53:00Z")):
+    assert A.parse_gleif_response(_gleif_data, _field, lei=GLEIF_LEI)[0] == _want, _field
+_gleif_str = {"data": {"attributes": {"lei": GLEIF_LEI, "entity": {"legalName": "Apple Inc."},
+                                    "registration": {}}}}
+assert A.parse_gleif_response(_gleif_str, "legalName")[0] == "Apple Inc."
+for _bad_data, _bad_field in ((_gleif_data, "nope"), ({"x": 1}, "legalName")):
+    try:
+        A.parse_gleif_response(_bad_data, _bad_field)
+        raise AssertionError("GLEIF naməlum sahə/forma rədd edilməli idi")
+    except A.ApiError:
+        pass
+print("api_data GLEIF parser: OK")
+
 # --- fixture-lardan (real cavablar) sorğu
 url, val, _ = A.run_query(IMF_Q)
 assert url == IMF_URL and val == 1.4
@@ -194,6 +331,30 @@ url, val, _ = A.run_query(ECBICP_Q)
 assert url == ECBICP_URL and val == 3.1
 url, val, _ = A.run_query(BIS_Q)
 assert url == BIS_URL and val == 5.375
+# SEC canlı fixture (2026-12-20, kəsilmiş: FY2023 hədəfi + əvvəlki il təkrarları + 2023-Q2 faktları)
+url, val, _ = A.run_query(SEC_Q)
+assert url == SEC_URL and val == 383285000000
+url, val, _ = A.run_query(dict(SEC_Q, period="2023-Q2"))
+assert url == SEC_URL and val == 94836000000
+url, val, _ = A.run_query(dict(SEC_Q, period="2022"))
+assert url == SEC_URL and val == 394328000000
+for bad_q in (dict(SEC_Q, period="1900"), dict(SEC_Q, unit="EUR")):   # dövr/vahid faktlarda yoxdur
+    try:
+        A.run_query(bad_q)
+        raise AssertionError("SEC dövr/vahid uyğunsuzluğu rədd edilməli idi: %s" % bad_q)
+    except A.ApiError:
+        pass
+# GLEIF canlı fixture (2026-12-20): Apple Inc. bütün sahələr
+for _field, _want in (("legalName", "Apple Inc."), ("jurisdiction", "US-CA"), ("status", "ACTIVE"),
+                      ("headquartersAddress.country", "US"),
+                      ("registration.initialRegistrationDate", "2012-06-06T15:53:00Z")):
+    url, val, _ = A.fetch_gleif(GLEIF_LEI, _field)
+    assert url == GLEIF_URL and val == _want, (_field, url, val)
+try:   # olmayan LEI fixture-u yoxdur (şəbəkəyə getmirik)
+    A.fetch_gleif("00000000000000000000", "legalName")
+    raise AssertionError("olmayan LEI rədd edilməli idi")
+except A.ApiError:
+    pass
 for bad_q in (dict(OECD_Q, period="1999-01"), dict(ES_Q, period="1900"), dict(ECB_Q, period="1999-01"),
               dict(BIS_Q, period="1999-01")):
     try:   # fixture yoxdur -> ApiError (şəbəkəyə getmirik)
@@ -246,7 +407,13 @@ for args, expect_q, expect_url, expect_text in (
         (("ecb", "--flow", "ICP", "--key", "M.DE.N.000000.4.ANR", "--period", "2024-01"),
          ECBICP_Q, ECBICP_URL, "3.1"),
         (("bis", "--dataset", "WS_CBPOL", "--series", "M.US", "--period", "2024-01"),
-         BIS_QN, BIS_URL, "5.375")):
+         BIS_QN, BIS_URL, "5.375"),
+        (("sec", "--cik", "0000320193", "--taxonomy", "us-gaap",
+          "--tag", "RevenueFromContractWithCustomerExcludingAssessedTax", "--unit", "USD", "--period", "2023"),
+         SEC_QN, SEC_URL, "383285000000"),
+        (("sec", "--cik", "CIK0000320193", "--tag", "RevenueFromContractWithCustomerExcludingAssessedTax",
+          "--unit", "USD", "--period", "2023-Q2"),
+         dict(SEC_Q, period="2023-Q2", form="10-Q"), SEC_URL, "94836000000")):
     r = cli(*args)
     assert r.returncode == 0, (args, r.stderr, r.stdout)
     assert expect_url in r.stdout and expect_text in r.stdout
@@ -257,6 +424,17 @@ r = cli("eurostat", "--dataset", "nama_10_gdp", "--country", "DE", "--period", "
 assert r.returncode == 1 and "tapılmadı" in r.stderr
 r = cli("bis", "--dataset", "WS_CBPOL", "--series", "M.US", "--period", "1999-01")
 assert r.returncode == 1 and "tapılmadı" in r.stderr
+r = cli("sec", "--cik", "0000320193", "--tag", "RevenueFromContractWithCustomerExcludingAssessedTax",
+        "--unit", "USD", "--period", "1900")
+assert r.returncode == 1 and "tapılmadı" in r.stderr, (r.returncode, r.stdout, r.stderr)
+# GLEIF CLI: mətn sahələri, data_query sətri çap olunmur (CLI-yalnız şəxsiyyət yoxlaması)
+r = cli("gleif", "--lei", GLEIF_LEI, "--field", "legalName")
+assert r.returncode == 0, r.stderr
+assert GLEIF_URL in r.stdout and "Apple Inc." in r.stdout and "data_query:" not in r.stdout, r.stdout
+r = cli("gleif", "--lei", GLEIF_LEI, "--field", "jurisdiction")
+assert r.returncode == 0 and "US-CA" in r.stdout, (r.returncode, r.stdout, r.stderr)
+r = cli("gleif", "--lei", "ABC")
+assert r.returncode != 0
 print("api_data CLI: OK")
 
 # --- verifier: Run.check_data_query halları
@@ -352,6 +530,34 @@ ok, probs = check(dict(bis_f, country="DE"))                            # ölkə
 assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
 ok, probs = check(dict(bis_f, period="2024-02"))                        # dövr uyğunsuzluğu
 assert not ok and any("API SORĞUSU DÖVRƏ UYĞUN DEYİL" in p for p in probs), probs
+
+# --- SEC: düzgün dəyər keçir, yanlış dəyər/ölkə/dövr/URL düşür
+sec_f = {"indicator": "Apple Inc. gəliri", "value": "383285000000", "value_num": 383285000000, "unit": "USD",
+         "country": "US", "period": "2023", "source_url": SEC_URL, "source_tier": 1,
+         "type": "fact", "key": True, "data_query": dict(SEC_Q)}
+ok, probs = check(sec_f)
+assert ok and not probs, probs
+sec_mlrd = dict(sec_f, value="383,3", value_num=383300000000, unit="mlrd ABŞ dolları")
+ok, probs = check(sec_mlrd)                                             # miqyaslı yuvarlaqlaşdırma keçir
+assert ok and not probs, probs
+ok, probs = check(dict(sec_f, value="394328000000", value_num=394328000000))   # əvvəlki ilin təkrarı
+assert not ok and any("API DƏYƏRİ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(sec_f, country="DE"))
+assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(sec_f, period="2024"))
+assert not ok and any("API SORĞUSU DÖVRƏ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(sec_f, source_url=SEC_URL.replace("us-gaap", "dei")))
+assert not ok and any("API SORĞUSU URL-Ə UYĞUN DEYİL" in p for p in probs), probs
+sec_q_f = dict(sec_f, value="94836000000", value_num=94836000000, period="2023-Q2",
+               data_query=dict(SEC_Q, period="2023-Q2", form="10-Q"))
+ok, probs = check(sec_q_f)
+assert ok and not probs, probs
+# GLEIF data_query kimi yazıla bilməz: verifier sorğunu işlətmədən rədd edir (CLI-yalnızdır)
+gleif_f = {"indicator": "Apple Inc. hüquqi adı", "value": "Apple Inc.", "unit": "", "country": "US",
+           "period": "2023", "source_url": GLEIF_URL, "source_tier": 2, "type": "fact", "key": True,
+           "data_query": {"provider": "gleif", "lei": GLEIF_LEI, "field": "legalName"}}
+ok, probs = check(gleif_f)
+assert not ok and any("API SORĞUSU İŞLƏMƏDİ" in p and "CLI" in p for p in probs), probs
 print("verifier data_query: OK")
 
 # --- verifier tam dövrdə (verify()): düzgün yuvarlaqlaşdırılmış API tapıntısı keçir, yanlış dəyər düşür
@@ -424,3 +630,26 @@ rc, out = integrated(bad)
 assert rc == 1 and "API DƏYƏRİ UYĞUN DEYİL" in out, out
 print("verifier tam dövr (verify): OK")
 print("api_data: OK")
+
+# --- müstəqil rəy: açar hissələri ölçü sayından fərqli olanda tək seriya yoxlanmadan götürülürdü;
+#     Eurostat-da datasetdə olmayan ölçü filtri (sex=F) səssizcə atılırdı
+_d1 = {"data": {"dataSets": [{"series": {"0:0": {"observations": {"0": [5.0]}}}}],
+                "structure": {"dimensions": {"series": [{"id": "REF_AREA", "values": [{"id": "DEU"}]},
+                                                        {"id": "NA", "values": [{"id": "B1GQ"}]}],
+                                             "observation": [{"id": "TIME_PERIOD", "values": [{"id": "2023"}]}]}}}}
+try:
+    A.parse_oecd_response(_d1, "FRA.B1GQ.X", "2023")
+    raise AssertionError("başqa ölkənin seriyası qəbul edilməməli idi")
+except A.ApiError as e:
+    assert "FRA" in str(e), e
+_js = {"id": ["freq", "unit", "geo", "time"], "size": [1, 1, 2, 2],
+       "dimension": {"freq": {"category": {"index": {"A": 0}}}, "unit": {"category": {"index": {"MIO_EUR": 0}}},
+                     "geo": {"category": {"index": {"DE": 0, "FR": 1}}}, "time": {"category": {"index": {"2022": 0, "2023": 1}}}},
+       "value": {"0": 1.0, "1": 2.0, "2": 3.0, "3": 4.0}}
+assert A.parse_eurostat_response(_js, "nama_x", "FR", "2023", {"unit": "MIO_EUR"})[0] == 4.0
+try:
+    A.parse_eurostat_response(_js, "nama_x", "FR", "2023", {"sex": "F", "unit": "MIO_EUR"})
+    raise AssertionError("datasetdə olmayan ölçü filtri rədd edilməli idi")
+except A.ApiError as e:
+    assert "sex" in str(e), e
+print("api_data rəy halları: OK")
