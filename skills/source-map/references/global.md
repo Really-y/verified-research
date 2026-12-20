@@ -25,6 +25,7 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 | Telekom, rəqəmsal | ITU DataHub | https://datahub.itu.int | 2 | əlçatmaz (sayt və API avtomatik sorğulara 403/202 yoxlama). ITU göstəriciləri Dünya Bankı API-də də var (məsələn, `IT.NET.USER.ZS`) |
 | Əhali | UN World Population Prospects | https://population.un.org/wpp | 2 | sayt işləyir (HTML, CSV yükləmə); Data Portal API data sorğusu 401 qaytarır, yəni token lazımdır |
 | Elmi ədəbiyyat | OpenAlex API | https://api.openalex.org/works?search=... | 2 | işləyir (API JSON, açarsız) |
+| Elmi ədəbiyyat (istinad zənciri) | OpenAlex snowballing (`scripts/snowball.py`) | https://api.openalex.org/works?filter=cites:W... , https://api.openalex.org/works?filter=openalex_id:W... | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
 | Elmi ədəbiyyat | Crossref API | https://api.crossref.org/works?query=... | 2 | işləyir (API JSON, açarsız) |
 | Elmi ədəbiyyat | Crossref geri çağırma xəbərdarlıqları | https://api.crossref.org/works?filter=updates:<DOI> | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
 | Elmi ədəbiyyat (tam mətn) | Unpaywall API | https://api.unpaywall.org/v2/<DOI>?email=<email> | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |

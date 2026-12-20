@@ -1,0 +1,106 @@
+{
+ "meta": {
+  "count": 4
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W106",
+   "doi": "https://doi.org/10.5555/fresh",
+   "display_name": "Fresh Citing Paper",
+   "publication_year": 2024,
+   "type": "article",
+   "cited_by_count": 200,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  },
+  {
+   "id": "https://openalex.org/W107",
+   "doi": "https://doi.org/10.5555/review",
+   "display_name": "Citing Review",
+   "publication_year": 2023,
+   "type": "review",
+   "cited_by_count": 200,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  },
+  {
+   "id": "https://openalex.org/W108",
+   "doi": "https://doi.org/10.5555/cpre",
+   "display_name": "Citing Preprint",
+   "publication_year": 2024,
+   "type": "preprint",
+   "cited_by_count": 20,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "arXiv"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  },
+  {
+   "id": "https://openalex.org/W101",
+   "doi": "https://doi.org/10.5555/dup",
+   "display_name": "Backbone Paper",
+   "publication_year": 2020,
+   "type": "article",
+   "cited_by_count": 100,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": "https://example.org/backbone.pdf",
+    "landing_page_url": null,
+    "is_oa": true,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": {
+    "pdf_url": "https://example.org/backbone.pdf",
+    "landing_page_url": null,
+    "is_oa": true,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_url": "https://example.org/backbone.pdf"
+   }
+  }
+ ]
+}
