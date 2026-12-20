@@ -426,13 +426,15 @@ def match_main_org(text, f):
 
 
 ATTR_RES = [re.compile(p, re.I) for p in (
-    r"məlumat(?:larına|ına)?\s+(?:görə|əsasən)",
+    r"(?:məlumat|rəqəm|hesabat|açıqlama)[a-zəöüğışç]*\s+(?:görə|əsasən)",
     r"hesablamalar(?:ına)?\s+(?:görə|əsasən)",
     r"verdiyi\s+məlumata\s+(?:görə|əsasən)",
+    r"açıqlayıb\w*", r"bildirib\w*", r"xəbər\s+verib\w*",
     r"mənbə\s*:",
     r"according\s+to", r"\bciting\b", r"\bdata\s+from\b", r"\bfigures\s+from\b", r"\bsource\s*:",
-    r"по\s+данным", r"согласно\s+данным", r"\bсообщает\b", r"\bисточник\s*:",
-    r"verilerine\s+göre", r"açıklamasına\s+göre", r"\bkaynak\s*:",
+    r"\b(?:reported|reports|said|says)\b",
+    r"по\s+данным", r"согласно\s+данным", r"\bсообщ(?:ает|ил\w*|ают)\b", r"\bисточник\s*:",
+    r"verilerine\s+göre", r"açıklamasına\s+göre", r"\baçıkladı\w*", r"\bkaynak\s*:",
 )]
 
 
@@ -3742,7 +3744,14 @@ def _period_years(f):
 
 
 def _year_allowed(f):
-    return {y for y in _period_years(f) if int(y) < today().year}
+    ys = set(_period_years(f))
+    if not ys:
+        return ys
+    if all(int(y) >= today().year for y in ys):
+        q = str(f.get("quote", ""))
+        if not any(re.search(r"(?<!\d)%s(?!\d)" % y, q) for y in ys):
+            return set()
+    return ys
 
 
 def _year_is_period_like(text, m):
@@ -3789,7 +3798,7 @@ def _year_unit_context(text, pos):
 def _year_ctx_for(clause, sent, allowed, fig_pos=None):
     if REPORT_YEAR_RE.search(clause):
         return clause
-    if not any(int(y) < today().year for y in allowed):
+    if not allowed:
         return ""
     return sent[:fig_pos] if fig_pos is not None else sent
 
@@ -3908,8 +3917,8 @@ CUR_PATTERNS = [
 _CUR_RES = [(code, re.compile(pat, re.I)) for code, pat in CUR_PATTERNS]
 CUR_ANY_RE = re.compile("(?i)(?:%s)" % "|".join("(?:%s)" % p for _, p in CUR_PATTERNS))
 _CUR_SCALE_PREFIX = re.compile(
-    r"(?i)[\s\-–—:()\[\]*,]*(?:(?:trilyon|trillion|milyard|billion|mlrd|bn|milyon|million|mln|min|thousand|"
-    r"тыс|млрд|млн|трлн|milyar)\w*[\s\-–—]*)*")
+    r"(?i)[\s\-–—:()\[\]*,]*(?:(?:(?:trilyon|trillion|milyard|billion|mlrd|bn|milyon|million|mln|min|thousand|"
+    r"тыс|млрд|млн|трлн|milyar)\w*\.?|(?:m|b|k)\.)[\s\-–—]*)*")
 _RATE_RE = re.compile(
     r"(?i)məzənnə|exchange\s*rate|валютн\w*\s+курс|конверс|conversion\s+rate|valyuta\s+kəsi|"
     r"курс\s+валют|usd\s*/\s*azn|azn\s*/\s*usd|dollar\w*\s*/\s*manat|manat\w*\s*/\s*dollar")
@@ -4453,6 +4462,16 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                 continue
             if registrable(c_origin) == base:
                 R.bad("MÜSTƏQİL DEYİL: %s əsas mənbə ilə eyni domendədir (%s)" % (lab, base))
+                continue
+            bad_indep = None
+            for so in _name_list(c.get("source_org")):
+                hit = match_main_org(so, f)
+                if hit:
+                    bad_indep = hit
+                    break
+            if bad_indep:
+                R.bad("MÜSTƏQİL DEYİL: %s, təsdiq mənbəyi eyni quruma (%s) aiddir; bu eyni datadır. "
+                      "Rəqəmi özü ölçən başqa qurum tap" % (lab, bad_indep))
                 continue
             if has_api_query:   # API cavabı mətn sitatı daşımır: səhifə köçürmə yoxlaması API URL-ni əbəs yükləməsin
                 c_page = m_page = (0, "", "", "")
