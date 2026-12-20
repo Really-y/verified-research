@@ -44,16 +44,15 @@ KNOWN = {
     "v55_mark_img_alt": "TƏXMİN işarəsi <img alt>-da",
     "v56_mark_heading_negated": "başlıqda 'TƏXMİN deyil' (inkar) bütün bölməni işarələyir",
     "z41_span_glue": "<span>12</span> <span>345</span> səhifədə də '12 345' kimi görünür",
-    "z74_mirror_headline": "9 simvollu əsas sitatla tam surət + öz başlığı müstəqil sayılır (qısa sitat surət yoxlamasından keçmir)",
 }
 out = Path(tempfile.mkdtemp(prefix="adv-"))
 env = dict(os.environ, ADV_OUT=str(out))
 res = {}
-for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py", "r8_semantic2.py"):
+for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py", "r8_semantic2.py", "r9_independence.py"):
     r = subprocess.run([sys.executable, str(HERE / f)], env=env, capture_output=True, text=True, timeout=3000)
     if r.returncode:
         print("GENERATOR XƏTASI", f, r.stderr[-500:]); sys.exit(1)
-for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json", "r7sem_results.json", "r8sem2_results.json"):
+for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json", "r7sem_results.json", "r8sem2_results.json", "r9ind_results.json"):
     for name, result, note, probs in json.load(open(out / f, encoding="utf-8")):
         res[name] = (result, note, probs)
 bad, known = [], []

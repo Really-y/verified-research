@@ -269,6 +269,193 @@ def copied_quote(a, b):
     return short == long_ or (len(short) >= 30 and short in long_)
 
 
+# ---------- təsdiq müstəqilliyi: ətribusiya, origin, surət ----------
+_SOURCE_ORG_MAP = None
+
+
+def load_source_org_map():
+    """source-map xəritələrindən registrable domen -> qurum adı(ları) xəritəsi."""
+    global _SOURCE_ORG_MAP
+    if _SOURCE_ORG_MAP is not None:
+        return _SOURCE_ORG_MAP
+    out = {}
+    base = Path(__file__).resolve().parent.parent / "skills" / "source-map" / "references"
+    files = sorted((base / "countries").glob("*.md")) if (base / "countries").is_dir() else []
+    g = base / "global.md"
+    if g.exists():
+        files.append(g)
+    for fp in files:
+        try:
+            text = fp.read_text(encoding="utf-8")
+        except Exception:
+            continue
+        for line in text.splitlines():
+            line = line.strip()
+            if not line.startswith("|"):
+                continue
+            cells = [c.strip() for c in line.strip("|").split("|")]
+            for idx, cell in enumerate(cells):
+                if idx > 2:
+                    break
+                urls = re.findall(r"https?://[^\s,|)`<>]+", cell)
+                if not urls:
+                    continue
+                name = None
+                for k in range(idx - 1, -1, -1):
+                    c = cells[k].strip()
+                    if c and not re.fullmatch(r"[-:]+", c) and not re.search(r"https?://", c) and c.lower() != "url":
+                        name = c
+                        break
+                if not name:
+                    continue
+                for u in urls:
+                    try:
+                        h = (urllib.parse.urlsplit(u).hostname or "").lower()
+                    except ValueError:
+                        continue
+                    if not h:
+                        continue
+                    reg = registrable(h)
+                    out.setdefault(reg, [])
+                    if name not in out[reg]:
+                        out[reg].append(name)
+    _SOURCE_ORG_MAP = out
+    return out
+
+
+def _name_list(v):
+    if isinstance(v, str):
+        v = [v]
+    if not isinstance(v, (list, tuple)):
+        return []
+    return [str(x).strip() for x in v if isinstance(x, (str, int, float)) and str(x).strip()]
+
+
+_ORG_WORD_RE = re.compile(r"[^\W_]+", re.UNICODE)
+_ORG_STOP = {"of", "and", "the", "for", "ve", "və", "и", "в", "на", "по", "da", "də", "de", "la", "el", "api", "data", "sdmx", "bazası", "nəşrləri", "portal", "portalı"}   # xəritədə adın yanındakı texniki sözlər
+_ORG_COUNTRY = {"azərbaycan", "azərbaycanın", "respublikası", "respublikasının", "republic", "республики", "республика"}
+_ORG_ABBR_SKIP = {"api", "url", "pdf", "html", "json", "xml", "csv", "http", "https"}
+
+
+def _org_words(s):
+    return [w for w in _ORG_WORD_RE.findall(unicodedata.normalize("NFC", str(s or "")).lower()) if len(w) >= 2]
+
+
+def _org_significant(name):
+    s = re.sub(r"\([^)]*\)", " ", str(name or ""))
+    words = _org_words(s)
+    sig = [w for w in words if w not in _ORG_STOP and w not in _ORG_COUNTRY and len(w) >= 3]
+    return sig or words
+
+
+def _org_abbrevs(name):
+    s = re.sub(r"\([^)]*\)", " ", str(name or ""))
+    words = re.findall(r"[^\W\d_]+", s, re.UNICODE)
+    out = set()
+    for w in words:
+        if len(w) >= 3 and w.isupper() and w.lower() not in _ORG_ABBR_SKIP:
+            out.add(w.lower())
+    initials = "".join(w[0] for w in words if w and w[0].isupper())
+    if len(words) >= 2 and len(initials) >= 3:
+        out.add(initials.lower())
+    return out
+
+
+def _org_matches_name(name, text):
+    low = unicodedata.normalize("NFC", str(text or "")).lower()
+    tokens = _org_words(low)
+    if not tokens:
+        return False
+    for ab in _org_abbrevs(name):
+        if ab in tokens:
+            return True
+    stems = [w[:6] for w in _org_significant(name)]
+    if not stems:
+        return False
+    matched = 0
+    used = set()
+    for st in stems:
+        for idx, t in enumerate(tokens):
+            if idx in used:
+                continue
+            if t == st or (len(st) >= 3 and t.startswith(st)):
+                used.add(idx)
+                matched += 1
+                break
+    # "Dövlət Gömrük Komitəsi" "Dövlət Statistika Komitəsi" deyil: ümumi sözlər (dövlət, komitə) üst-üstə düşür,
+    # fərqləndirən söz yox. Ona görə adın bütün mənalı sözləri tapılmalıdır (uzun adda biri əskik ola bilər).
+    need = len(stems) if len(stems) <= 3 else len(stems) - 1
+    return matched >= need
+
+
+def _main_org_identities(f):
+    names = _name_list(f.get("source_org"))
+    host = origin_host(f.get("source_url", ""))
+    reg = registrable(host)
+    for n in load_source_org_map().get(reg, []):
+        if n not in names:
+            names.append(n)
+    domains = set()
+    if reg:
+        domains.add(reg)
+    if host and not re.fullmatch(r"[\d.]+", host):
+        domains.add(host)
+        if host.startswith("www."):
+            domains.add(host[4:])
+    return names, domains
+
+
+def match_main_org(text, f):
+    names, domains = _main_org_identities(f)
+    low = unicodedata.normalize("NFC", str(text or "")).lower()
+    for n in names:
+        if _org_matches_name(n, text):
+            return n
+    for d in domains:
+        if d and re.search(r"(?<![\w.-])%s(?![\w.-])" % re.escape(d), low):
+            return d
+    return None
+
+
+ATTR_RES = [re.compile(p, re.I) for p in (
+    r"məlumat(?:larına|ına)?\s+(?:görə|əsasən)",
+    r"hesablamalar(?:ına)?\s+(?:görə|əsasən)",
+    r"verdiyi\s+məlumata\s+(?:görə|əsasən)",
+    r"mənbə\s*:",
+    r"according\s+to", r"\bciting\b", r"\bdata\s+from\b", r"\bfigures\s+from\b", r"\bsource\s*:",
+    r"по\s+данным", r"согласно\s+данным", r"\bсообщает\b", r"\bисточник\s*:",
+    r"verilerine\s+göre", r"açıklamasına\s+göre", r"\bkaynak\s*:",
+)]
+
+
+def _page_plain(text):
+    return re.sub(r"\s+", " ", norm_text(text).replace(CELL, " ")).strip()
+
+
+def _occ_windows(text, quote, value, radius=300):
+    t = _page_plain(text)
+    windows = []
+    q = re.sub(r"\s+", " ", norm_text(quote or "").replace(CELL, " ")).strip()
+    if q:
+        pos = t.find(q)
+        while pos >= 0 and len(windows) < 20:
+            windows.append(t[max(0, pos - radius):min(len(t), pos + len(q) + radius)])
+            pos = t.find(q, pos + 1)
+    v = str(value or "")
+    if raw_numbers(v):
+        for m in NUM_RE.finditer(t):
+            if same_number(v, m.group()):
+                windows.append(t[max(0, m.start() - radius):min(len(t), m.end() + radius)])
+                if len(windows) >= 40:
+                    break
+    return windows
+
+
+def _word_shingles(text, n=8):
+    words = _ORG_WORD_RE.findall(_page_plain(text))
+    return {tuple(words[i:i + n]) for i in range(len(words) - n + 1)}
+
+
 def splits_into(raw, allowed):
     toks = re.split(SP, raw)
     if len(toks) > 40:
@@ -2791,6 +2978,36 @@ def verify(report_path, delay=1.0, out=sys.stdout):
             else:
                 c_page = R.page(c.get("source_url", "")) if c.get("source_url") else (0, "", "", "")
                 m_page = R.page(f.get("source_url", "")) if f.get("source_url") else (0, "", "", "")
+            if not has_api_query and c_page[0] == 200:
+                bad_indep = None
+                for ov in _name_list(c.get("origin")):
+                    if unicodedata.normalize("NFC", ov).strip().lower() == "own":
+                        continue
+                    hit = match_main_org(ov, f)
+                    if hit:
+                        bad_indep = hit
+                        break
+                if bad_indep is None:
+                    for w in _occ_windows(c_page[1], c.get("quote", ""), c.get("value", "")):
+                        if not any(rx.search(w) for rx in ATTR_RES):
+                            continue
+                        hit = match_main_org(w, f)
+                        if hit:
+                            bad_indep = hit
+                            break
+                if bad_indep:
+                    R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsi rəqəmi əsas mənbəyə (%s) istinadla verir; bu eyni datadır. "
+                          "Rəqəmi özü ölçən başqa qurum tap" % (lab, bad_indep))
+                    continue
+                if m_page[0] == 200 and m_page[1]:
+                    sh_m, sh_c = _word_shingles(m_page[1]), _word_shingles(c_page[1])
+                    if len(sh_m) >= 40 and len(sh_c) >= 40:
+                        short, long_ = (sh_m, sh_c) if len(sh_m) <= len(sh_c) else (sh_c, sh_m)
+                        pct = int(round(100.0 * len(short & long_) / len(short)))
+                        if len(short & long_) >= 0.5 * len(short):
+                            R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsi əsas səhifənin surətidir (mətnin %d%%-i eynidir)"
+                                  % (lab, pct))
+                            continue
             if (c_page[0] == 200 and len(str(f.get("quote", ""))) >= 10 and quote_in_text(f.get("quote", ""), c_page[1])) or \
                     (m_page[0] == 200 and len(str(c.get("quote", ""))) >= 8 and quote_in_text(c.get("quote", ""), m_page[1])):
                 R.bad("MÜSTƏQİL DEYİL: %s, təsdiq səhifəsində əsas mənbənin sitatı hərfi keçir (eyni mətnin surəti). "

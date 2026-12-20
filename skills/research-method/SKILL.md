@@ -80,14 +80,15 @@ Eyni fakt üçün həmişə ən yuxarı səviyyəni seç:
    "unit": "mln manat", "country": "AZ", "period": "2023", "key": true,
    "source_url": "https://www.stat.gov.az/news/source/DT_PRESS_12_2023.pdf",
    "quote": "Pərakəndə ticarət dövriyyəsi 58 997,7 103,7",
-   "source_tier": 1, "accessed": "2026-11-26", "confidence": "yüksək", "type": "fact",
+   "source_tier": 1, "source_org": "Dövlət Statistika Komitəsi",
+   "accessed": "2026-11-26", "confidence": "yüksək", "type": "fact",
    "stale_note": "2024 və 2025 illik rəqəmləri də götürülüb; bu sətir müqayisə ili üçündür"},
   {"id": "onlayn_pay", "indicator": "Onlayn satışın payı", "value": "7", "value_num": 7, "unit": "%", "period": "2025",
    "key": true, "source_url": "https://example-research.com/report", "quote": "...",
-   "source_tier": 4, "type": "fact",
+   "source_org": "Example Research", "source_tier": 4, "type": "fact",
    "corroboration": [
      {"source_url": "https://example-agency.gov.xx/stat", "quote": "...", "value": "6,8",
-      "value_num": 6.8, "source_tier": 1}
+      "value_num": 6.8, "source_tier": 1, "origin": "own"}
    ]},
   {"id": "adambasi_xerc", "indicator": "Adambaşına illik xərc", "value": "5 810", "unit": "manat",
    "type": "estimate", "formula": "aylıq xərc × 12", "calc": "484.2 * 12", "inputs": ["484,2"]}
@@ -96,7 +97,7 @@ Eyni fakt üçün həmişə ən yuxarı səviyyəni seç:
 
 Mənbə linki imzalıdırsa və müddəti bitir (`?expires=…&signature=…`, `X-Amz-Signature` və s.), tapıntıya `"source_page"` əlavə et: sənədin linkinin göründüyü sabit səhifə (məsələn, şirkətin "Hesabatlar" səhifəsi). Yoxlama skripti link köhnələndə həmin səhifədən eyni faylın təzə linkini götürür. Mətn faktında (sahib, qurum adı) `value` sitatda hərfi keçməlidir.
 
-Sahələr: `period` və `source_tier` hər fakt üçün məcburidir; `tier_reason` ən azı bir cümlədir (kimdir, niyə ilkin mənbədir); `key` nəticənin söykəndiyi rəqəmlər üçün; `value_num` əsas rəqəmlər və təsdiq mənbələri üçün (eyni vahidə çevrilmiş ədəd); `tier_reason`, `stale_note`, `discrepancy_note` skript tələb edəndə. Ətraflı: `source-quality`.
+Sahələr: `period` və `source_tier` hər fakt üçün məcburidir; `tier_reason` ən azı bir cümlədir (kimdir, niyə ilkin mənbədir); `key` nəticənin söykəndiyi rəqəmlər üçün; `value_num` əsas rəqəmlər və təsdiq mənbələri üçün (eyni vahidə çevrilmiş ədəd); `source_org` (string və ya siyahı) rəqəmi dərc edən qurumdur; `corroboration[].origin` rəqəmi kimin ölçdüyüdür (`"own"` və ya qurum adı); `tier_reason`, `stale_note`, `discrepancy_note` skript tələb edəndə. Əsas mənbəyə istinad edən və ya onun surəti olan təsdiq müstəqil sayılmır. Ətraflı: `source-quality`.
 
 **Əvvəlcə findings.json, sonra hesabatı yaz.**
 

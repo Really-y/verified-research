@@ -35,4 +35,7 @@ Hər mənbəni istifadə etməzdən əvvəl qiymətləndir. Nəticəni tapıntı
 - 2 ildən köhnə data üçün əvvəlcə yenisini axtar. Yoxdursa `stale_note` yaz: harada axtardın və niyə yenisi yoxdur.
 
 ## Müstəqillik
-İki mənbə eyni ilkin mənbədən köçürübsə, bu bir mənbədir. Müstəqil təsdiq fərqli üsulla və ya fərqli qurum tərəfindən əldə edilmiş rəqəm deməkdir (məsələn, milli statistika və güzgü ticarət datası; şirkət hesabatı və tənzimləyicinin statistikası). Skript yalnız domenin fərqli olduğunu yoxlayır; həqiqi müstəqilliyi sən və `fact-checker` yoxlayırsınız.
+İki mənbə eyni ilkin mənbədən köçürübsə, bu bir mənbədir. Müstəqil təsdiq fərqli üsulla və ya fərqli qurum tərəfindən əldə edilmiş rəqəm deməkdir (məsələn, milli statistika və güzgü ticarət datası; şirkət hesabatı və tənzimləyicinin statistikası). Əsas mənbəyə istinad edən ("... məlumatına görə", "according to ...", "по данным ...") və ya onun surəti olan təsdiq müstəqil deyil.
+- Əsas tapıntıya `"source_org"` yaz (string və ya siyahı): rəqəmi dərc edən qurum, məs. `"Dövlət Statistika Komitəsi"`. Xəritədəki domen qurum adı ilə avtomatik tanınır.
+- Təsdiqə `"origin"` yaz: rəqəmi kim ölçüb — `"own"` (təsdiq saytının özü) və ya qurumun adı (məs. `"IMF"`). Əsas mənbənin qurumu ilə eynidirsə, təsdiq sayılmır.
+- Skript domenin fərqli olmasını, ətribusiyanı, `origin`-i və səhifə surətini yoxlayır; həqiqi müstəqilliyi sən və `fact-checker` yoxlayırsınız.
