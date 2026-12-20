@@ -19,11 +19,52 @@ IMF_Q = {"provider": "imf", "dataset": "IMF.RES/WEO", "series": "AZE.NGDP_RPCH.A
 IMF_URL = "https://api.imf.org/external/sdmx/3.0/data/dataflow/IMF.RES/WEO/+/AZE.NGDP_RPCH.A?dimensionAtObservation=TIME_PERIOD&attributes=dsd&measures=all"
 WB_Q = {"provider": "worldbank", "indicator": "NY.GDP.MKTP.CD", "country": "AZ", "period": "2023"}
 WB_URL = "https://api.worldbank.org/v2/country/AZ/indicator/NY.GDP.MKTP.CD?format=json&date=2023"
+OECD_Q = {"provider": "oecd", "dataset": "OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0",
+          "series": "DEU.M.N.CPI.PA._T.N.GY", "period": "2024-01"}
+OECD_URL = ("https://sdmx.oecd.org/public/rest/data/OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0/"
+            "DEU.M.N.CPI.PA._T.N.GY?startPeriod=2024-01&endPeriod=2024-01")
+ES_Q = {"provider": "eurostat", "dataset": "nama_10_gdp", "country": "DE", "period": "2023",
+        "filters": {"unit": "CP_MEUR", "na_item": "B1GQ"}}
+ES_URL = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data/nama_10_gdp?geo=DE&na_item=B1GQ&unit=CP_MEUR&time=2023"
+ECB_Q = {"provider": "ecb", "dataset": "EXR", "series": "M.USD.EUR.SP00.A", "period": "2024-01", "country": "US"}
+ECB_URL = "https://data-api.ecb.europa.eu/service/data/EXR/M.USD.EUR.SP00.A?format=jsondata&startPeriod=2024-01&endPeriod=2024-01"
+ECBICP_Q = {"provider": "ecb", "dataset": "ICP", "series": "M.DE.N.000000.4.ANR", "period": "2024-01"}
+ECBICP_URL = "https://data-api.ecb.europa.eu/service/data/ICP/M.DE.N.000000.4.ANR?format=jsondata&startPeriod=2024-01&endPeriod=2024-01"
+BIS_Q = {"provider": "bis", "dataset": "WS_CBPOL", "series": "M.US", "period": "2024-01"}
+BIS_URL = "https://stats.bis.org/api/v2/data/dataflow/BIS/WS_CBPOL/1.0/M.US?format=sdmx-json&startPeriod=2024-01&endPeriod=2024-01"
+BIS_QN = dict(BIS_Q, version="1.0")   # normalize_query versiyanı standartlaşdırır
 assert A.canonical_url(IMF_Q) == IMF_URL
 assert A.canonical_url(WB_Q) == WB_URL
+assert A.canonical_url(OECD_Q) == OECD_URL
+assert A.canonical_url(ES_Q) == ES_URL
+assert A.canonical_url(ECB_Q) == ECB_URL
+assert A.canonical_url(ECBICP_Q) == ECBICP_URL
+assert A.canonical_url(BIS_Q) == BIS_URL
+assert A.normalize_query(BIS_Q) == BIS_QN and A.normalize_query(ES_Q) == ES_Q
 assert A.iso3_to_iso2("AZE") == "AZ" and A.iso2_to_iso3("GE") == "GEO" and A.iso3_to_iso2("KAZ") == "KZ"
+assert A.iso3_to_iso2("GRC") == "GR" and A.iso2_to_iso3("GR") == "GRC"
 assert A.query_country_iso2(IMF_Q) == "AZ" and A.query_country_iso2(WB_Q) == "AZ"
 assert A.query_country_iso2({"provider": "worldbank", "indicator": "X", "country": "AZE", "period": "2023"}) == "AZ"
+assert A.query_country_iso2(OECD_Q) == "DE" and A.query_country_iso2(ES_Q) == "DE"
+assert A.query_country_iso2(ECB_Q) == "US" and A.query_country_iso2(ECBICP_Q) == "DE"
+assert A.query_country_iso2(BIS_Q) == "US"
+# Eurostat geo istisnaları: ISO2 sahədə qalır, URL-də EL (Yunanıstan) / UK / DE/FR kimi ISO2
+assert A.eurostat_geo("GR") == "EL" and A.eurostat_geo("EL") == "EL" and A.eurostat_geo("GB") == "UK"
+assert A.eurostat_geo("DEU") == "DE" and A.eurostat_geo("FR") == "FR"
+_es_el = {"provider": "eurostat", "dataset": "nama_10_gdp", "country": "GR", "period": "2023", "filters": {}}
+assert "geo=EL&" in A.canonical_url(_es_el) and A.query_country_iso2(_es_el) == "GR"
+assert A.query_country_iso2({"provider": "eurostat", "dataset": "x", "country": "UK", "period": "2023"}) == "GB"
+assert "geo=UK&" in A.canonical_url({"provider": "eurostat", "dataset": "x", "geo": "GBR", "period": "2023"})
+# ölkə seriya ilə uyğun deyilsə / seriyada ölkə yoxdursa (kürrə ölçüsü ilə) xəta
+for bad_q, fn in ((dict(OECD_Q, country="US"), A.normalize_query),
+                  (dict(BIS_Q, country="DE"), A.normalize_query),
+                  ({"provider": "ecb", "dataset": "EXR", "series": "M.USD.EUR.SP00.A", "period": "2024-01"}, A.query_country_iso2),
+                  ({"provider": "oecd", "dataset": OECD_Q["dataset"], "series": "DEU.USA.X", "period": "2024-01"}, A.query_country_iso2)):
+    try:
+        fn(bad_q)
+        raise AssertionError("uyğun olmayan ölkə rədd edilməli idi: %s" % bad_q)
+    except A.ApiError:
+        pass
 for bad_q in ({"provider": "imf", "dataset": "IMF.RES/WEO", "series": "JPN.NGDP_RPCH.A", "period": "2025"},
               {"provider": "unknown", "period": "2025"}, {"provider": "imf", "series": "AZE.X.A"}):
     try:
@@ -33,6 +74,10 @@ for bad_q in ({"provider": "imf", "dataset": "IMF.RES/WEO", "series": "JPN.NGDP_
         pass
 assert V.known_tier("api.imf.org", V.load_trusted()) == 2
 assert V.known_tier("api.worldbank.org", V.load_trusted()) == 2
+assert V.known_tier("sdmx.oecd.org", V.load_trusted()) == 2
+assert V.known_tier("ec.europa.eu", V.load_trusted()) == 1
+assert V.known_tier("data-api.ecb.europa.eu", V.load_trusted()) == 1
+assert V.known_tier("stats.bis.org", V.load_trusted()) == 2
 print("api_data URL/ISO: OK")
 
 # --- adapterlərin sintetik cavablarla sınağı (şəbəkə və fixture-siz)
@@ -56,6 +101,81 @@ for parse, args in ((A.parse_imf_response, (imf_data, "AZE.NGDP_RPCH.A", "1999")
         pass
 print("api_data parsing: OK")
 
+# --- ortaq SDMX parser: ECB forması (dataSets kökdə, tək structure) + OECD/BIS forması (data.structure)
+def _sdmx_fixture(wrap_data, structure_key):
+    dims = {"series": [{"id": "FREQ", "values": [{"id": "M"}]},
+                       {"id": "REF_AREA", "values": [{"id": "DE"}, {"id": "US"}]}],
+            "observation": [{"id": "TIME_PERIOD", "role": "time",
+                             "values": [{"id": "2024-01"}, {"id": "2024-02"}]}]}
+    body = {"dataSets": [{"series": {"0:0": {"observations": {"0": ["3.1"], "1": [3.2]}},
+                                     "0:1": {"observations": {"0": [5.375]}}}}],
+            structure_key: {"dimensions": dims}}
+    return {"data": body} if wrap_data else body
+
+for parse, maker in ((A.parse_ecb_response, lambda: _sdmx_fixture(False, "structure")),
+                     (A.parse_bis_response, lambda: _sdmx_fixture(True, "structure")),
+                     (A.parse_oecd_response, lambda: _sdmx_fixture(True, "structure"))):
+    d = maker()
+    assert parse(d, "M.DE", "2024-01")[0] == 3.1
+    assert parse(d, "M.DE", "2024-02")[0] == 3.2          # ədəd dəyər də qəbul olunur
+    assert parse(d, "M.US", "2024-01")[0] == 5.375
+    assert parse(d, "M.DE", "2024-01")[1].startswith("M.DE, 2024-01")
+    for bad_series, bad_period in (("M.DE", "1999-01"), ("M.FR", "2024-01"), ("M.US", "2024-02")):
+        try:
+            parse(d, bad_series, bad_period)
+            raise AssertionError("tapılmayan seriya/dövr rədd edilməli idi: %s %s" % (bad_series, bad_period))
+        except A.ApiError:
+            pass
+    # joker açar (M., M.*, M.DE+US) iki seriyaya uyğun gəlir: ilk seriya götürülməməlidir
+    for wild in ("M.", "M.*", "M.DE+US"):
+        try:
+            parse(d, wild, "2024-01")
+            raise AssertionError("joker açar rədd edilməli idi: %s" % wild)
+        except A.ApiError as e:
+            assert "birmənalı" in str(e), e
+print("api_data SDMX parser: OK")
+
+# --- Eurostat JSON-stat parser: seyrek dict, sıx siyahı, category.index siyahı forması
+def _es_fixture(value, index_form="dict", geo_codes=("DE", "FR")):
+    def cat(codes):
+        idx = {c: i for i, c in enumerate(codes)} if index_form == "dict" else list(codes)
+        return {"index": idx, "label": {c: c for c in codes}}
+    return {"version": "2.0", "class": "dataset",
+            "id": ["unit", "geo", "time"], "size": [1, len(geo_codes), 2],
+            "dimension": {"unit": {"category": cat(["CP_MEUR"])},
+                          "geo": {"category": cat(list(geo_codes))},
+                          "time": {"category": cat(["2022", "2023"])}},
+            "value": value}
+es_filters = {"unit": "CP_MEUR"}
+# ölçülər: [unit=0][geo 0=DE,1=FR][time 0=2022,1=2023] -> DE/2023 indeksi 1, FR/2023 indeksi 3
+assert A.parse_eurostat_response(_es_fixture({"1": 4254930.0, "3": 2720000.0}), "nama_10_gdp", "DE", "2023", es_filters)[0] == 4254930.0
+assert A.parse_eurostat_response(_es_fixture([None, 4254930.0, 9.0, 2720000.0]), "nama_10_gdp", "FR", "2023", es_filters)[0] == 2720000.0
+assert A.parse_eurostat_response(_es_fixture({"1": 5.0, "3": 6.0}, index_form="list"), "nama_10_gdp", "DE", "2023", es_filters)[0] == 5.0
+_es_el_data = _es_fixture({"1": 11.0, "3": 22.0}, geo_codes=("EL", "DE"))   # EL/2023=1, DE/2023=3
+assert A.parse_eurostat_response(_es_el_data, "nama_10_gdp", "GR", "2023", es_filters)[0] == 11.0
+assert A.parse_eurostat_response(_es_el_data, "nama_10_gdp", "DE", "2023", es_filters)[0] == 22.0
+for geo, per, flt in (("IT", "2023", es_filters), ("DE", "1999", es_filters), ("DE", "2023", {"unit": "XYZ"})):
+    try:
+        A.parse_eurostat_response(_es_fixture({"1": 1.0}), "nama_10_gdp", geo, per, flt)
+        raise AssertionError("tapılmayan geo/dövr/filtr rədd edilməli idi: %s %s %s" % (geo, per, flt))
+    except A.ApiError:
+        pass
+_es_amb = _es_fixture({"1": 7.0})   # unit ölçüsünə iki kod əlavə edək: filtrsiz seçmək olmaz
+_es_amb["size"][0] = 2
+_es_amb["dimension"]["unit"]["category"] = {"index": {"CP_MEUR": 0, "CLV15_MEUR": 1},
+                                            "label": {"CP_MEUR": "a", "CLV15_MEUR": "b"}}
+try:
+    A.parse_eurostat_response(_es_amb, "nama_10_gdp", "DE", "2023", {})
+    raise AssertionError("filtirsiz çoxkodlu ölçü rədd edilməli idi")
+except A.ApiError:
+    pass
+try:
+    A.parse_eurostat_response({"nope": 1}, "nama_10_gdp", "DE", "2023", es_filters)
+    raise AssertionError("qeyri-JSON-stat cavab rədd edilməli idi")
+except A.ApiError:
+    pass
+print("api_data Eurostat parser: OK")
+
 # --- fixture-lardan (real cavablar) sorğu
 url, val, _ = A.run_query(IMF_Q)
 assert url == IMF_URL and val == 1.4
@@ -63,6 +183,24 @@ _, val24, _ = A.run_query(dict(IMF_Q, period="2024"))
 assert val24 == 4.156405
 url, val, _ = A.run_query(WB_Q)
 assert url == WB_URL and abs(val - 72428470588.2353) < 0.01
+# canlı fixture-lar (2026-12-20: hər provayderdən bir real sorğu, tək dövrə kəsilmiş cavablar)
+url, val, _ = A.run_query(OECD_Q)
+assert url == OECD_URL and val == 2.887139
+url, val, _ = A.run_query(ES_Q)
+assert url == ES_URL and val == 4254930.0
+url, val, _ = A.run_query(ECB_Q)
+assert url == ECB_URL and abs(val - 1.0905136363636) < 1e-12
+url, val, _ = A.run_query(ECBICP_Q)
+assert url == ECBICP_URL and val == 3.1
+url, val, _ = A.run_query(BIS_Q)
+assert url == BIS_URL and val == 5.375
+for bad_q in (dict(OECD_Q, period="1999-01"), dict(ES_Q, period="1900"), dict(ECB_Q, period="1999-01"),
+              dict(BIS_Q, period="1999-01")):
+    try:   # fixture yoxdur -> ApiError (şəbəkəyə getmirik)
+        A.run_query(bad_q)
+        raise AssertionError("olmayan dövr rədd edilməli idi: %s" % bad_q)
+    except A.ApiError:
+        pass
 print("api_data fixture sorğuları: OK")
 
 # --- dəyər müqayisəsi: yuvarlaqlaşdırma və miqyas
@@ -97,6 +235,27 @@ assert WB_URL in r.stdout and "72428470588.2353" in r.stdout
 dq = [ln.split(": ", 1)[1] for ln in r.stdout.splitlines() if ln.startswith("data_query: ")]
 assert dq and json.loads(dq[0]) == WB_Q
 r = cli("worldbank", "--indicator", "NY.GDP.MKTP.CD", "--country", "AZ", "--period", "1900")
+assert r.returncode == 1 and "tapılmadı" in r.stderr
+for args, expect_q, expect_url, expect_text in (
+        (("oecd", "--dataset", OECD_Q["dataset"], "--series", OECD_Q["series"], "--period", "2024-01"),
+         OECD_Q, OECD_URL, "2.887139"),
+        (("eurostat", "--dataset", "nama_10_gdp", "--country", "DE", "--period", "2023",
+          "--filter", "unit=CP_MEUR", "--filter", "na_item=B1GQ"), ES_Q, ES_URL, "4254930"),
+        (("ecb", "--dataset", "EXR", "--series", "M.USD.EUR.SP00.A", "--period", "2024-01", "--country", "US"),
+         ECB_Q, ECB_URL, "1.0905136363636"),
+        (("ecb", "--flow", "ICP", "--key", "M.DE.N.000000.4.ANR", "--period", "2024-01"),
+         ECBICP_Q, ECBICP_URL, "3.1"),
+        (("bis", "--dataset", "WS_CBPOL", "--series", "M.US", "--period", "2024-01"),
+         BIS_QN, BIS_URL, "5.375")):
+    r = cli(*args)
+    assert r.returncode == 0, (args, r.stderr, r.stdout)
+    assert expect_url in r.stdout and expect_text in r.stdout
+    dq = [ln.split(": ", 1)[1] for ln in r.stdout.splitlines() if ln.startswith("data_query: ")]
+    assert dq and json.loads(dq[0]) == expect_q, (args, dq)
+r = cli("eurostat", "--dataset", "nama_10_gdp", "--country", "DE", "--period", "1900",
+        "--filter", "unit=CP_MEUR", "--filter", "na_item=B1GQ")
+assert r.returncode == 1 and "tapılmadı" in r.stderr
+r = cli("bis", "--dataset", "WS_CBPOL", "--series", "M.US", "--period", "1999-01")
 assert r.returncode == 1 and "tapılmadı" in r.stderr
 print("api_data CLI: OK")
 
@@ -142,6 +301,57 @@ wb_bad_period = dict(wb_f, period="1900", value="1,0", value_num=1.0,
                      data_query=dict(WB_Q, period="1900"))
 ok, probs = check(wb_bad_period)                                        # cavab yoxdur (fixture/şəbəkə)
 assert not ok and any("API SORĞUSU İŞLƏMƏDİ" in p for p in probs), probs
+
+# --- yeni provayderlər: OECD / Eurostat / ECB / BIS
+def prov_finding(indicator, value, vn, unit, country, period, q):
+    return {"indicator": indicator, "value": value, "value_num": vn, "unit": unit, "country": country,
+            "period": period, "source_url": A.canonical_url(q), "source_tier": 2,
+            "type": "fact", "key": True, "data_query": q}
+
+oecd_f = prov_finding("İstehlak qiymətləri, illik artım", "2,9", 2.9, "%", "DE", "2024-01", dict(OECD_Q))
+ok, probs = check(oecd_f)
+assert ok and not probs, probs
+ok, probs = check(dict(oecd_f, value="3,5", value_num=3.5))             # yanlış dəyər
+assert not ok and any("API DƏYƏRİ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(oecd_f, country="US"))                           # ölkə uyğunsuzluğu
+assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(oecd_f, period="2024-02"))                       # dövr uyğunsuzluğu
+assert not ok and any("API SORĞUSU DÖVRƏ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(oecd_f, source_url="https://sdmx.oecd.org/public/rest/data/X"))   # URL uyğunsuzluğu
+assert not ok and any("API SORĞUSU URL-Ə UYĞUN DEYİL" in p for p in probs), probs
+
+es_f = prov_finding("ÜDM (mln avro)", "4 254 930", 4254930, "avro", "DE", "2023", dict(ES_Q))
+ok, probs = check(es_f)
+assert ok and not probs, probs
+ok, probs = check(dict(es_f, value="4 300 000", value_num=4300000))      # yanlış dəyər
+assert not ok and any("API DƏYƏRİ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(es_f, country="FR"))                             # ölkə uyğunsuzluğu
+assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(es_f, period="2022"))                            # dövr uyğunsuzluğu
+assert not ok and any("API SORĞUSU DÖVRƏ UYĞUN DEYİL" in p for p in probs), probs
+
+ecb_f = prov_finding("USD/avro məzənnəsi", "1,09", 1.09, "USD/avro", "US", "2024-01", dict(ECB_Q))
+ok, probs = check(ecb_f)
+assert ok and not probs, probs
+ok, probs = check(dict(ecb_f, value="1,20", value_num=1.20))            # yanlış dəyər
+assert not ok and any("API DƏYƏRİ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(ecb_f, country="DE"))                            # ölkə uyğunsuzluğu (seriya USD-dir)
+assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
+ecb_icp_f = prov_finding("HICP, illik artım", "3,1", 3.1, "%", "DE", "2024-01", dict(ECBICP_Q))
+ok, probs = check(ecb_icp_f)                                            # seriyanın özündəki REF_AREA=self
+assert ok and not probs, probs
+ok, probs = check(dict(ecb_icp_f, country="FR"))
+assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
+
+bis_f = prov_finding("Mərkəzi bank siyasət faizi", "5,375", 5.375, "%", "US", "2024-01", dict(BIS_Q))
+ok, probs = check(bis_f)
+assert ok and not probs, probs
+ok, probs = check(dict(bis_f, value="4,5", value_num=4.5))              # yanlış dəyər
+assert not ok and any("API DƏYƏRİ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(bis_f, country="DE"))                            # ölkə uyğunsuzluğu
+assert not ok and any("API SORĞUSU ÖLKƏYƏ UYĞUN DEYİL" in p for p in probs), probs
+ok, probs = check(dict(bis_f, period="2024-02"))                        # dövr uyğunsuzluğu
+assert not ok and any("API SORĞUSU DÖVRƏ UYĞUN DEYİL" in p for p in probs), probs
 print("verifier data_query: OK")
 
 # --- verifier tam dövrdə (verify()): düzgün yuvarlaqlaşdırılmış API tapıntısı keçir, yanlış dəyər düşür

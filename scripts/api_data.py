@@ -4,12 +4,27 @@
 İstifadə:
   api_data.py imf --dataset IMF.RES/WEO --series AZE.NGDP_RPCH.A --period 2025
   api_data.py worldbank --indicator NY.GDP.MKTP.CD --country AZ --period 2023
+  api_data.py oecd --dataset OECD.SDD.TPS,DSD_PRICES@DF_PRICES_ALL,1.0 --series DEU.M.N.CPI.PA._T.N.GY --period 2024-01
+  api_data.py eurostat --dataset nama_10_gdp --country DE --period 2023 --filter unit=CP_MEUR --filter na_item=B1GQ
+  api_data.py ecb --dataset EXR --series M.USD.EUR.SP00.A --period 2024-01 --country US
+  api_data.py bis --dataset WS_CBPOL --series M.US --period 2024-01
 
 Çıxışda dəyər, kanonik URL və tapıntıya köçürüləcək hazır `data_query` JSON obyekti çap olunur.
 Cavab verifier-in səhifə arxivi (research-data/pages/) vasitəsilə yüklənir, ona görə təkrar yoxlama
 əlaqəsiz də işləyir; --live arxivdən oxumadan yenidən yükləyir. VERIFIED_RESEARCH_API_FIXTURES
 təyin olunubsa, şəbəkə əvəzinə <qovluq>/<sha256(kanonik_url)[:24]>.json oxunur (testlər üçün).
 Çıxış kodu: 0 tapıldı, 1 tapılmadı və ya şəbəkə xətası.
+
+Provayderlər (hamısı eyni müqavilə: sorğu dict -> kanonik URL -> (url, dəyər, etiket)):
+  imf       {dataset, series, period}                  SDMX 3.0
+  worldbank {indicator, country, period}               API v2
+  oecd      {dataset="<agency>,<dataflow>,<version>", series="<key>", period[, country]}
+  eurostat  {dataset, country, period, filters={ölçü: kod}}  JSON-stat; geo ISO2-dir,
+            istisna: Yunanıstan EL, Birləşmiş Krallıq UK (country sahəsi ISO2 qalır: GR/GB)
+  ecb       {dataset="<flow>", series="<key>", period[, country]}
+  bis       {dataset="<flow>", series="<key>", period, version="1.0"[, country]}
+OECD/ECB/BIS-də ölkə adətən seriyanın özündədir (REF_AREA: DEU/DE/US...); seriyada
+birmənalı ölkə kodu yoxdursa (məs. ECB EXR valyuta cütü), `country` sahəsini yazın.
 """
 import argparse
 import hashlib
@@ -17,17 +32,27 @@ import json
 import os
 import sys
 from pathlib import Path
+from urllib.parse import urlencode
 
 # ISO2 <-> ISO3 (yalnız bu cədvəldəki kodlar tanınır; naməlum kod xəta ilə "əlavə et" deyir)
 ISO2_TO_ISO3 = {
     "AZ": "AZE", "GE": "GEO", "KZ": "KAZ", "TR": "TUR", "US": "USA", "UZ": "UZB",
     "DE": "DEU", "RU": "RUS", "AM": "ARM", "IR": "IRN", "CN": "CHN", "GB": "GBR",
     "FR": "FRA", "AE": "ARE", "SA": "SAU", "QA": "QAT",
+    "GR": "GRC", "IT": "ITA", "ES": "ESP", "PT": "PRT", "NL": "NLD", "PL": "POL",
+    "SE": "SWE", "BE": "BEL", "AT": "AUT", "CH": "CHE", "NO": "NOR", "DK": "DNK",
+    "FI": "FIN", "IE": "IRL", "CZ": "CZE", "HU": "HUN", "RO": "ROU", "BG": "BGR",
+    "HR": "HRV", "SK": "SVK", "SI": "SVN", "LT": "LTU", "LV": "LVA", "EE": "EST",
+    "CY": "CYP", "LU": "LUX", "MT": "MLT",
 }
 ISO3_TO_ISO2 = {v: k for k, v in ISO2_TO_ISO3.items()}
 
 IMF_BASE = "https://api.imf.org/external/sdmx/3.0/data/dataflow"
 WORLDBANK_BASE = "https://api.worldbank.org/v2/country"
+OECD_BASE = "https://sdmx.oecd.org/public/rest/data"
+EUROSTAT_BASE = "https://ec.europa.eu/eurostat/api/dissemination/statistics/1.0/data"
+ECB_BASE = "https://data-api.ecb.europa.eu/service/data"
+BIS_BASE = "https://stats.bis.org/api/v2/data/dataflow/BIS"
 
 
 class ApiError(Exception):
@@ -50,6 +75,27 @@ def iso3_to_iso2(code):
     if c not in ISO3_TO_ISO2:
         raise ApiError("ölkə kodu tanınmır: %s (ISO3, məs. AZE). Cədvələ əlavə edin: scripts/api_data.py-də ISO3_TO_ISO2" % c)
     return ISO3_TO_ISO2[c]
+
+
+def _country_to_iso2(code):
+    """ISO2/ISO3 kodunu ISO2-yə çevirir; Eurostat-ın EL/UK kodları da tanınır (GR/GB)."""
+    c = _s(code).upper()
+    if c == "EL":
+        return "GR"
+    if c == "UK":
+        return "GB"
+    if len(c) == 2:
+        iso2_to_iso3(c)   # cədvəldə yoxdursa xəta
+        return c
+    if len(c) == 3:
+        return iso3_to_iso2(c)
+    raise ApiError("ölkə kodu tanınmır: %s (ISO2 və ya ISO3 olmalıdır)" % c)
+
+
+def eurostat_geo(country):
+    """ISO2/ISO3 ölkəni Eurostat geo koduna çevirir: ISO2, istisna EL (Yunanıstan) və UK."""
+    iso2 = _country_to_iso2(country)
+    return {"GR": "EL", "GB": "UK"}.get(iso2, iso2)
 
 
 def fixture_path(url):
@@ -88,6 +134,114 @@ def fetch_json(url, headers=None, live=False):
         raise ApiError("cavab JSON deyil (%s): %s" % (e, url))
 
 
+# ---------- ortaq SDMX-JSON parser (IMF 3.0, OECD/ECB/BIS 1.0) ----------
+def _sdmx_parts(data, provider="SDMX"):
+    """Cavabdakı (series xəritəsi, dimensions) cütünü qaytarır; format fərqlərini yığır:
+    IMF-də structures siyahısı, OECD/ECB/BIS-də tək structure; ECB-də dataSets kökdədir."""
+    if not isinstance(data, dict):
+        raise ApiError("%s cavabı gözlənilməz formatdadır (obyekt deyil)" % provider)
+    root = data.get("data") if isinstance(data.get("data"), dict) else data
+    try:
+        series_map = root["dataSets"][0]["series"]
+    except (KeyError, IndexError, TypeError, AttributeError):
+        raise ApiError("%s cavabı gözlənilməz formatdadır (dataSets/structures yoxdur)" % provider)
+    structure = root.get("structure")
+    if structure is None:
+        structures = root.get("structures") or []
+        structure = structures[0] if structures else None
+    if not isinstance(series_map, dict) or not isinstance(structure, dict):
+        raise ApiError("%s cavabı gözlənilməz formatdadır (dataSets/structures yoxdur)" % provider)
+    return series_map, (structure.get("dimensions") or {})
+
+
+def _dim_codes(dim):
+    codes = []
+    for v in (dim or {}).get("values") or []:
+        if isinstance(v, dict):
+            codes.append(str(v.get("id") or v.get("value") or v.get("name") or ""))
+        else:
+            codes.append(str(v))
+    return codes
+
+
+def _time_codes(obs_dims):
+    chosen = None
+    for d in obs_dims or []:
+        if _s(d.get("role")).lower() == "time" or _s(d.get("id")).upper() in ("TIME_PERIOD", "TIME"):
+            chosen = d
+            break
+    if chosen is None and obs_dims:
+        chosen = obs_dims[0]
+    return _dim_codes(chosen) if chosen else []
+
+
+def parse_sdmx_json(data, series, period, provider="SDMX"):
+    """SDMX-JSON -> (value_as_float, label_text). Vaxt indeksi observation ölçüsündəki
+    dəyərlərə görə tapılır; seriya açarı indekslərdədir: hər ölçü üzrə istənən hissə
+    (boş hissə = istənilən dəyər) ilə uyğun gələn sətir seçilir."""
+    period = _s(period)
+    series_map, dims = _sdmx_parts(data, provider)
+    times = _time_codes(dims.get("observation") or [])
+    ser_dims = dims.get("series") or []
+    ser_codes = [_dim_codes(d) for d in ser_dims]
+    parts = _s(series).upper().split(".") if _s(series) else []
+    # Joker açar (boş hissə, "+", "*") bir neçə seriyanı qaytarır: ilk seriyanı götürmək başqa ölkənin/valyutanın
+    # rəqəmini təsdiq edə bilərdi. Tapıntı tək, dəqiq seriyaya istinad etməlidir.
+    if parts and any(p in ("", "*") or "+" in p for p in parts):
+        raise ApiError("seriya açarı birmənalı deyil (joker hissə): %s; hər ölçü üçün dəqiq kod yazın" % series)
+    entries = []
+    matched_by_dims = bool(ser_dims and parts and len(ser_dims) == len(parts))
+    if matched_by_dims:
+        for key, val in series_map.items():
+            idxs = str(key).split(":")
+            if len(idxs) != len(parts):
+                continue
+            ok = True
+            for pos, ix in enumerate(idxs):
+                if parts[pos] in ("", "+", "*"):
+                    continue
+                try:
+                    got = ser_codes[pos][int(ix)]
+                except (ValueError, IndexError, TypeError):
+                    ok = False
+                    break
+                if got.upper() != parts[pos]:
+                    ok = False
+                    break
+            if ok and isinstance(val, dict):
+                entries.append(val)
+    if not entries and not matched_by_dims and len(series_map) == 1:
+        val = next(iter(series_map.values()))
+        if isinstance(val, dict):
+            entries = [val]
+    if len(entries) > 1:
+        raise ApiError("seriya açarı %d seriyaya uyğun gəlir: %s; dəqiq açar yazın" % (len(entries), series))
+    for entry in entries:
+        observations = entry.get("observations") or {}
+        if not isinstance(observations, dict):
+            continue
+        for ix, vals in observations.items():
+            try:
+                t = times[int(ix)]
+            except (ValueError, IndexError, TypeError):
+                continue
+            if t.strip() != period:
+                continue
+            if not vals:
+                continue
+            raw = vals[0]
+            if raw in (None, ""):
+                continue
+            try:
+                value = float(raw)
+            except (TypeError, ValueError):
+                continue
+            return value, "%s, %s: %s" % (series, period, raw)
+    if not entries:
+        raise ApiError("seriya tapılmadı: %s" % series)
+    raise ApiError("dövr tapılmadı: %s (seriya %s)" % (period, series))
+
+
 # ---------- IMF (SDMX 3.0) ----------
 def imf_url(dataset, series):
     return ("%s/%s/+/%s?dimensionAtObservation=TIME_PERIOD&attributes=dsd&measures=all"
@@ -96,63 +250,7 @@ def imf_url(dataset, series):
 
 def parse_imf_response(data, series, period):
     """SDMX JSON -> (value_as_float, label_text). Vaxt indeksi structures-dəki observation dəyərlərinə görə tapılır."""
-    period = _s(period)
-    try:
-        ds = data["data"]["dataSets"][0]
-        series_map = ds["series"]
-        struct = data["data"]["structures"][0]
-        obs_dims = struct["dimensions"]["observation"]
-        times = [str(v.get("value")) for v in obs_dims[0]["values"]]
-        ser_dims = struct["dimensions"].get("series") or []
-    except (KeyError, IndexError, TypeError, AttributeError):
-        raise ApiError("IMF cavabı gözlənilməz formatdadır (dataSets/structures yoxdur)")
-    entry = None
-    parts = _s(series).upper().split(".")
-    matched_by_dims = False
-    # seriya açarı "0:1:0" indekslərdir: hər ölçü üzrə istənən hissə ilə uyğun gələn sətri tap
-    if ser_dims and len(ser_dims) == len(parts):
-        matched_by_dims = True
-        for key, val in series_map.items():
-            idxs = key.split(":")
-            if len(idxs) != len(parts):
-                continue
-            ok = True
-            for pos, ix in enumerate(idxs):
-                try:
-                    dim_values = ser_dims[pos]["values"]
-                    got = str(dim_values[int(ix)].get("id") or dim_values[int(ix)].get("value") or "")
-                except (ValueError, IndexError, TypeError, AttributeError):
-                    ok = False
-                    break
-                if got.upper() != parts[pos]:
-                    ok = False
-                    break
-            if ok:
-                entry = val
-                break
-    if entry is None and not matched_by_dims and len(series_map) == 1:
-        entry = next(iter(series_map.values()))
-    if not isinstance(entry, dict):
-        raise ApiError("seriya tapılmadı: %s" % series)
-    observations = entry.get("observations") or {}
-    for ix, vals in observations.items():
-        try:
-            t = times[int(ix)]
-        except (ValueError, IndexError, TypeError):
-            continue
-        if t.strip() != period:
-            continue
-        if not vals:
-            break
-        raw = vals[0]
-        if raw in (None, ""):
-            break
-        try:
-            value = float(raw)
-        except (TypeError, ValueError):
-            break
-        return value, "%s, %s: %s" % (series, period, raw)
-    raise ApiError("dövr tapılmadı: %s (seriya %s)" % (period, series))
+    return parse_sdmx_json(data, series, period, provider="IMF")
 
 
 def fetch_imf(dataset, series, period, live=False):
@@ -205,7 +303,218 @@ def fetch_worldbank(indicator, country, period, live=False):
     return url, value, label
 
 
+# ---------- OECD (SDMX 2.1 REST, SDMX-JSON 1.0) ----------
+def oecd_url(dataset, series, period):
+    return ("%s/%s/%s?startPeriod=%s&endPeriod=%s"
+            % (OECD_BASE, _s(dataset), _s(series).upper(), _s(period), _s(period)))
+
+
+def parse_oecd_response(data, series, period):
+    return parse_sdmx_json(data, series, period, provider="OECD")
+
+
+def fetch_oecd(dataset, series, period, live=False):
+    """(canonical_url, value_as_float, label_text) qaytarır."""
+    if not _s(dataset) or not _s(series) or not _s(period):
+        raise ApiError("dataset, series və period lazımdır")
+    url = oecd_url(dataset, series, period)
+    data = fetch_json(url, headers={"Accept": "application/vnd.sdmx.data+json;version=1.0"}, live=live)
+    value, label = parse_oecd_response(data, series, period)
+    return url, value, label
+
+
+# ---------- ECB (SDMX, ?format=jsondata) ----------
+def ecb_url(dataset, series, period):
+    return ("%s/%s/%s?format=jsondata&startPeriod=%s&endPeriod=%s"
+            % (ECB_BASE, _s(dataset), _s(series).upper(), _s(period), _s(period)))
+
+
+def parse_ecb_response(data, series, period):
+    return parse_sdmx_json(data, series, period, provider="ECB")
+
+
+def fetch_ecb(dataset, series, period, live=False):
+    """(canonical_url, value_as_float, label_text) qaytarır."""
+    if not _s(dataset) or not _s(series) or not _s(period):
+        raise ApiError("dataset, series və period lazımdır")
+    url = ecb_url(dataset, series, period)
+    # ECB version=2.0/1.0 Accept-ni 406 ilə rədd edir; versiyasız mimetype işləyir (2026-12-20)
+    data = fetch_json(url, headers={"Accept": "application/vnd.sdmx.data+json"}, live=live)
+    value, label = parse_ecb_response(data, series, period)
+    return url, value, label
+
+
+# ---------- BIS (SDMX 2.1 API v2) ----------
+def _bis_flow_version(dataset, version="1.0"):
+    """'WS_CBPOL' və ya 'WS_CBPOL/1.0' -> (flow, version)."""
+    flow = _s(dataset)
+    ver = _s(version) or "1.0"
+    if "/" in flow:
+        flow, _, rest = flow.partition("/")
+        if rest:
+            ver = rest
+    return flow, ver
+
+
+def bis_url(dataset, series, period, version="1.0"):
+    flow, ver = _bis_flow_version(dataset, version)
+    # BIS v2 ?format=jsondata interpolasiya edir (406); işləyən format sdmx-json-dır (2026-12-20)
+    return ("%s/%s/%s/%s?format=sdmx-json&startPeriod=%s&endPeriod=%s"
+            % (BIS_BASE, flow, ver, _s(series).upper(), _s(period), _s(period)))
+
+
+def parse_bis_response(data, series, period):
+    return parse_sdmx_json(data, series, period, provider="BIS")
+
+
+def fetch_bis(dataset, series, period, live=False, version="1.0"):
+    """(canonical_url, value_as_float, label_text) qaytarır."""
+    if not _s(dataset) or not _s(series) or not _s(period):
+        raise ApiError("dataset, series və period lazımdır")
+    url = bis_url(dataset, series, period, version=version)
+    data = fetch_json(url, headers={"Accept": "application/vnd.sdmx.data+json"}, live=live)
+    value, label = parse_bis_response(data, series, period)
+    return url, value, label
+
+
+# ---------- Eurostat (JSON-stat 2.0) ----------
+def eurostat_url(dataset, country, period, filters=None):
+    params = [("geo", eurostat_geo(country))]
+    for dim in sorted(filters or {}):
+        if _s(dim).lower() in ("geo", "time"):
+            continue
+        params.append((_s(dim).lower(), _s((filters or {})[dim])))
+    params.append(("time", _s(period)))
+    return "%s/%s?%s" % (EUROSTAT_BASE, _s(dataset), urlencode(params))
+
+
+def _jsonstat_index(dim_obj, dim):
+    cat = (dim_obj or {}).get("category") or {}
+    idx = cat.get("index")
+    if isinstance(idx, dict):
+        return {str(k): int(v) for k, v in idx.items()}
+    if isinstance(idx, list):
+        return {str(code): i for i, code in enumerate(idx)}
+    raise ApiError("Eurostat cavabı gözlənilməz formatdadır (ölçü %s-də category.index yoxdur)" % dim)
+
+
+def parse_eurostat_response(data, dataset, country, period, filters=None):
+    """JSON-stat 2.0 -> (value_as_float, label_text). Xana indeksi: son ölçü ən sürətli
+    dəyişir (row-major). `value` seyrek dict {"0": ...} və ya sıx siyahı ola bilər."""
+    period = _s(period)
+    filters = {_s(k).lower(): _s(v) for k, v in (filters or {}).items() if _s(v)}
+    if not isinstance(data, dict) or not all(k in data for k in ("id", "size", "dimension", "value")):
+        raise ApiError("Eurostat cavabı gözlənilməz formatdadır (JSON-stat id/size/dimension/value yoxdur)")
+    dims, sizes = data["id"], data["size"]
+    if not isinstance(dims, list) or not isinstance(sizes, list) or len(dims) != len(sizes):
+        raise ApiError("Eurostat cavabı gözlənilməz formatdadır (id/size uyğun deyil)")
+    selection = {"geo": eurostat_geo(country), "time": period}
+    for dim, code in filters.items():
+        if dim not in ("geo", "time"):
+            selection[dim] = code
+    indexes = {}
+    for dim, size in zip(dims, sizes):
+        idxmap = _jsonstat_index((data["dimension"] or {}).get(dim), dim)
+        if dim in selection:
+            code = selection[dim]
+            if code not in idxmap and code.upper() in idxmap:
+                code = code.upper()
+            if code not in idxmap:
+                if dim == "geo":
+                    raise ApiError("ölkə (geo) tapılmadı: %s (dataset %s)" % (selection[dim], dataset))
+                if dim == "time":
+                    raise ApiError("dövr tapılmadı: %s (dataset %s)" % (period, dataset))
+                raise ApiError("ölçü dəyəri tapılmadı: %s=%s (dataset %s)" % (dim, selection[dim], dataset))
+            indexes[dim] = idxmap[code]
+        elif int(size) != 1:
+            raise ApiError("ölçü seçilməyib: %s (dataset %s; filters-ə əlavə edin)" % (dim, dataset))
+        else:
+            indexes[dim] = 0
+    flat = 0
+    for pos, dim in enumerate(dims):
+        stride = 1
+        for s in sizes[pos + 1:]:
+            stride *= int(s)
+        flat += indexes[dim] * stride
+    value = data["value"]
+    if isinstance(value, dict):
+        raw = value.get(str(flat))
+    elif isinstance(value, list):
+        raw = value[flat] if flat < len(value) else None
+    else:
+        raw = value
+    if raw in (None, ""):
+        raise ApiError("dövr tapılmadı: %s (dataset %s, xana boşdur)" % (period, dataset))
+    try:
+        result = float(raw)
+    except (TypeError, ValueError):
+        raise ApiError("dövr tapılmadı: %s (dataset %s, dəyər ədəd deyil: %r)" % (period, dataset, raw))
+    extra = " ".join("%s=%s" % (d, selection[d]) for d in sorted(selection) if d not in ("geo", "time"))
+    label = "%s geo=%s%s, %s: %s" % (dataset, selection["geo"], (" " + extra) if extra else "", period, raw)
+    return result, label
+
+
+def fetch_eurostat(dataset, country, period, filters=None, live=False):
+    """(canonical_url, value_as_float, label_text) qaytarır."""
+    if not _s(dataset) or not _s(country) or not _s(period):
+        raise ApiError("dataset, country və period lazımdır")
+    url = eurostat_url(dataset, country, period, filters)
+    data = fetch_json(url, headers={"Accept": "application/json"}, live=live)
+    value, label = parse_eurostat_response(data, dataset, country, period, filters)
+    return url, value, label
+
+
 # ---------- ümumi sorğu ----------
+def _pick(query, *names):
+    for n in names:
+        v = _s(query.get(n))
+        if v:
+            return v
+    return ""
+
+
+def _infer_country_candidates(series):
+    """Seriya hissələrində tanınan ölkə kodlarını (ISO3 və ya ISO2) ardıcıllıqla yığır."""
+    out = []
+    for token in _s(series).upper().split("."):
+        t = token.strip()
+        cand = None
+        if t == "EL":
+            cand = "GR"
+        elif t == "UK":
+            cand = "GB"
+        elif len(t) == 3 and t in ISO3_TO_ISO2:
+            cand = ISO3_TO_ISO2[t]
+        elif len(t) == 2 and t in ISO2_TO_ISO3:
+            cand = t
+        if cand and cand not in out:
+            out.append(cand)
+    return out
+
+
+def _check_country_matches_series(provider, series, country_iso2):
+    candidates = _infer_country_candidates(series)
+    if candidates and country_iso2 not in candidates:
+        raise ApiError("country seriya ilə uyğun deyil: country=%s, seriyadakı ölkə %s (%s sorğusu)"
+                       % (country_iso2, "/".join(candidates), provider))
+    return candidates
+
+
+def _normalize_filters(query):
+    filters = {}
+    src = query.get("filters")
+    if isinstance(src, dict):
+        for k, v in src.items():
+            if _s(k).lower() not in ("geo", "time") and _s(v):
+                filters[_s(k).lower()] = _s(v)
+    known = {"provider", "dataset", "flow", "dataflow", "series", "key", "period",
+             "country", "geo", "indicator", "version", "filters"}
+    for k, v in query.items():   # düz (flat) ölçü sahələri də filters kimi qəbul olunur
+        if k not in known and isinstance(v, (str, int, float)) and _s(v):
+            filters[_s(k).lower()] = _s(v)
+    return filters
+
+
 def normalize_query(query):
     """data_query obyektini kanonik sahələrlə qaytarır; sahə çatmırsa ApiError."""
     if not isinstance(query, dict):
@@ -219,8 +528,30 @@ def normalize_query(query):
         q = {"provider": "worldbank", "indicator": _s(query.get("indicator")).upper(),
              "country": _s(query.get("country")).upper(), "period": _s(query.get("period"))}
         missing = [k for k in ("indicator", "country", "period") if not q[k]]
+    elif provider in ("oecd", "ecb", "bis"):
+        dataset = _pick(query, "dataset", "flow", "dataflow")
+        series = _pick(query, "series", "key").upper()
+        q = {"provider": provider, "dataset": dataset, "series": series,
+             "period": _s(query.get("period"))}
+        if provider == "bis":
+            flow, ver = _bis_flow_version(dataset, _pick(query, "version") or "1.0")
+            q["dataset"], q["version"] = flow, ver
+        missing = [k for k in ("dataset", "series", "period") if not q[k]]
+        if not missing:
+            country_raw = _pick(query, "country", "geo")
+            if country_raw:
+                iso2 = _country_to_iso2(country_raw)   # naməlum kod = ApiError ("əlavə edin" cədvəl xətası ilə)
+                _check_country_matches_series(provider, series, iso2)
+                q["country"] = iso2
+    elif provider == "eurostat":
+        src = query.get("filters") if isinstance(query.get("filters"), dict) else {}
+        country_raw = _pick(query, "country", "geo") or _s(src.get("geo"))
+        q = {"provider": "eurostat", "dataset": _s(query.get("dataset")),
+             "country": _country_to_iso2(country_raw) if country_raw else "",
+             "period": _s(query.get("period")), "filters": _normalize_filters(query)}
+        missing = [k for k in ("dataset", "country", "period") if not q[k]]
     else:
-        raise ApiError("provider tanınmır: %r (imf və ya worldbank olmalıdır)" % query.get("provider"))
+        raise ApiError("provider tanınmır: %r (imf, worldbank, oecd, eurostat, ecb və ya bis olmalıdır)" % query.get("provider"))
     if missing:
         raise ApiError("data_query sahəsi çatmır: %s" % ", ".join(missing))
     return q
@@ -228,9 +559,18 @@ def normalize_query(query):
 
 def canonical_url(query):
     q = normalize_query(query)
-    if q["provider"] == "imf":
+    p = q["provider"]
+    if p == "imf":
         return imf_url(q["dataset"], q["series"])
-    return worldbank_url(q["country"], q["indicator"], q["period"])
+    if p == "worldbank":
+        return worldbank_url(q["country"], q["indicator"], q["period"])
+    if p == "oecd":
+        return oecd_url(q["dataset"], q["series"], q["period"])
+    if p == "ecb":
+        return ecb_url(q["dataset"], q["series"], q["period"])
+    if p == "bis":
+        return bis_url(q["dataset"], q["series"], q["period"], version=q.get("version", "1.0"))
+    return eurostat_url(q["dataset"], q["country"], q["period"], q.get("filters"))
 
 
 def query_country_iso2(query):
@@ -241,6 +581,19 @@ def query_country_iso2(query):
         if len(iso3) != 3 or not iso3.isalpha():
             raise ApiError("seriyadan ölkə kodu oxunmadı: %s (seriya AZE.... kimi başlamalıdır)" % q["series"])
         return iso3_to_iso2(iso3)
+    if q["provider"] == "eurostat":
+        return q["country"]   # normalize_query EL/UK/ISO3-ü ISO2-yə çevirib
+    if q["provider"] in ("oecd", "ecb", "bis"):
+        if q.get("country"):
+            return q["country"]
+        candidates = _infer_country_candidates(q["series"])
+        if len(candidates) == 1:
+            return candidates[0]
+        if len(candidates) > 1:
+            raise ApiError("seriyadan ölkə birmənalı oxunmadı: %s (tapılanlar %s; data_query-yə \"country\" yazın)"
+                           % (q["series"], "/".join(candidates)))
+        raise ApiError("seriyadan ölkə kodu oxunmadı: %s (ölkə seriyada yoxdur; data_query-yə \"country\": \"DE\" əlavə edin)"
+                       % q["series"])
     code = q["country"].upper()
     if len(code) == 2:
         iso2_to_iso3(code)   # cədvəldə yoxdursa xəta
@@ -253,13 +606,18 @@ def query_country_iso2(query):
 def run_query(query, live=False):
     """(canonical_url, value_as_float, label_text): provider-a görə adapteri çağırır."""
     q = normalize_query(query)
-    if q["provider"] == "imf":
+    p = q["provider"]
+    if p == "imf":
         return fetch_imf(q["dataset"], q["series"], q["period"], live=live)
-    return fetch_worldbank(q["indicator"], q["country"], q["period"], live=live)
-
-
-# Daha sonra SDMX provayderləri (Eurostat, OECD) də belə adapter funksiyası kimi
-# (fetch_<provider> + kanonik URL + parse) bura əlavə olunar; run_query dispatch-i genişlənər.
+    if p == "worldbank":
+        return fetch_worldbank(q["indicator"], q["country"], q["period"], live=live)
+    if p == "oecd":
+        return fetch_oecd(q["dataset"], q["series"], q["period"], live=live)
+    if p == "ecb":
+        return fetch_ecb(q["dataset"], q["series"], q["period"], live=live)
+    if p == "bis":
+        return fetch_bis(q["dataset"], q["series"], q["period"], live=live, version=q.get("version", "1.0"))
+    return fetch_eurostat(q["dataset"], q["country"], q["period"], q.get("filters"), live=live)
 
 
 def _fmt_value(v):
@@ -271,23 +629,68 @@ def _fmt_value(v):
 def main(argv=None):
     ap = argparse.ArgumentParser(description="Statistika API-sindən dəqiq xananı gətirir.")
     sub = ap.add_subparsers(dest="provider", required=True)
+
+    def add_live(p):
+        p.add_argument("--live", action="store_true", help="arxivdən oxumadan yenidən yüklə")
+
+    def add_sdmx(p, flow_alias=False):
+        if flow_alias:
+            p.add_argument("--dataset", "--flow", dest="dataset", required=True)
+        else:
+            p.add_argument("--dataset", required=True)
+        p.add_argument("--series", "--key", dest="series", required=True)
+        p.add_argument("--period", required=True)
+        p.add_argument("--country", help="tapıntının ölkəsi (ISO2/ISO3); seriyadan oxuna bilməsə mütləqdir")
+        add_live(p)
+
     p_imf = sub.add_parser("imf", help="IMF SDMX 3.0")
     p_imf.add_argument("--dataset", required=True)
     p_imf.add_argument("--series", required=True)
     p_imf.add_argument("--period", required=True)
-    p_imf.add_argument("--live", action="store_true", help="arxivdən oxumadan yenidən yüklə")
+    add_live(p_imf)
     p_wb = sub.add_parser("worldbank", help="Dünya Bankı API v2")
     p_wb.add_argument("--indicator", required=True)
     p_wb.add_argument("--country", required=True)
     p_wb.add_argument("--period", required=True)
-    p_wb.add_argument("--live", action="store_true", help="arxivdən oxumadan yenidən yüklə")
+    add_live(p_wb)
+    p_oecd = sub.add_parser("oecd", help="OECD SDMX 2.1 (SDMX-JSON)")
+    add_sdmx(p_oecd)
+    p_es = sub.add_parser("eurostat", help="Eurostat JSON-stat 2.0")
+    p_es.add_argument("--dataset", required=True)
+    p_es.add_argument("--country", "--geo", dest="country", required=True,
+                      help="ISO2 ölkə (və ya Eurostat geo kodu, məs. EL/UK)")
+    p_es.add_argument("--period", required=True)
+    p_es.add_argument("--filter", dest="filters", action="append", metavar="ÖLÇÜ=KOD",
+                      help="əlavə ölçü filtri, təkrarlana bilər (məs. unit=CP_MEUR)")
+    add_live(p_es)
+    p_ecb = sub.add_parser("ecb", help="ECB SDMX (?format=jsondata)")
+    add_sdmx(p_ecb, flow_alias=True)
+    p_bis = sub.add_parser("bis", help="BIS SDMX API v2 (?format=sdmx-json)")
+    add_sdmx(p_bis, flow_alias=True)
+    p_bis.add_argument("--version", default=None, help="dataflow versiyası (standart 1.0)")
     a = ap.parse_args(argv)
     try:
         if a.provider == "imf":
-            query = {"provider": "imf", "dataset": a.dataset, "series": _s(a.series).upper(), "period": a.period}
+            raw = {"provider": "imf", "dataset": a.dataset, "series": _s(a.series).upper(), "period": a.period}
+        elif a.provider == "worldbank":
+            raw = {"provider": "worldbank", "indicator": _s(a.indicator).upper(),
+                   "country": _s(a.country).upper(), "period": a.period}
+        elif a.provider == "eurostat":
+            filters = {}
+            for item in a.filters or []:
+                dim, sep, code = str(item).partition("=")
+                if not sep or not _s(dim) or not _s(code):
+                    raise ApiError("--filter ölçüsü belə yazılır: unit=CP_MEUR (alınan: %r)" % item)
+                filters[_s(dim).lower()] = _s(code)
+            raw = {"provider": "eurostat", "dataset": a.dataset, "country": a.country,
+                   "period": a.period, "filters": filters}
         else:
-            query = {"provider": "worldbank", "indicator": _s(a.indicator).upper(),
-                     "country": _s(a.country).upper(), "period": a.period}
+            raw = {"provider": a.provider, "dataset": a.dataset, "series": a.series, "period": a.period}
+            if _s(getattr(a, "country", "")):
+                raw["country"] = a.country
+            if a.provider == "bis" and getattr(a, "version", None):
+                raw["version"] = a.version
+        query = normalize_query(raw)
         url, value, label = run_query(query, live=a.live)
     except ApiError as e:
         print("XƏTA: %s. Tapılmadı və ya şəbəkə işləmədi; sorğunu və sahələri yoxlayın." % e, file=sys.stderr)
