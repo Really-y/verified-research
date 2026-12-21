@@ -7,7 +7,10 @@ QIDS="${*:-$(python3 -c "import json;print(' '.join(q['id'] for q in json.load(o
 for q in $QIDS; do
   Q=$(python3 -c "import json,sys;print(next(x['question'] for x in json.load(open('$HERE/gold.json'))['questions'] if x['id']=='$q'))")
   for r in $(seq 1 "${REPEAT:-1}"); do
-    bash "$HERE/session.sh" "$SB/$TAG-$q-$r" "$Q"
-    python3 "$HERE/score.py" "$q" "$SB/$TAG-$q-$r" | tee -a "$SB/$TAG.txt"
+    S="$SB/$TAG-$q-$r"
+    bash "$HERE/session.sh" "$S" "$Q"
+    python3 "$HERE/score.py" "$q" "$S" --json > "$S.score.json"
+    cp "$S.score.json" "$S/score.json"
+    python3 "$HERE/score.py" "$q" "$S" | tee -a "$SB/$TAG.txt"
   done
 done

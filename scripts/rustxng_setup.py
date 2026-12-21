@@ -64,7 +64,8 @@ def install_local():
         return False
     HOME.mkdir(parents=True, exist_ok=True)
     print("RustXNG mənbədən qurulur (v%s, ~8 dəqiqə)..." % VERSION)
-    r = subprocess.run(["cargo", "install", "--git", GIT, "--tag", "v" + VERSION, "--locked", "--root", str(HOME)])
+    # paket adı məcburidir: repoda bir neçə binar paket var (rustxng, rustxng-fuzz), adsız cargo install imtina edir
+    r = subprocess.run(["cargo", "install", "--git", GIT, "--tag", "v" + VERSION, "--locked", "--root", str(HOME), "rustxng"])
     return r.returncode == 0 and binary().exists()
 
 

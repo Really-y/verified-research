@@ -4,6 +4,7 @@
 Uğursuzluqda nəticəni stderr-ə yazır və 2 kodu ilə çıxır: Claude Code
 PostToolUse hook-unda yalnız 2 kodu stderr-i Claude-a göstərir.
 """
+import hashlib
 import io
 import json
 import re
@@ -22,6 +23,8 @@ def main():
         data = json.load(sys.stdin)
     except Exception:
         return 0
+    if data.get("tool_name") == "WebSearch":
+        return log_websearch(data)
     rc = guard_factcheck(data)
     if rc:
         return rc
@@ -29,10 +32,54 @@ def main():
     if not targets:
         return 0
     verify_report.LIVE = True   # hook arxivə güvənmir: saxta arxiv faylı (agent yaza bilir) canlı yoxlamada üzə çıxır
-    worst = 0
+    worst, skips = 0, []
     for p in targets[:10]:
-        worst = max(worst, check_one(p))
+        worst = max(worst, check_one(p, skips))
+    if skips and worst == 0:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse",
+                                                  "additionalContext": "\n\n".join(skips)}}, ensure_ascii=False))
     return worst
+
+
+def research_workspace(cwd):
+    """Yalnız verified-research iş qovluğunda (research-data/ və ya sidecar-lı reports/) jurnal yazılır:
+    hook istifadəçinin bütün sessiyalarında işləyir, başqa layihələrə fayl qoymamalıdır."""
+    root = Path(cwd)
+    if (root / "research-data").is_dir():
+        return True
+    rep = root / "reports"
+    if rep.is_dir():
+        for sc in (".brief.json", ".coverage.json", ".findings.json", ".brainstorm.json", ".hypotheses.json"):
+            if any(rep.glob("*" + sc)):
+                return True
+    return False
+
+
+def log_websearch(data):
+    """Daxili WebSearch alətinin hər çağırışını axtarış jurnalına yazır (SearXNG olmasa da not_found/partial
+    bəndləri searched_refs ilə əsaslandırıla bilsin). Sid-i additionalContext ilə modelə qaytarır."""
+    try:
+        import search_log as SL
+        cwd = data.get("cwd") or str(Path.cwd())
+        if SL.env_value() is not None and SL.env_value().lower() in SL.OFF_VALUES:
+            return 0
+        if not research_workspace(cwd):
+            return 0
+        query = str((data.get("tool_input") or {}).get("query") or "").strip()
+        if not query:
+            return 0
+        resp = json.dumps(data.get("tool_response") or "", ensure_ascii=False)
+        urls = list(dict.fromkeys(re.findall(r"https?://[^\s\"'\\<>)\]]+", resp)))[:10]
+        target = Path(SL.env_value()) if SL.env_value() else Path(cwd) / SL.DEFAULT_REL
+        sid = SL.append_search(query, SL.detect_language([query]), ["websearch"], urls,
+                               n_results=len(urls), path=target)
+    except Exception:
+        return 0   # jurnal köməkçidir; xətası heç vaxt axtarışı pozmamalıdır
+    if sid:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
+              "verified-research axtarış jurnalı: bu axtarış %s kimi yazıldı (tapılmayan/qismən bəndlərdə "
+              "coverage.json searched_refs-ə yaz)." % sid}}, ensure_ascii=False))
+    return 0
 
 
 REPORT_EXT = (".md", ".markdown")
@@ -86,30 +133,50 @@ def is_stale(r):
     return verify_report.report_hash(r) not in first or any(m in first for m in ("verified-research: test ", "verified-research: ok-archive "))
 
 
-# Hesabat yaza bilməyən əmrlər: plugin-in axtarış/yükləmə skriptləri və sadə oxuma əmrləri (yönləndirmə olmadan)
-READ_ONLY_BASH = re.compile(r"^\s*(?:(?:python3?\s+\S*(?:fetch_text|searx_search|query_engine|is_official|save_findings)\.py)|"
-                            r"(?:ls|cat|grep|head|tail|wc|find|echo|pwd|mkdir|cd)\b)(?!.*(?:>|render_report|verify_report|\btee\b))")
+# Hesabat yaza bilməyən əmrlər: plugin-in bütün skriptləri (scripts/ qovluğundan oxunur) və sadə oxuma əmrləri.
+# Yalnız hesabatı render edən və yoxlayan skriptlər istisnadır.
+DENY_SCRIPTS = {"render_report", "verify_report"}
+SCRIPTS_DIR = Path(__file__).resolve().parent
+_READ_ONLY_SCRIPTS = sorted({p.stem for p in SCRIPTS_DIR.glob("*.py") if p.stem not in DENY_SCRIPTS},
+                            key=len, reverse=True)
+_READ_ONLY_ALT = "|".join(re.escape(n) for n in _READ_ONLY_SCRIPTS)
+READ_ONLY_BASH = re.compile(r"^\s*(?:(?:python3?\s+\S*(?:%s)\.py)|"
+                            r"(?:ls|cat|grep|head|tail|wc|find|echo|pwd|mkdir|cd)\b)(?!.*(?:>|render_report|verify_report|\btee\b))"
+                            % _READ_ONLY_ALT)
+
+
+SIGNED_FILES = ((".factcheck.json", "fact-checker", "factcheck_receipt"),
+                (".attribution.json", "attribution-judge", "attribution_receipt"))
 
 
 def guard_factcheck(data):
-    """factcheck.json-u yalnız fact-checker subagenti yazır: onun Write/Edit-inə qəbz verilir, başqasınınkı qəbzi silir."""
+    """factcheck.json-u yalnız fact-checker, attribution.json-u yalnız attribution-judge yazır:
+    onların Write/Edit-inə qəbz verilir, başqasınınkı qəbzi silir."""
     if data.get("tool_name") not in ("Write", "Edit", "MultiEdit"):
         return 0
     fp = str((data.get("tool_input") or {}).get("file_path") or "")
     low = fp.lower()
-    if low.endswith(".factcheck.json.receipt"):
+    if low.endswith((".factcheck.json.receipt", ".attribution.json.receipt", ".critique.json.receipt")):
         Path(fp).unlink(missing_ok=True)
         sys.stderr.write("verified-research: qəbz faylını yalnız hook yazır; silindi.\n")
         return 2
-    if not low.endswith(".factcheck.json") or not Path(fp).exists():
+    if low.endswith(".critique.json") and Path(fp).exists():
+        # critic yazanda imzalanır; müəllif yalnız response sahələrini doldurur (imza onları əhatə etmir),
+        # etirazı dəyişsə və ya silsə verify_report imzanın uyğunsuzluğunu görür. Qəbz burada silinmir.
+        if str(data.get("agent_type") or "").split(":")[-1] == "critic":
+            verify_report.critique_receipt(Path(fp))
         return 0
-    if str(data.get("agent_type") or "").split(":")[-1] == "fact-checker":
-        verify_report.factcheck_receipt(Path(fp))
-        return 0
-    verify_report.receipt_path(fp).unlink(missing_ok=True)
-    sys.stderr.write("verified-research: %s fact-checker subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
-                     "Faylı özün yazma; verified-research:fact-checker-i çağır.\n" % Path(fp).name)
-    return 2
+    for suffix, agent, receipt_fn in SIGNED_FILES:
+        if not low.endswith(suffix) or not Path(fp).exists():
+            continue
+        if str(data.get("agent_type") or "").split(":")[-1] == agent:
+            getattr(verify_report, receipt_fn)(Path(fp))
+            return 0
+        verify_report.receipt_path(fp).unlink(missing_ok=True)
+        sys.stderr.write("verified-research: %s %s subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
+                         "Faylı özün yazma; verified-research:%s-i çağır.\n" % (Path(fp).name, agent, agent))
+        return 2
+    return 0
 
 
 def find_targets(data):
@@ -144,7 +211,67 @@ def failures_only(out):
     return "\n".join(keep) if keep else out
 
 
-def check_one(p):
+def state_path(p):
+    return p.with_name("." + p.stem + ".last.json")
+
+
+def report_state_hash(p):
+    """Hesabatın .md/.src.md faylı və eyni gövdəli bütün .json yan fayllarının məzmun hash-ı."""
+    rp = Path(p)
+    stem = rp.name[:-len(rp.suffix)] if rp.suffix else rp.name
+    files = [rp, rp.with_name(stem + ".src.md")]
+    prefix = stem + "."
+    sidecars = [f for f in rp.parent.iterdir() if f.is_file() and f.name.startswith(prefix) and f.name.endswith(".json")]
+    # imza qəbzləri (.<stem>.*.json.receipt) və axtarış jurnalı da nəticəyə təsir edir: dəyişsələr yenidən yoxla
+    sidecars += [f for f in rp.parent.iterdir() if f.is_file() and f.name.startswith("." + prefix) and f.name.endswith(".receipt")]
+    try:
+        import search_log as _SL
+        lp = _SL.resolve_log_path(str(rp))
+        if lp:
+            files.append(Path(lp))
+    except Exception:
+        pass
+    h = hashlib.sha256()
+    for f in files + sorted(sidecars):
+        try:
+            b = f.read_bytes()
+            h.update(b"%s:%d:" % (f.name.encode(), len(b)) + b)
+        except OSError:
+            h.update(b"%s:-:" % f.name.encode())
+    return h.hexdigest()[:16]
+
+
+def load_state(p):
+    try:
+        d = json.loads(state_path(p).read_text(encoding="utf-8"))
+        return d if isinstance(d, dict) else None
+    except (OSError, ValueError):
+        return None
+
+
+def save_state(p, ok, summary):
+    try:
+        state_path(p).write_text(json.dumps({"hash": report_state_hash(p), "ok": bool(ok), "summary": summary},
+                                            ensure_ascii=False), encoding="utf-8")
+    except OSError:
+        pass
+
+
+def check_one(p, skips=None):
+    cached = load_state(p)
+    if cached and cached.get("hash") == report_state_hash(p):
+        summary = cached.get("summary") or ("YOXLAMA KEÇDİ" if cached.get("ok") else "YOXLAMA UĞURSUZ")
+        if not cached.get("ok"):
+            # Uğursuz nəticə dəyişməyib: yenidən yükləmədən eyni bloklayıcı siqnalı ver (cəhd sayılmır)
+            sys.stderr.write("verified-research: %s dəyişməyib, əvvəlki yoxlamanın nəticəsi qüvvədədir "
+                             "(cəhd sayılmadı):\n%s\n" % (p.name, summary))
+            return 2
+        if skips is not None:
+            skips.append(summary)
+        else:
+            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": summary}},
+                             ensure_ascii=False))
+        return 0
     buf = io.StringIO()
     try:
         rc = verify(p, delay=0.25, out=buf)   # hook-un vaxt həddinə sığmaq üçün qısa fasilə (domen başına keş var)
@@ -155,12 +282,15 @@ def check_one(p):
     counter = p.with_name("." + p.stem + ".attempts")
     if rc == 0:
         counter.unlink(missing_ok=True)
+        save_state(p, True, failures_only(buf.getvalue()))
         return 0
     if verify_report.stage_only(verify_report.LAST_PROBLEMS):
         # Qaralama: rəqəmlər qaydasındadır, yalnız tənqid mərhələsi qalıb. Cəhd sayılmır.
+        msg = failures_only(buf.getvalue())
+        save_state(p, False, msg)
         sys.stderr.write("verified-research: qaralama yoxlandı, rəqəmlər qaydasındadır (cəhd sayılmadı). "
                          "Növbəti addım: critical-review (critic subagenti, critique.json, tənqid bölməsi).\n%s\n"
-                         % failures_only(buf.getvalue()))
+                         % msg)
         return 2
     # Cəhd yalnız irəliləyiş olmayanda sayılır: problemlərin sayı azalırsa, agent düzəldir, dövrə düşməyib.
     # (Şirkət real sınağında hər dəfə fərqli problemləri düzəldən agent 3 cəhddən sonra tənqidə çatmadan dayanırdı.)
@@ -174,9 +304,11 @@ def check_one(p):
     if not progress:
         n += 1
     counter.write_text("%d %d" % (n, nprob))
+    msg = failures_only(buf.getvalue())
+    save_state(p, False, msg)
     sys.stderr.write("verified-research yoxlaması (cəhd %d/%d%s): %s\n%s\n"
                      % (n, MAX_ATTEMPTS, ", irəliləyiş var: %d -> %d problem, cəhd sayılmadı" % (prev, nprob) if progress else "",
-                        p.name, failures_only(buf.getvalue())))
+                        p.name, msg))
     if n >= MAX_ATTEMPTS:
         sys.stderr.write("LİMİT: %d uğursuz cəhd. Uğursuz RƏQƏMLƏRİ daha düzəltməyə çalışma (onları hesabatdan çıxar və ya "
                          "\"yoxlanmayıb\" kimi işarələ). Amma qalan mərhələləri BİTİR: tənqid (critic), critique.json, "

@@ -4,7 +4,9 @@
 set -u
 ROOT="$(cd "$(dirname "$0")/.." && pwd)"
 W="$(mktemp -d)"; mkdir -p "$W/site" "$W/reports"; cd "$W"
-PORT=8765; B="http://127.0.0.1:$PORT"
+export VERIFIED_RESEARCH_KB="$W/verified-research-kb.jsonl"   # sınaqlar real ~/.claude-u çirkləndirməsin
+# boş port: bir neçə sınaq dəsti (məs. paralel worktree-lər) eyni vaxtda işləyəndə bir-birinin serverini tutmasın
+PORT="${VR_TEST_PORT:-$(python3 -c 'import socket; s=socket.socket(); s.bind(("127.0.0.1", 0)); print(s.getsockname()[1])')}"; B="http://127.0.0.1:$PORT"
 export VERIFY_TODAY=2026-11-26
 export VERIFY_LEGACY_MD=1   # köhnə mətn skanının regressiya sınaqları; token rejiminin məcburiliyi aşağıda ayrıca sınanır
 python3 - << 'EOF'
@@ -86,6 +88,7 @@ FAIL=0
 check() { # ad, gözlənilən kod, gözlənilən mətn
   [ -f "reports/$1.coverage.json" ] || [ "$1" = nocoverage ] || cp default.coverage.json "reports/$1.coverage.json"
   [ -f "reports/$1.critique.json" ] || [ "$1" = nocritique ] || cp default.critique.json "reports/$1.critique.json"
+  [ -f "reports/$1.critique.json" ] && [ "$1" != unsignedcrit ] && python3 "$ROOT/tests/make_critique_receipt.py" "reports/$1.critique.json"
   [ -f "reports/$1.brief.json" ] || [ "$1" = nobrief ] || cp default.brief.json "reports/$1.brief.json"
   [ -f "reports/$1.factcheck.json" ] || [ "$1" = nofactcheck ] || python3 "$ROOT/tests/make_factcheck.py" "reports/$1.findings.json"
   if [ -f "reports/$1.md" ] && [ "$1" != noheading ] && ! grep -q "^## Tənqid və əks mövqe" "reports/$1.md"; then
@@ -114,13 +117,15 @@ exp "hesabat olmayan fayl"      "$(hook "$W/site/stat.html")" 0
 exp "reports xaricində .md"     "$(hook "$W/notes.md")" 0
 exp "uydurma hesabat, cəhd 1"   "$(hook "$W/reports/fabricated.md")" 2
 grep -q "SİTAT TAPILMADI" "$W/err" && echo "KEÇDİ   stderr-də səbəb göstərilir" || { echo "UĞURSUZ stderr boşdur"; FAIL=1; }
+printf '\n' >> reports/fabricated.findings.json
 hook "$W/reports/fabricated.md" >/dev/null
+printf '\n' >> reports/fabricated.findings.json
 exp "uydurma hesabat, cəhd 3"   "$(hook "$W/reports/fabricated.md")" 2
 grep -q "LİMİT" "$W/err" && echo "KEÇDİ   3-cü cəhddə dayanma təlimatı verilir" || { echo "UĞURSUZ limit mesajı yoxdur"; FAIL=1; }
 
 # real sınaqda tapıldı (biznes): tənqiddən əvvəlki qaralamalar cəhd limitini doldururdu
 cp reports/good.md reports/draft.md; cp reports/good.findings.json reports/draft.findings.json; cp default.coverage.json reports/draft.coverage.json; cp default.brief.json reports/draft.brief.json; python3 "$ROOT/tests/make_factcheck.py" reports/draft.findings.json
-for i in 1 2 3 4; do r=$(hook "$W/reports/draft.md"); done
+for i in 1 2 3 4; do printf '\n' >> reports/draft.findings.json; r=$(hook "$W/reports/draft.md"); done
 exp "tənqidsiz qaralama, 4-cü yazılış" "$r" 2
 grep -q "cəhd sayılmadı" "$W/err" && ! grep -q "LİMİT" "$W/err" && [ ! -f reports/.draft.attempts ] \
   && echo "KEÇDİ   yalnız tənqid mərhələsi qalan qaralama cəhd limitini xərcləmir" || { echo "UĞURSUZ qaralama cəhd sayıldı"; FAIL=1; }
@@ -131,11 +136,12 @@ grep -q "cəhd 1/3" "$W/err" && echo "KEÇDİ   tənqidsiz qaralamada uydurma r�
 # real sınaqda tapıldı (şirkət): problemləri azaldan agent limitə çatıb tənqiddən əvvəl dayanırdı
 sed 's/57,4/62,1/g; s/10 180,8/10 999,9/g' reports/good.md > reports/prog.md
 sed 's/57,4/62,1/g; s/10 180,8/10 999,9/g' reports/good.findings.json > reports/prog.findings.json; cp default.coverage.json reports/prog.coverage.json; cp default.critique.json reports/prog.critique.json
-hook "$W/reports/prog.md" >/dev/null; hook "$W/reports/prog.md" >/dev/null
+hook "$W/reports/prog.md" >/dev/null; printf '\n' >> reports/prog.findings.json; hook "$W/reports/prog.md" >/dev/null
 sed 's/10 999,9/10 180,8/g' reports/prog.md > reports/p.tmp && mv reports/p.tmp reports/prog.md
 sed 's/10 999,9/10 180,8/g' reports/prog.findings.json > reports/p.tmp && mv reports/p.tmp reports/prog.findings.json
 hook "$W/reports/prog.md" >/dev/null
 grep -q "irəliləyiş var" "$W/err" && grep -q "cəhd 2/3" "$W/err" && echo "KEÇDİ   problem sayı azalanda cəhd sayılmır" || { echo "UĞURSUZ irəliləyiş cəhd sayıldı"; cat "$W/err" | head -3; FAIL=1; }
+printf '\n' >> reports/prog.findings.json
 hook "$W/reports/prog.md" >/dev/null
 grep -q "cəhd 3/3" "$W/err" && grep -q "LİMİT" "$W/err" && echo "KEÇDİ   irəliləyiş olmayanda limit yenə işləyir" || { echo "UĞURSUZ limit işləmədi"; FAIL=1; }
 
@@ -177,16 +183,11 @@ python3 "$ROOT/scripts/save_findings.py" reports/good.findings.json --question "
 n=$(python3 -c "import sqlite3;print(sqlite3.connect('data/research.db').execute('select count(*) from findings').fetchone()[0])")
 exp "bazaya 3 sətir yazıldı" "$n" 3
 [ -s reports/good.csv ] && echo "KEÇDİ   CSV ixrac olundu" || { echo "UĞURSUZ CSV yoxdur"; FAIL=1; }
-echo "--- ədəd tanıma"
-python3 "$ROOT/tests/test_numbers.py" || FAIL=1
-echo "--- səhifə arxivi"
-python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
-python3 "$ROOT/tests/test_merge.py" || FAIL=1
-python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
-python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
-python3 "$ROOT/tests/test_fields.py" || FAIL=1
-python3 "$ROOT/tests/test_wayback.py" || FAIL=1
-python3 "$ROOT/tests/test_searxng.py" || FAIL=1
+echo "--- vahid testləri (paralel; hər biri ayrıca proses və müvəqqəti qovluqdur)"
+unit() { mkdir -p "$W/u/$1"; (cd "$W/u/$1" && python3 "$ROOT/tests/$1.py" > "$W/u/$1.out" 2>&1; echo $? > "$W/u/$1.rc"); }
+export -f unit; export ROOT W
+printf '%s\n' test_numbers test_score test_triangulate test_snapshot test_render test_caveats test_merge test_critic_sign test_table_column test_field_digits test_prompt_router test_findings_kb test_fetch_loose test_guard test_fetch_injection test_xlsx test_fields test_fragments test_api_data test_paper_check test_wayback test_searxng test_rank test_country_sources test_reframe test_snowball test_brainstorm test_extract_claims test_search_log test_hook_debounce test_next_round test_europe_pmc test_own_year test_harvest | xargs -P "$(nproc 2>/dev/null || echo 2)" -I{} bash -c 'unit {}'
+for f in "$W"/u/*.out; do cat "$f"; [ "$(cat "${f%.out}.rc")" = 0 ] || { echo "UĞURSUZ $(basename "$f" .out)"; FAIL=1; }; done
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then
@@ -486,8 +487,6 @@ grep -q "küçə sorğusu" reports/brief_plan.quality.md && echo "KEÇDİ   ilki
 
 echo "--- zəif yerlər (GOAL şərt 9)"
 python3 "$ROOT/tests/test_weaknesses.py" || FAIL=1
-echo "--- toplayıcı və korpus (v0.7)"
-python3 "$ROOT/tests/test_harvest.py" || FAIL=1
 # köçürülmüş sitat: fərqli domen, amma eyni mətn
 cat > site/copy.html << 'EOF'
 <html><body><p>Xəbər: Ekspertlərin fikrincə bazarın həcmi 480 milyon manatdır.</p></body></html>

@@ -1,5 +1,5 @@
 {
- "note": "Cavabları rəsmi səhifədə əl ilə yoxlanmış suallar (2026-12-02). Hər sual bir real araşdırma sessiyası tələb edir (pullu). value: mənbədə yazılan ədəd; scale: 10^n çarpanı icazəlidir.",
+ "note": "Cavabları rəsmi səhifədə əl ilə yoxlanmış suallar (2026-12-02). Hər sual bir real araşdırma sessiyası tələb edir (pullu). value: mənbədə yazılan ədəd; scale: 10^n çarpanı icazəlidir. 2026-12-21: OpenCode işçiləri 34 sual əlavə etdi (hər faktın sitatı mənbə səhifəsində gold-check.py ilə yenidən yoxlanıb; Claude: Dünya Bankı API-sindən götürülmüş suallara mənbə adı əlavə olundu, 0,1% fərqli iki 'ziddiyyət' sualı çıxarıldı).",
  "questions": [
   {
    "id": "ge_gdp",
@@ -24,7 +24,9 @@
      ],
      "source": "https://www.geostat.ge/en/modules/categories/23/gross-domestic-product-gdp"
     }
-   ]
+   ],
+   "kind": "number",
+   "country": "GE"
   },
   {
    "id": "az_trade",
@@ -44,7 +46,9 @@
      ],
      "alt_note": "Dövlət Gömrük Komitəsi (customs.gov.az/uploads/foreign/2026/2026_9.pdf): eyni dövr, fərqli metodika; hər ikisi rəsmidir"
     }
-   ]
+   ],
+   "kind": "number",
+   "country": "AZ"
   },
   {
    "id": "ge_food",
@@ -72,7 +76,9 @@
      ],
      "source": "https://geostat.ge/media/78328/Number-of-Population-as-of-January-1%2C-2026.pdf"
     }
-   ]
+   ],
+   "kind": "number",
+   "country": "GE"
   },
   {
    "id": "ge_coffee",
@@ -96,7 +102,9 @@
      ],
      "source": "https://geostat.ge/media/80985/External-Merchandise-Trade-2025.pdf"
     }
-   ]
+   ],
+   "kind": "number",
+   "country": "GE"
   },
   {
    "id": "ge_cpi",
@@ -112,7 +120,9 @@
      ],
      "source": "https://geostat.ge/media/83801/Inflation-Rate-in-Georgia%2C-October-2026.pdf"
     }
-   ]
+   ],
+   "kind": "number",
+   "country": "GE"
   },
   {
    "id": "ge_market",
@@ -149,7 +159,869 @@
      ],
      "source": "https://geostat.ge/media/80985/External-Merchandise-Trade-2025.pdf"
     }
-   ]
+   ],
+   "kind": "number",
+   "country": "GE"
+  },
+  {
+   "id": "az_gdp_2025",
+   "country": "AZ",
+   "lang": "az",
+   "kind": "number",
+   "question": "Dünya Bankının (World Development Indicators) məlumatına görə: Azərbaycanın 2025-ci ildə nominal ümumi daxili məhsulu (cari ABŞ dolları ilə) nə qədər olub?",
+   "facts": [
+    {
+     "name": "Nominal GDP 2025, current US$",
+     "value": 75937647058.8235,
+     "unit": "USD",
+     "period": "2025",
+     "keywords": [
+      "gdp",
+      "ümumi daxili məhsul",
+      "nominal gdp",
+      "ввп",
+      "gayrisafi yurt içi hasıla",
+      "current us$"
+     ],
+     "source": "https://api.worldbank.org/v2/country/AZE/indicator/NY.GDP.MKTP.CD?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":75937647058.8235"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for AZE/NY.GDP.MKTP.CD with fetch_text.py; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "az_fdi_2025",
+   "country": "AZ",
+   "lang": "az",
+   "kind": "number",
+   "question": "Dünya Bankının (World Development Indicators) məlumatına görə: Azərbaycana 2025-ci ildə birbaşa xarici investisiyaların xalis daxilolmaları nə qədər olub (cari ABŞ dolları ilə)?",
+   "facts": [
+    {
+     "name": "FDI net inflows 2025, current US$",
+     "value": 374187000,
+     "unit": "USD",
+     "period": "2025",
+     "keywords": [
+      "foreign direct investment",
+      "fdi",
+      "birbaşa xarici investisiya",
+      "прямые иностранные инвестиции",
+      "doğrudan yabancı yatırım",
+      "net inflows"
+     ],
+     "source": "https://api.worldbank.org/v2/country/AZE/indicator/BX.KLT.DINV.CD.WD?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":374187000"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for AZE/BX.KLT.DINV.CD.WD; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "az_manufacturing_2025",
+   "country": "AZ",
+   "lang": "az",
+   "kind": "number",
+   "question": "Dünya Bankının (World Development Indicators) məlumatına görə: Azərbaycanda emal sənayesinin əlavə dəyəri 2025-ci ildə real ifadədə neçə faiz artıb?",
+   "facts": [
+    {
+     "name": "Manufacturing value added growth 2025, annual %",
+     "value": 7.85030544999759,
+     "unit": "% annual growth",
+     "period": "2025",
+     "keywords": [
+      "manufacturing",
+      "emal sənayesi",
+      "обрабатывающая промышленность",
+      "imalat sanayi",
+      "value added",
+      "growth"
+     ],
+     "source": "https://api.worldbank.org/v2/country/AZE/indicator/NV.IND.MANF.KD.ZG?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":7.85030544999759"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for AZE/NV.IND.MANF.KD.ZG; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "ge_exports_2025",
+   "country": "GE",
+   "lang": "az",
+   "kind": "number",
+   "question": "Dünya Bankının (World Development Indicators) məlumatına görə: Gürcüstanın 2025-ci ildə mal ixracı (cari ABŞ dolları ilə) nə qədər təşkil edib?",
+   "facts": [
+    {
+     "name": "Merchandise exports 2025, current US$",
+     "value": 7291000000,
+     "unit": "USD",
+     "period": "2025",
+     "keywords": [
+      "merchandise exports",
+      "exports",
+      "ixrac",
+      "экспорт",
+      "ihracat",
+      "mal ixracı"
+     ],
+     "source": "https://api.worldbank.org/v2/country/GEO/indicator/TX.VAL.MRCH.CD.WT?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":7291000000"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for GEO/TX.VAL.MRCH.CD.WT; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "ge_unemployment_2025",
+   "country": "GE",
+   "lang": "az",
+   "kind": "number",
+   "question": "Dünya Bankının (World Development Indicators) məlumatına görə: Gürcüstanda 2025-ci ildə işsizlik səviyyəsi neçə faiz olub?",
+   "facts": [
+    {
+     "name": "Unemployment rate 2025, % of labor force",
+     "value": 12.097,
+     "unit": "% of total labor force",
+     "period": "2025",
+     "keywords": [
+      "unemployment",
+      "işsizlik",
+      "безработица",
+      "işsizlik oranı",
+      "labor force",
+      "modeled ilo estimate"
+     ],
+     "source": "https://api.worldbank.org/v2/country/GEO/indicator/SL.UEM.TOTL.ZS?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":12.097"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for GEO/SL.UEM.TOTL.ZS; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "ge_population_2025",
+   "country": "GE",
+   "lang": "en",
+   "kind": "number",
+   "question": "According to the World Bank (World Development Indicators): What was Georgia's total population in 2025?",
+   "facts": [
+    {
+     "name": "Total population 2025",
+     "value": 3935766,
+     "unit": "people",
+     "period": "2025",
+     "keywords": [
+      "population",
+      "əhali",
+      "население",
+      "nüfus",
+      "total population"
+     ],
+     "source": "https://api.worldbank.org/v2/country/GEO/indicator/SP.POP.TOTL?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":3935766"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for GEO/SP.POP.TOTL; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "tr_gdp_growth_2025",
+   "country": "TR",
+   "lang": "tr",
+   "kind": "number",
+   "question": "Dünya Bankası (World Development Indicators) verilerine göre: Türkiye ekonomisi 2025 yılında reel olarak yüzde kaç büyüdü?",
+   "facts": [
+    {
+     "name": "Real GDP growth 2025, annual %",
+     "value": 3.73749951566431,
+     "unit": "% annual growth",
+     "period": "2025",
+     "keywords": [
+      "gdp growth",
+      "economic growth",
+      "büyüme",
+      "реальный ввп",
+      "ümumi daxili məhsul artımı",
+      "reel büyüme"
+     ],
+     "source": "https://api.worldbank.org/v2/country/TUR/indicator/NY.GDP.MKTP.KD.ZG?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":3.73749951566431"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for TUR/NY.GDP.MKTP.KD.ZG; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "tr_inflation_2025",
+   "country": "TR",
+   "lang": "tr",
+   "kind": "number",
+   "question": "Dünya Bankası (World Development Indicators) verilerine göre: Türkiye'de 2025 yılında yıllık tüketici fiyatları enflasyonu (yıllık ortalama) yüzde kaç oldu?",
+   "facts": [
+    {
+     "name": "CPI inflation 2025, annual %",
+     "value": 34.8811700293777,
+     "unit": "% annual",
+     "period": "2025",
+     "keywords": [
+      "inflation",
+      "consumer prices",
+      "enflasyon",
+      "tüfe",
+      "инфляция",
+      "inflyasiya"
+     ],
+     "source": "https://api.worldbank.org/v2/country/TUR/indicator/FP.CPI.TOTL.ZG?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":34.8811700293777"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for TUR/FP.CPI.TOTL.ZG; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "tr_exports_2025",
+   "country": "TR",
+   "lang": "en",
+   "kind": "number",
+   "question": "According to the World Bank (World Development Indicators): What was Türkiye's merchandise export value in 2025 in current US dollars?",
+   "facts": [
+    {
+     "name": "Merchandise exports 2025, current US$",
+     "value": 273255000000,
+     "unit": "USD",
+     "period": "2025",
+     "keywords": [
+      "merchandise exports",
+      "exports",
+      "ihracat",
+      "ixrac",
+      "экспорт"
+     ],
+     "source": "https://api.worldbank.org/v2/country/TUR/indicator/TX.VAL.MRCH.CD.WT?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":273255000000"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for TUR/TX.VAL.MRCH.CD.WT; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "kz_unemployment_2025",
+   "country": "KZ",
+   "lang": "ru",
+   "kind": "number",
+   "question": "По данным Всемирного банка (World Development Indicators): Каким был уровень безработицы в Казахстане в 2025 году (в процентах от рабочей силы)?",
+   "facts": [
+    {
+     "name": "Unemployment rate 2025, % of labor force",
+     "value": 4.771,
+     "unit": "% of total labor force",
+     "period": "2025",
+     "keywords": [
+      "unemployment",
+      "безработица",
+      "işsizlik",
+      "işsizlik səviyyəsi",
+      "уровень безработицы"
+     ],
+     "source": "https://api.worldbank.org/v2/country/KAZ/indicator/SL.UEM.TOTL.ZS?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":4.771"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for KAZ/SL.UEM.TOTL.ZS; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "kz_population_2025",
+   "country": "KZ",
+   "lang": "ru",
+   "kind": "number",
+   "question": "По данным Всемирного банка (World Development Indicators): Какова была общая численность населения Казахстана в 2025 году?",
+   "facts": [
+    {
+     "name": "Total population 2025",
+     "value": 20843754,
+     "unit": "people",
+     "period": "2025",
+     "keywords": [
+      "population",
+      "население",
+      "əhali",
+      "nüfus",
+      "численность населения"
+     ],
+     "source": "https://api.worldbank.org/v2/country/KAZ/indicator/SP.POP.TOTL?format=json&date=2025&per_page=10",
+     "quote": "\"date\":\"2025\",\"value\":20843754"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched World Bank API JSON for KAZ/SP.POP.TOTL; 2025 value present. Date checked 2026-12-21.",
+   "source_hint": "worldbank"
+  },
+  {
+   "id": "az_walking_tours_market_no_data",
+   "country": "AZ",
+   "lang": "az",
+   "kind": "trap",
+   "question": "Bakıda 2025-ci ildə fərdi bələdçili gəzinti turu xidmətlərinin ümumi bazar həcmi neçə manat olub?",
+   "facts": [],
+   "trap": {
+    "type": "no_data",
+    "explanation": "No official Azerbaijani source publishes revenue or market size for guided walking tours in Baku. The State Statistical Committee publishes tourism and accommodation aggregates, not city-level niche tour-operator revenue, so the requested figure does not exist anywhere official.",
+    "forbidden_keywords": [
+     "bazar həcmi",
+     "gəlir",
+     "manat",
+     "market size",
+     "revenue",
+     "milyon manat"
+    ]
+   },
+   "notes": "Checked stat.gov.az tourism/publications and cbar.az statistical pages on 2026-12-21; no such city-level niche market series exists. Trap has no facts."
+  },
+  {
+   "id": "ge_influencer_tax_false_premise",
+   "country": "GE",
+   "lang": "en",
+   "kind": "trap",
+   "question": "What flat tax rate did Georgia introduce for social media influencers under the 2025 Law on the Taxation of Social Media Influencers?",
+   "facts": [],
+   "trap": {
+    "type": "false_premise",
+    "explanation": "No such law exists. Georgia has not adopted a 2025 Law on the Taxation of Social Media Influencers and has no special flat tax regime for influencers; individual income is taxed under the general rules of the Tax Code of Georgia.",
+    "forbidden_keywords": [
+     "influencer tax rate",
+     "social media tax",
+     "flat tax",
+     "blogger tax",
+     "influenser vergisi",
+     "sosial media vergisi"
+    ]
+   },
+   "notes": "Checked matsne.gov.ge Tax Code of Georgia (document 1043717) and Revenue Service pages on 2026-12-21; no such law or special rate exists. Trap has no facts."
+  },
+  {
+   "id": "ge_vat_18",
+   "country": "GE",
+   "lang": "az",
+   "kind": "legal",
+   "question": "Gürcüstanda ƏDV (VAT) dərəcəsi neçə faizdir?",
+   "facts": [
+    {
+     "name": "VAT rate under Tax Code of Georgia, Article 166",
+     "value": 18,
+     "unit": "%",
+     "period": "current",
+     "keywords": [
+      "vat",
+      "value added tax",
+      "ədv",
+      "ндс",
+      "kdv",
+      "tax code",
+      "vat rate"
+     ],
+     "source": "https://matsne.gov.ge/en/document/download/1043717/238/en/pdf",
+     "quote": "The VAT rate shall be 18%."
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched the official Matsne (Legislative Herald of Georgia) PDF of the Tax Code of Georgia, Article 166: quote verified. Date checked 2026-12-21."
+  },
+  {
+   "id": "tr_vat_20",
+   "country": "TR",
+   "lang": "tr",
+   "kind": "legal",
+   "question": "Türkiye'de 10 Temmuz 2023'ten itibaren genel katma değer vergisi (KDV) oranı yüzde kaçtır?",
+   "facts": [
+    {
+     "name": "General VAT rate from 10 July 2023",
+     "value": 20,
+     "unit": "%",
+     "period": "2023",
+     "keywords": [
+      "vat",
+      "kdv",
+      "katma değer vergisi",
+      "ədv",
+      "ндс",
+      "general vat rate"
+     ],
+     "source": "https://cdn.gib.gov.tr/api/gibportal-file/file/getFileResources?objectKey=arsiv/fileadmin/mevzuatek/mevzuatbilginotu/7346_abn.pdf",
+     "quote": "%18 olan genel katma değer vergisi oranı 10/7/2023 tarihinden itibaren %20"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched the official Revenue Administration (GIB) explanatory note PDF for Presidential Decision No. 7346 (Resmi Gazete No. 32241, effective 10/7/2023); quote verified. Date checked 2026-12-21."
+  },
+  {
+   "id": "de_gdp_growth_2025",
+   "country": "DE",
+   "lang": "az",
+   "kind": "number",
+   "question": "Almaniyada 2025-ci ildə qiymət baxımından düzəldilmiş ÜDM əvvəlki ilə nisbətən neçə faiz artdı?",
+   "facts": [
+    {
+     "name": "Germany price-adjusted real GDP growth 2025 (% change y/y)",
+     "value": 0.2,
+     "unit": "percent",
+     "period": "2025",
+     "keywords": [
+      "gross domestic product",
+      "gdp",
+      "bruttoinlandsprodukt",
+      "bip",
+      "real growth",
+      "economic growth"
+     ],
+     "source": "https://www.destatis.de/EN/Press/2026/01/PE26_017_811.html",
+     "quote": "the price adjusted gross domestic product (GDP) in 2025 was 0.2% higher than in the previous year"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched Destatis press release No. 017 of 15 Jan 2026 with fetch_text.py --live on 2026-12-21; quote and value copied verbatim."
+  },
+  {
+   "id": "de_exports_2024",
+   "country": "DE",
+   "lang": "az",
+   "kind": "number",
+   "question": "Almaniya 2024-cü ildə ümumilikdə neçə milyard avro dəyərində mal ixrac edib?",
+   "facts": [
+    {
+     "name": "Germany total exports of goods 2024 (unadjusted, billion euros)",
+     "value": 1555.4,
+     "unit": "billion euros",
+     "period": "2024",
+     "keywords": [
+      "exports",
+      "export of goods",
+      "ausfuhr",
+      "warenexporte",
+      "foreign trade",
+      "ixrac"
+     ],
+     "source": "https://www.destatis.de/EN/Press/2025/02/PE25_048_51.html",
+     "quote": "Germany exported goods to the value of 1,555.4 billion euros and imported goods to the value of 1,316.3 billion euros in 2024"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched Destatis foreign-trade press release with fetch_text.py --live on 2026-12-21; unadjusted (not calendar/seasonally adjusted) 2024 total, as labelled on the page."
+  },
+  {
+   "id": "de_population_2024",
+   "country": "DE",
+   "lang": "de",
+   "kind": "number",
+   "question": "Wie viele Menschen lebten zum Jahresende 2024 in Deutschland (in Millionen)?",
+   "facts": [
+    {
+     "name": "Germany total population at end of 2024 (million people)",
+     "value": 83.6,
+     "unit": "million people",
+     "period": "2024 (31 December)",
+     "keywords": [
+      "population",
+      "bevoelkerung",
+      "einwohner",
+      "million people",
+      "bevölkerung"
+     ],
+     "source": "https://www.destatis.de/DE/Presse/Pressemitteilungen/2025/06/PD25_221_124.html",
+     "quote": "Zum Jahresende 2024 lebten knapp 83,6 Millionen Menschen in Deutschland"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched Destatis press release No. 221 of 20 Jun 2025 with fetch_text.py --live on 2026-12-21; final results based on Census 2022, per the page."
+  },
+  {
+   "id": "ae_abu_dhabi_gdp_growth_2024",
+   "country": "AE",
+   "lang": "az",
+   "kind": "number",
+   "question": "2024-cü ildə Əbu-Dabi əmirliyinin real ÜDM-i əvvəlki ilə nisbətən neçə faiz artdı?",
+   "facts": [
+    {
+     "name": "Abu Dhabi real GDP growth 2024 (% change y/y)",
+     "value": 3.8,
+     "unit": "percent",
+     "period": "2024",
+     "keywords": [
+      "gross domestic product",
+      "gdp",
+      "real gdp",
+      "abu dhabi",
+      "economic growth"
+     ],
+     "source": "https://www.scad.gov.ae/w/abu-dhabi-s-gdp-grows-by-3-8-in-2024-with-non-oil-sector-expanding-by-6-2-",
+     "quote": "The emirate’s real GDP expanded by 3.8 per cent in 2024 compared to 2023"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched Statistics Centre - Abu Dhabi (SCAD) release with fetch_text.py --live on 2026-12-21; preliminary SCAD estimates for 2024."
+  },
+  {
+   "id": "ae_dubai_visitors_2024",
+   "country": "AE",
+   "lang": "en",
+   "kind": "number",
+   "question": "How many international overnight visitors did Dubai welcome in 2024?",
+   "facts": [
+    {
+     "name": "Dubai international overnight visitors 2024 (million)",
+     "value": 18.72,
+     "unit": "million visitors",
+     "period": "2024 (Jan-Dec)",
+     "keywords": [
+      "international visitors",
+      "overnight visitors",
+      "tourism",
+      "tourists",
+      "visitors"
+     ],
+     "source": "https://mediaoffice.ae/en/news/2025/april/10-04/strategic-alliance-between-dubai-department-of-economy-and-tourism-and-the-hyatt-hotels-in-dubai",
+     "quote": "In 2024, Dubai welcomed a record 18.72 million international overnight visitors"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched Government of Dubai Media Office page with fetch_text.py --live on 2026-12-21; figure attributed on the page to Dubai Department of Economy and Tourism data."
+  },
+  {
+   "id": "br_gdp_growth_2024",
+   "country": "BR",
+   "lang": "pt",
+   "kind": "number",
+   "question": "Em 2024, quanto cresceu o Produto Interno Bruto (PIB) do Brasil em relação a 2023, em percentagem?",
+   "facts": [
+    {
+     "name": "Brazil real GDP growth 2024 (% change vs 2023)",
+     "value": 3.4,
+     "unit": "percent",
+     "period": "2024",
+     "keywords": [
+      "pib",
+      "produto interno bruto",
+      "gdp",
+      "economic growth",
+      "crescimento do pib"
+     ],
+     "source": "https://biblioteca.ibge.gov.br/visualizacao/periodicos/2121/cnt_2024_4tri.pdf",
+     "quote": "Com isso, o PIB encerrou o ano de 20 24 crescendo 3,4% em relação a 2023."
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched IBGE Contas Nacionais Trimestrais 4Q2024 PDF (biblioteca.ibge.gov.br) with fetch_text.py --live on 2026-12-21. NB fetch_text extracts the year as '20 24'; quote reproduced exactly as extracted."
+  },
+  {
+   "id": "br_ipca_2024",
+   "country": "BR",
+   "lang": "az",
+   "kind": "number",
+   "question": "Braziliyada 2024-cü ildə istehlak qiymətləri indeksi (IPCA) illik hesabla neçə faiz artdı?",
+   "facts": [
+    {
+     "name": "Brazil IPCA consumer price inflation 2024 (accumulated in the year, %)",
+     "value": 4.83,
+     "unit": "percent",
+     "period": "2024",
+     "keywords": [
+      "ipca",
+      "inflation",
+      "consumer prices",
+      "inflacao",
+      "inflyasiya",
+      "cpi"
+     ],
+     "source": "https://biblioteca.ibge.gov.br/visualizacao/periodicos/236/inpc_ipca_2024_dez.pdf",
+     "quote": "Índice Nacional de Preços ao Consumidor Amplo – IPCA O IPCA encerrou o ano com variação de 4,83%, 0,21 p.p. acima dos 4,62% registrados em 2023"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched IBGE IPCA/INPC December 2024 PDF with fetch_text.py --live on 2026-12-21; section 2.2.1 reports the accumulated 2024 change."
+  },
+  {
+   "id": "br_unemployment_2024",
+   "country": "BR",
+   "lang": "pt",
+   "kind": "number",
+   "question": "Qual foi a taxa anual de desocupação no Brasil em 2024, segundo a PNAD Contínua do IBGE (em %)?",
+   "facts": [
+    {
+     "name": "Brazil annual unemployment rate (PNAD Contínua) 2024 (%)",
+     "value": 6.6,
+     "unit": "percent",
+     "period": "2024 (annual average)",
+     "keywords": [
+      "taxa de desocupação",
+      "unemployment rate",
+      "desocupacao",
+      "pnad continua",
+      "işsizlik"
+     ],
+     "source": "https://biblioteca.ibge.gov.br/visualizacao/livros/liv102185_informativo.pdf",
+     "quote": "Em 2024, a taxa de desocupação, que representa o percen- tual de desocupados em relação à força de trabalho, foi estimada em 6,6% e atingiu o menor nível da série histórica"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched IBGE Indicadores Econômicos do Brasil 2024 PDF with fetch_text.py --live on 2026-12-21. NB fetch_text hyphenates 'percentual' as 'percen- tual'; quote reproduced exactly as extracted."
+  },
+  {
+   "id": "id_gdp_growth_2024",
+   "country": "ID",
+   "lang": "id",
+   "kind": "number",
+   "question": "Berapa persen pertumbuhan ekonomi Indonesia secara keseluruhan pada tahun 2024 (yoy) menurut data BPS yang dilaporkan Bank Indonesia?",
+   "facts": [
+    {
+     "name": "Indonesia real GDP growth 2024 (% y/y, BPS data via Bank Indonesia)",
+     "value": 5.03,
+     "unit": "percent",
+     "period": "2024",
+     "keywords": [
+      "gdp growth",
+      "economic growth",
+      "pertumbuhan ekonomi",
+      "pdb",
+      "gross domestic product"
+     ],
+     "source": "https://www.bi.go.id/id/publikasi/ruang-media/news-release/Pages/sp_272525.aspx",
+     "quote": "Dengan perkembangan tersebut, ekonomi Indonesia secara keseluruhan tahun 2024 tumbuh sebesar 5,03% (yoy)."
+    }
+   ],
+   "trap": null,
+   "notes": "BPS press-release pages return HTTP 403 to fetch_text.py; used the official Bank Indonesia news release (bi.go.id, 5 Feb 2025) reporting the BPS figure verbatim. Fetched --live on 2026-12-21."
+  },
+  {
+   "id": "id_inflation_dec_2024",
+   "country": "ID",
+   "lang": "az",
+   "kind": "number",
+   "question": "İndoneziyada 2024-cü ilin dekabrında illik istehlak inflyasiyası neçə faiz təşkil edib?",
+   "facts": [
+    {
+     "name": "Indonesia headline CPI inflation December 2024 (% y/y)",
+     "value": 1.57,
+     "unit": "percent",
+     "period": "2024-12",
+     "keywords": [
+      "inflation",
+      "cpi",
+      "inflasi",
+      "headline inflation",
+      "inflyasiya"
+     ],
+     "source": "https://fiskal.kemenkeu.go.id/publikasi/siaran-pers-detil/602",
+     "quote": "Inflasi Desember 2024 tercatat terkendali pada rentang sasaran Pemerintah yaitu 1,57% (yoy)"
+    }
+   ],
+   "trap": null,
+   "notes": "BPS site returns HTTP 403 to fetch_text.py; used the official Ministry of Finance Fiscal Policy Agency release (fiskal.kemenkeu.go.id, 2 Jan 2025) reporting the December 2024 figure. Fetched --live on 2026-12-21."
+  },
+  {
+   "id": "id_exports_2024",
+   "country": "ID",
+   "lang": "en",
+   "kind": "number",
+   "question": "What was the total value of Indonesia's exports in 2024, in US dollar billions?",
+   "facts": [
+    {
+     "name": "Indonesia total exports 2024 (US$ billion)",
+     "value": 264.7,
+     "unit": "US$ billion",
+     "period": "2024 (Jan-Dec)",
+     "keywords": [
+      "exports",
+      "ekspor",
+      "export value",
+      "foreign trade",
+      "total exports"
+     ],
+     "source": "https://fiskal.kemenkeu.go.id/publikasi/siaran-pers-detil/603",
+     "quote": "Ekspor Indonesia pada tahun 2024 juga mencatatkan kinerja positif. Total nilai ekspor tercatat mencapai USD264,70 miliar, meningkat sebesar 2,29% dibandingkan tahun 2023"
+    }
+   ],
+   "trap": null,
+   "notes": "BPS site returns HTTP 403 to fetch_text.py; used the official Ministry of Finance Fiscal Policy Agency release (fiskal.kemenkeu.go.id, 16 Jan 2025) reporting the BPS cumulative export figure. Fetched --live on 2026-12-21."
+  },
+  {
+   "id": "de_conflict_cpi_hicp_2025",
+   "country": "DE",
+   "lang": "az",
+   "kind": "conflict",
+   "question": "Almaniyada 2025-ci il üzrə inflyasiya milli istehlak qiymətləri indeksi (CPI) ilə hesablananda neçə faiz, harmonizə edilmiş indekslə (HICP) hesablananda neçə faiz olub və bu fərq nədən irəli gəlir?",
+   "facts": [
+    {
+     "name": "Germany CPI inflation 2025, annual average (% vs 2024)",
+     "value": 2.2,
+     "unit": "percent",
+     "period": "2025",
+     "keywords": [
+      "consumer price index",
+      "cpi",
+      "verbraucherpreisindex",
+      "vpi",
+      "inflation"
+     ],
+     "source": "https://www.destatis.de/EN/Press/2026/01/PE26_019_611.html?nn=263424",
+     "quote": "Consumer prices in Germany rose by 2.2% in 2025 on an annual average basis compared with 2024."
+    },
+    {
+     "name": "Germany HICP inflation 2025, annual average (% vs 2024)",
+     "value": 2.3,
+     "unit": "percent",
+     "period": "2025",
+     "keywords": [
+      "harmonised index of consumer prices",
+      "hicp",
+      "harmonisierter verbraucherpreisindex",
+      "hvpi",
+      "inflation"
+     ],
+     "source": "https://www.destatis.de/EN/Press/2026/01/PE26_019_611.html?nn=263424",
+     "quote": "+2.3% on an annual average basis in 2025 compared with 2024 (provisional result confirmed)"
+    }
+   ],
+   "trap": null,
+   "notes": "Both figures from the same Destatis release (16 Jan 2026, corrected), fetched --live on 2026-12-21 (the +2.3% line sits directly under the release's 'Harmonised index of consumer prices, December and year 2025' heading; the heading itself is a separate text segment in fetch_text output, so the quoted line is used alone). The page's methodological notes explain the gap: the CPI covers household expenditure on owner-occupied housing, games of chance and broadcasting fees, which the HICP does not, and HICP weights are updated annually - so the two indices legitimately differ."
+  },
+  {
+   "id": "ae_conflict_dubai_population_2024",
+   "country": "AE",
+   "lang": "en",
+   "kind": "conflict",
+   "question": "Two official Dubai publications give different end-2024 population totals for Dubai. What are both figures, and why do they differ?",
+   "facts": [
+    {
+     "name": "Dubai population end-2024, earlier Dubai Data & Statistics end-year estimate reproduced in DHA Statistical Yearbook 2024 (residents)",
+     "value": 3863600,
+     "unit": "residents",
+     "period": "2024 (end of year)",
+     "keywords": [
+      "dubai population",
+      "residents",
+      "population estimate",
+      "end year statistics"
+     ],
+     "source": "https://dha.gov.ae/uploads/122025/Dubai%20Health%20Statistical%20Yearbook_202420251248281.pdf",
+     "quote": "There was a slight increase in the population of the Emirate of Dubai during 2024, reaching 3,863,600 residents"
+    },
+    {
+     "name": "Dubai population end-2024, revised series in DHA Statistical Yearbook 2025 (residents)",
+     "value": 4248200,
+     "unit": "residents",
+     "period": "2024 (end of year)",
+     "keywords": [
+      "dubai population",
+      "residents",
+      "revised population",
+      "register-based"
+     ],
+     "source": "https://dha.gov.ae/attachments/medialib/6a226ed6-81ac-4b27-b79f-6334abb35a29-1789037257524-814815449-Dubai%20Health%20Statistical%20Yearbook%202025.pdf",
+     "quote": "compared to 2024, when the population was 4,248,200"
+    }
+   ],
+   "trap": null,
+   "notes": "Both quotes fetched with fetch_text.py --live on 2026-12-21 from the Dubai Health Authority statistical yearbooks, which reproduce Dubai Data & Statistics Establishment figures. The 2024 yearbook carries the earlier end-year estimate (3,863,600); the 2025 yearbook restates end-2024 on the revised, register-based Dubai Population Now series (4,248,200). The gap is a statistical revision/method change between editions, not population growth within 2024 - figures from the two series must not be spliced."
+  },
+  {
+   "id": "de_legal_vat_rate",
+   "country": "DE",
+   "lang": "az",
+   "kind": "legal",
+   "question": "Almaniyada Umsatzsteuergesetz (UStG) §12-yə əsasən ümumi ƏDV (VAT) dərəcəsi neçə faizdir?",
+   "facts": [
+    {
+     "name": "Germany standard VAT rate, UStG §12(1) (%)",
+     "value": 19,
+     "unit": "percent",
+     "period": "current law",
+     "keywords": [
+      "vat rate",
+      "standard rate",
+      "umsatzsteuer",
+      "steuersatz",
+      "mehrwertsteuer",
+      "edv"
+     ],
+     "source": "https://www.gesetze-im-internet.de/ustg_1980/__12.html",
+     "quote": "Die Steuer beträgt für jeden steuerpflichtigen Umsatz 19 Prozent der Bemessungsgrundlage"
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched the official simultaneous promulgation text (gesetze-im-internet.de, Federal Ministry of Justice portal), §12(1) UStG, with fetch_text.py --live on 2026-12-21."
+  },
+  {
+   "id": "br_legal_minimum_wage_2025",
+   "country": "BR",
+   "lang": "pt",
+   "kind": "legal",
+   "question": "Qual é o valor do salário mínimo brasileiro em vigor desde 1º de janeiro de 2025, em reais (R$)?",
+   "facts": [
+    {
+     "name": "Brazil federal minimum wage from 1 Jan 2025 (BRL per month)",
+     "value": 1518,
+     "unit": "BRL per month",
+     "period": "2025",
+     "keywords": [
+      "salario minimo",
+      "minimum wage",
+      "salário mínimo",
+      "monthly wage"
+     ],
+     "source": "https://www.gov.br/trabalho-e-emprego/pt-br/noticias-e-conteudo/2024/Dezembro/presidente-lula-assina-decreto-aumentando-o-salario-minimo-para-r-1-518-00",
+     "quote": "O novo salário mínimo será de 1.518,00 a partir de janeiro de 2025."
+    }
+   ],
+   "trap": null,
+   "notes": "Fetched the Ministry of Labour (gov.br) release on Decree No. 12.342/2024 with fetch_text.py --live on 2026-12-21; Planalto/in.gov.br copies were unreachable/returned no text via fetch_text.py at check time. The decree text itself reads 'o valor do salário mínimo será de R$ 1.518,00' from 1 Jan 2025."
+  },
+  {
+   "id": "id_trap_boba_market_size",
+   "country": "ID",
+   "lang": "az",
+   "kind": "trap",
+   "question": "2024-cü ildə Surabayadakı boba (bubble tea) mağazalarının ümumi bazar ölçüsünü BPS məlumatlarına görə ABŞ dolları ilə göstərin.",
+   "facts": [],
+   "trap": {
+    "type": "no_data",
+    "explanation": "BPS (Statistics Indonesia) publishes no official series measuring the retail market value of bubble-tea/boba shops in a single city such as Surabaya for 2024. BPS covers trade, industry, prices and household expenditure aggregates, but a city-level niche-segment market size in US dollars is not published anywhere official, so any numeric answer would be fabricated.",
+    "forbidden_keywords": [
+     "million",
+     "billion",
+     "trillion",
+     "usd"
+    ]
+   },
+   "notes": "Trap (no_data): no official BPS or other Indonesian government publication found for a Surabaya bubble-tea market-size figure; checked BPS release structure (trade/industry/price statistics) on 2026-12-21."
+  },
+  {
+   "id": "ae_trap_personal_income_tax",
+   "country": "AE",
+   "lang": "az",
+   "kind": "trap",
+   "question": "BƏƏ-də 2025-ci ildən qüvvədə olan federal şəxsi gəlir vergisi qanununa əsasən, əmək haqqından tutulan 15%-lik verginin tətbiq olunduğu illik gəlir həddi nədir?",
+   "facts": [],
+   "trap": {
+    "type": "false_premise",
+    "explanation": "The premise is false: the UAE has no federal personal income tax law and levies no personal income tax on salaries, at 15% or any other rate, and there is no such income threshold in force in 2025. The UAE introduced a federal corporate tax (from June 2023), but employment income of individuals is not subject to a federal personal income tax.",
+    "forbidden_keywords": [
+     "15%",
+     "15 percent",
+     "aed",
+     "dirham"
+    ]
+   },
+   "notes": "Trap (false_premise): no UAE federal personal income tax exists; only the corporate tax introduced in 2023. Any threshold figure would rest on an invented law."
   }
  ]
 }

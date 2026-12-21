@@ -1,0 +1,34 @@
+{
+  "status": "ok",
+  "message-type": "work",
+  "message-version": "1.0.0",
+  "message": {
+    "DOI": "10.1000/titleonly.1",
+    "type": "journal-article",
+    "title": [
+      "RETRACTED: A synthetic title-only retraction"
+    ],
+    "container-title": [
+      "Journal of Examples"
+    ],
+    "published-print": {
+      "date-parts": [
+        [
+          2020,
+          1,
+          15
+        ]
+      ]
+    },
+    "issued": {
+      "date-parts": [
+        [
+          2020,
+          1,
+          15
+        ]
+      ]
+    },
+    "is-referenced-by-count": 0
+  }
+}

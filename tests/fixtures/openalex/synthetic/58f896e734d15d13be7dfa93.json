@@ -1,0 +1,37 @@
+{
+ "meta": {
+  "count": 1
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W100",
+   "doi": "https://doi.org/10.5555/seed",
+   "display_name": "Seed Review",
+   "publication_year": 2015,
+   "type": "review",
+   "cited_by_count": 999,
+   "is_retracted": false,
+   "referenced_works": [
+    "https://openalex.org/W101",
+    "https://openalex.org/W102",
+    "https://openalex.org/W103",
+    "https://openalex.org/W104",
+    "https://openalex.org/W105",
+    "https://openalex.org/W201"
+   ],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Seed Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  }
+ ]
+}

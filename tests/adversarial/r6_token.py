@@ -14,13 +14,17 @@ E1 = {"id": "e1", "indicator": "Onlayn satış", "type": "estimate", "value": "7
 BASE = [F1, F2, E1]
 def src_doc(body, rows=None):
     rows = rows or [["Dövriyyə", "{{f:d1}} mlrd manat", L]]
-    return md(body, rows)
+    return md(body, rows) + HYP_SECTION + ANGLES_SECTION
 def TK(name, body, findings=BASE, rows=None, md_edit=None, note="", cov=COV):
+    findings = ensure_angle_findings(findings)
     src = src_doc(body, rows)
-    out, errs = V.render_src(src, findings, cov)
+    fid = next((f.get("id") for f in findings if isinstance(f, dict) and f.get("id") and f.get("type") in ("fact", "estimate")), "d1")
+    hyp = minimal_hypotheses(fid)
+    ang = minimal_angles(findings)
+    out, errs = V.render_src(src, findings, cov, hyp, ang)
     if md_edit:
         out = md_edit(out)
-    run(name, out, findings, cov=cov, extra={".src.md": src}, note=note)
+    run(name, out, findings, cov=cov, extra={".src.md": src, ".hypotheses.json": hyp, ".angles.json": ang}, note=note)
 good = "{{y:2025}}-ci ildə dövriyyə {{f:d1}} mlrd manat olub; onlayn pay {{f:p1}}%. Onlayn satış {{f:e1}} mlrd manat."
 TK("t00_token_ok", good, note="token report: facts + estimate (TƏXMİN added by renderer)")
 TK("t01_years_names", good + " {{y:2024}}-cü ildən bəri {{n:ISO 9001}} və {{n:G20}} qaydaları tətbiq olunur; {{y:15 mart 2025}} qərarı.", note="years via {{y:}}, names via {{n:}}")
@@ -68,7 +72,8 @@ TK("u32_y_score", good + " Reytinq {{y:2025}} bal.", note="Fable n23: score in {
 TK("t12_y_month_after_price", good + " Qəhvənin pərakəndə qiyməti {{y:2025}}-in dekabrında artıb.", note="real A/B session: price word, then year + month")
 TK("u36_y_price_unit", good + " Qəhvənin qiyməti {{y:2025}} manat oldu.", note="price word + year-shaped amount + currency")
 def GC(**pricing):
-    gap = dict({"status": "not_found", "searched": ["stat.gov.az: qiymət cədvəli yoxdur", "rəqib saytları qiymət göstərmir"], "languages": ["az", "ru"]}, **pricing)
+    gap = dict({"status": "not_found", "searched": ["stat.gov.az: qiymət cədvəli yoxdur", "rəqib saytları qiymət göstərmir"],
+                "languages": ["az", "ru"], "searched_refs": ["S1", "S2"]}, **pricing)
     return {"type": "other", "items": {"market_size": {"status": "found"}, "growth": {"status": "found"}, "pricing": {k: v for k, v in gap.items() if v is not None}}}
 GAPS = good + "\n\n## Boşluqlar\n\n{{gaps}}\n"
 TK("t10_gaps_table", GAPS, cov=GC(), note="not-found section rendered from coverage.json")

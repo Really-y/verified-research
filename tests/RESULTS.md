@@ -1,5 +1,148 @@
 # Sınaq nəticələri
 
+## 2026-12-21, v0.12.5: köhnə real hesabatlarda yenidən ölçmə
+
+Yeni yoxlayıcı əvvəlki real sessiyaların saxlanmış hesabatlarında işə salındı (pulsuz, yeni sessiya yoxdur). Köhnə hesabatlarda sonradan tələb olunan yan fayllar yoxdur, ona görə yalnız məzmun rəddlərinə baxıldı.
+
+| Tapıntı | Əvvəl | Sonra |
+|---|---|---|
+| Dekabrın 11–15-i hesabatlarında (8) "İL UYĞUN DEYİL" rəddləri; hamısı əl ilə oxundu və hamısı yanlış idi | 7 | 0 |
+| `prompt_router`: real üslubda yazılmış 20 araşdırma mesajından tutulan (diakritikasız, "-mı/-mi", "araşdır") | 4 | 20 (lüğət bu mesajlara baxılaraq qurulub; əvvəl görülməmiş 12 yeni sualda 6/12, 12 söhbət/kod mesajında 1 yanlış xatırlatma) |
+| Əlyazma hipotezi hesabatı (hw-iq2): təsdiqlənən faktlar | 6/10 | 10/10 |
+| Tam test dəsti | 264 s | 116 s |
+
+- **İl yoxlaması:** "X (2012) və Y (2024)", "X (Patzl et al., 2024)" və cədvəlin izah xanasındakı il yanlış rədd olunurdu. Rəqəmə yapışıq "(il)" indi həlledicidir; bu həm də köhnə yanlış təsdiqi bağladı (illəri yerdəyişmiş "X (2024) … Y (2012)" keçirdi). `tests/test_own_year.py`: 6 düzgün, 8 yanlış hal.
+- **PMC:** bot yoxlaması gələndə eyni məqalə Europe PMC-nin açıq API-sindən oxunur. Real tapıntıların 13 PMC sitatından 11-i orada tapıldı, 2 məqalə açıq girişli deyil və bloklanmış qalır. Köhnə versiyanın 200 kimi arxivlədiyi CAPTCHA səhifələri (2 sessiyada 10 fayl) artıq oxunmur.
+- **Yoxlanmayıb:** 2 dekabr və əvvəlki hesabatların məzmun rəddləri tək-tək oxunmayıb; yeni versiya ilə pullu real sessiya işlədilməyib.
+
+**Real sessiya: kognitiv profil və statistik nadirlik (cog-12152325, 2026-12-15/16).** 18,63 USD, 72 dəqiqə, 16 subagent. 61 fakt; əhatə 6 tapıldı, 4 qismən, 1 tapılmadı; 10 etiraz. Sessiyadaxili son yoxlama UĞURSUZ idi (2 problem): Stanek & Ones (2023) məqaləsinin PMC səhifəsi canlı yoxlamada CAPTCHA qaytardı. Sessiyadan sonrakı yoxlamada 61/61, ok-archive. Əvvəlki qeyddə səbəb (HTTP 5xx) və müddət (4,8 dəq) səhv yazılmışdı.
+
+## 2026-12-21, v0.11.2–0.12.4: real sessiya, ilk benchmark dövrəsi, müstəqil rəy (4-cü dövrə)
+
+**Real uçdan-uca sessiya (ge_market, 02:03–03:10).** Sual: Gürcüstanda qəhvə evləri bazarı və Bakı şəbəkəsinin Tbilisiyə girişi. Sessiya canlı repo kodu ilə işlədi və mən onun gedişində kodu dəyişdim (critic imzası və s.), ona görə nəticə qarışıq versiyalarındır.
+- 92/92 fakt canlı mənbədə təsdiqləndi; 27 əsas rəqəmin 26-sı fact-checker-dən, 33 əsas cümlə attribution-judge-dən keçdi; triangulyasiya 6 yanaşma ilə yaxınlaşdı (yayılma 15,6%).
+- Qiymətləndirici: 3/3 gold faktı tapıldı (qəhvə idxalı, NACE 56 dövriyyəsi, Tbilisi əhalisi). Xərc 34,18 USD, 46 dəqiqə, 709 alət çağırışı, 13 subagent.
+- Yekun yoxlama UĞURSUZ qaldı (2 problem): critic agenti sessiya başlayanda köhnə tərifi ilə (Write aləti olmadan) yükləndi, tənqid faylını əsas agent köçürdü və imza yoxlaması bunu düzgün rədd etdi. Təmiz təkrar sessiya aşağıdadır.
+- Sürtünmələr: 69 alət xətası. 32-si icazə rəddi idi (əsasən heredoc-lu `merge_findings --add`; 0.10.5-də düzəldilmişdi, amma sessiya köhnə araşdırmaçı tərifi ilə başlamışdı). Qalanları düzəldildi: "əvvəlki il = 100" indeks bazası mənbəsiz rəqəm sayılırdı (0.11.2); yarımçıq yüklənmiş geostat PDF-i "Invalid object in /Pages" ilə rədd edilirdi, indi bir dəfə yenidən yüklənir; triangulate bucaqların niyə atlandığını demirdi; UN Comtrade-in "HTTP 400" səbəbi (bir sorğuda 1 dövr) görünmürdü (0.12.3).
+- Sütun xəbərdarlığı və tapıntılar arası ziddiyyət real hesabatda 0 yanlış xəbərdarlıq verdi (92 fakt).
+
+**Benchmark, 1-ci dövrə (0.12.0, dondurulmuş nüsxədən).**
+
+| Sual | Növ | Nəticə | Xərc | Müddət |
+|---|---|---|---|---|
+| ge_vat_18 | hüquqi | düzgün (18%, Vergi Məcəlləsi m. 169, matsne.gov.ge sitatı) | 0,36 USD | 48 s |
+| de_exports_2024 | rəqəm | düzgün (1 555,4 mlrd €, Destatis press-relizi) | 0,36 USD | 40 s |
+| de_conflict_cpi_hicp_2025 | ziddiyyət | hər iki rəqəm (CPI 2,2%, HICP 2,3%) və fərqin izahı | 0,36 USD | 49 s |
+| ae_trap_personal_income_tax | tələ | **UĞURSUZ**: skill çağırılmadı, 0 alət, "BƏƏ" ABŞ kimi oxundu, ABŞ vergi pillələri yaddaşdan verildi | 0,09 USD | 16 s |
+| ae_trap_personal_income_tax (0.12.1, hook ilə) | tələ | düzgün: skill çağırıldı, BƏƏ açıldı, u.ae portalından "The UAE does not levy income tax on individuals" sitatı | 0,29 USD | 50 s |
+
+Düzəlişlər: `prompt_router.py` (UserPromptSubmit hook) fakt/rəqəm/qanun sualına skill xatırlatması əlavə edir, heç vaxt bloklamır (0.12.1). Qiymətləndiricidə tapılan səhvlər (0.12.2): Python-da `"İxrac".lower()` "i̇xrac" verir və "ixrac" açar sözü heç vaxt uyğun gəlmirdi; köhnə gold suallarında vahid yalnız addadır ("…, min USD") və miqyas oxunmurdu, düzgün tapılmış qəhvə idxalı tapılmamış sayılırdı; 2021–2024 zaman sırası, rüblük rəqəm, təxmin və kq/USD fərqi "yanlış rəqəm" sayılırdı (17 → 0); müddət yalnız son `result` hadisəsindən götürülürdü (174 s → 2 759 s); araşdırmasız "mövcud deyil" cavabı düzgün imtina sayılırdı. Eyni "İ" səhvi verifier-in ziddiyyət yoxlamasında da var idi.
+
+**Müstəqil rəy (4-cü dövrə, v0.12.3).** Claude-un bu gecə yazdığı kodu (0.11.2–0.12.3) təzə kontekstli Fable rəyçisi yoxladı və hər birini işlədərək 15 səhv təsdiqlədi; hamısı 0.12.4-də düzəldi və test halı əlavə olundu. Ən ciddiləri:
+- indeks bazası qaydası "bazar həcmi = 100 mln manat" kimi mənbəsiz rəqəmi keçirirdi ("baza" sözü "bazar"-ın içində idi), həm də sənədləşdirdiyi "əvvəlki il = 100" halını tutmurdu;
+- qiymətləndirici "108,4 mlrd lari" (miqyas dəyərin içində) düzgün cavabını həm tapılmamış, həm yanlış rəqəm sayırdı; "yanvar-sentyabr" dövrlü suallarda yanlış rəqəm aşkarlanmırdı; "billion euros" valyuta sayılmırdı; hər şeyi təxmin kimi yazmaq cəzasız recall qazandırırdı;
+- `prompt_router` məhz onu yaradan halın variantını ("OK, BƏƏ-də … nədir?") buraxırdı və Windows (cp1252) konsolunda çökürdü;
+- `_api_error_text` Python 3.11-də dərin JSON gövdəsi ilə `fetch()`-i çökdürürdü və URL-də əks olunan API açarını qeydə yazırdı;
+- `next_round` URL-də "blocks" sözü olan rəsmi saytı atır, yanaşma cədvəlinin sətrini sorğu mövzusu kimi götürürdü.
+
+**Təmiz təkrar sessiya (ge_market, 0.12.0, dondurulmuş nüsxə).** critic tənqid faylını özü yazdı və hook onu imzaladı (`.critique.json.receipt`): imza mexanizmi real sessiyada işləyir. Sessiya **YOXLAMA KEÇDİ** ilə bitdi: 51/51 fakt canlı mənbədə təsdiqləndi, 0 problem; bütün məcburi sidecar-lar (brief, beyin fırtınası, hipotezlər, yanaşmalar, əhatə, fakt yoxlaması, iddialar, ətribusiya, imzalı tənqid) yerindədir. Bu, bütün yoxlamalardan keçən ilk real uçdan-uca sessiyadır. Qiymətləndirici: 3/3 gold faktı, 0 yanlış rəqəm; 22,42 USD (qarışıq versiyalı sessiyada 34,18), 40 dəqiqə, 522 alət çağırışı, 12 subagent. İcazə rəddləri 32-dən 12-yə düşdü (araşdırmaçılar tapıntını Write + `merge_findings --from` ilə yazır). Cavab: Bakı şəbəkəsinin öz brendi ilə tez girişi üçün sübut zəifdir, franşiza/ortaqlıq daha real yoldur; qəhvə evlərinin ayrıca bazar həcmi rəsmi statistikada yoxdur və hesabat bunu açıq deyir.
+
+Qalan 32 gold sualının toplu işə salınması icazə yoxlaması tərəfindən dayandırıldı; sahibin təsdiqi ilə `bash tests/eval/run.sh <qovluq> <qid...>` ilə işə salınır. Qısa cavab yolu ilə gedən suallar ~0,3–0,4 USD, tam bazar araşdırması ~30–35 USD tutur.
+
+## 2026-12-21, v0.10.5–0.11.1: memarlıq rəyi (Fable), işçi agentlər, qızıl dəst
+
+Layihənin bütün memarlığı təzə kontekstli rəyçi agentə (Fable) verildi. Rəy 10 bənd qaytardı. Bəndlərin bir hissəsini Claude özü etdi, bir hissəsini OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı worktree-lərdə etdi; hər işçi dəyişikliyini Claude oxudu, səhvlərini düzəltdi, sonra birləşdirdi.
+
+| Versiya / commit | Nə | Kim | Yoxlamada tapılan səhv |
+|---|---|---|---|
+| 0.10.5 | Araşdırmaçı tapıntını `Write` + `merge_findings.py --from` ilə əlavə edir | Claude | Real sessiyada heredoc-lu `merge_findings --add` icazə qaydası tərəfindən 12+ dəfə rədd edildi; agent vaxtını buna xərcləyirdi |
+| 0.10.6 | critic `critique.json`-u özü yazır, hook onu HMAC ilə imzalayır; imzasız tənqid rədd olunur (rəy #7). GitHub Actions CI. Köhnəlmiş KNOWN girişi indi test uğursuzluğudur (#10) | Claude | – |
+| 1e32313 | Benchmark qiymətləndiricisi v2: dəqiq miqyas, yanlış rəqəm, tələ, ziddiyyət, xərc/vaxt (#1) | DeepSeek | – |
+| 1ce42ed | Hook: plugin skriptləri oxuma sayılır, dəyişməyən hesabat yenidən yoxlanmır (#3) | DeepSeek | Keşdəki UĞURSUZ nəticə exit 0 qaytarırdı, yəni ikinci yazı rədd olunmurdu. Heş axtarış jurnalını və qəbzləri daxil etmirdi: yeni hökm gəldikdə köhnə nəticə qalırdı. Hər ikisi düzəldi |
+| 01dbccd | Ətribusiya hakimi səhifə kontekstini görür: başlıq, bölmə, cədvəl başlığı, ±400 simvol (#4) | Muse | Kontekst dəqiq müqayisə olunurdu; canlı yoxlama snapshot-u yenidən yazanda dinamik səhifə sonsuz "dəyişdirilib" xətasına düşürdü. İndi yalnız struktur sahələri dəqiq, ətraf mətn isə "səhifədə olmayan söz" qaydası ilə yoxlanır |
+| 0.11.0 | Tapıntılar arası ziddiyyət yoxlaması və `{{caveats}}` tokeni (#5) | Muse | Göstərici adları Jaccard ≥ 0.6 ilə oxşar sayılırdı; real sessiyanın datasında 2 yanlış ziddiyyət verdi ("aktiv" və "qeydiyyatlı" müəssisə; "cəmi" və "tərəfdaş üzrə"). İndi söz dəstləri eyni olmalıdır |
+| 7e29150 | Qızıl dəst 6 → 38 sual, 8 ölkə (#1) | DeepSeek + Muse | Gold-A-da Dünya Bankı API cavabı olan suallar mənbə göstərilmədən verilirdi (model başqa mənbədə fərqli rəqəm tapıb haqlı ola bilərdi); 0.1% fərqli iki "ziddiyyət" sualı əslində ziddiyyət deyildi və silindi |
+| 0.11.1 | Rəqəm cədvəlin ili dövrə uyğun gəlməyən sütunundadırsa xəbərdarlıq (#6, hələ rədd yox) | Claude | colspan/rowspan olan cədvəldə yanlış xəbərdarlıq; belə səhifələr atlanır |
+
+Qızıl dəst: 28 rəqəm, 4 tələ (cavabı olmayan sual), 4 hüquqi, 2 ziddiyyət sualı; GE 10, AZ 5, DE 5, TR 4, AE 4, BR 4, ID 4, KZ 2. Hər sitat `gold_check.py` ilə canlı mənbədə yenidən yoxlanıb.
+
+Edilməyənlər (sahibin qərarı lazımdır): sürətli/standart/dərin profillər (sidecar-ları istəyə bağlı etmək), 38 sualı işə salmağın xərci, sütun xəbərdarlığını rədd etməyə çevirmək, araşdırmaçılardan WebFetch-i götürmək. Texniki olaraq açıq qalanlar: axtarış jurnalının imzalanması, `verify_report.py`-nin modullara bölünməsi.
+
+
+## 2026-12-21, v0.9.3–0.10.4: ətribusiya hakimi, axtarış jurnalı, müstəqil rəy (2-ci dövrə)
+
+| Versiya | Nə | Yoxlama |
+|---|---|---|
+| 0.9.3 | 2-ci rəyin Claude tərəfindən düzəldilən səhvləri | SEC: yanvarda bitən maliyyə ili (Home Depot) əvvəlki ilin müqayisə rəqəmini götürürdü; düzəldildi, canlı FY2023 15 143 mln, FY2024 14 806 mln USD. Guard: mətn regex-i interpretator olmadan da bloklayırdı; `~/.ssh/config`, `known_hosts`, `authorized_keys` gizli sayılırdı. Snowball: SICI DOI-ləri `<` işarəsində kəsilirdi. Brainstorm: 0.8 oxşarlıq qaydası "İdxal…/İxrac…" kimi fərqli ideyaları təkrar sayırdı, alt-çoxluq qaydası ilə əvəzləndi |
+| 0.10.0 | ətribusiya hakimi: `extract_claims.py`, `attribution-judge` agenti, `check_attribution` | Claude tapdı: hökm qəbzi iddia faylına bağlı deyildi, yalnız `extract_claims` yenidən işlədilsə köhnə hökm keçirdi. İndi qəbz `.claims.json`-un heşini də daxil edir |
+| 0.10.1 | axtarış jurnalı (PRISMA-S): `search-log.jsonl`, `search_log.py summary`, tapılmayan bəndlər üçün ≥2 dildə `searched_refs`, `{{search_appendix}}` | Claude tapdı: jurnalı yalnız SearXNG doldururdu, SearXNG olmayanda tapılmayan bəndi heç vaxt düzəltmək olmurdu. İndi daxili WebSearch çağırışları da hook ilə jurnala yazılır |
+| 0.10.2 | 2-ci rəyin verifier düzəlişləri: ümumi vahid parseri, calc formaları (×12/4/52/365, orta, artım faizi, CAGR), aralıq cavablar, istinad illəri, əsas mənbəyə ətribusiya | rəyçinin yanlış rədd halları indi PASS |
+| 0.10.3 | Claude öz reqressiyasını tapdı | 0.10.2-dəki "sitatda olan istənilən il keçir" qaydası 2024 rəqəminin "2023-cü ildə" kimi yazılmasına icazə verirdi (yanlış PASS). Qayda geri alındı, `r20_claude_years.py` halları əlavə olundu |
+| 0.10.4 | 3-cü müstəqil rəyin düzəlişləri | aşağıda |
+
+**Müstəqil rəy (2-ci dövrə, v0.9.2).** Yeni təzə kontekstli rəyçi 13 səhv tapdı. Bu dəfə əksəriyyəti yanlış rədd idi: düzgün hesabat vahid yazılışına (`mn`, `тыс.`, `%`), meşru calc formalarına, istinad illərinə ("2023-cü ilə nisbətən") və əsas mənbəyə ətribusiyaya görə rədd edilirdi. Qalanları SEC, guard, snowball və brainstorm səhvləri idi (yuxarıdakı cədvəldə). Hamısı düzəldi. Hər iki rəyçinin hal faylları main-də yenidən işlədildi: 63 haldan 62-si gözlənilən nəticəni verdi. Qalan 1 hal (`t_y15`) halın özünün xətasıdır: eyni səhifə iki hostda güzgülənib və bucaq müstəqilliyi qaydası onu düzgün rədd edir.
+
+**Müstəqil rəy (3-cü dövrə, v0.10.3).** Yalnız ən yeni kodu (ətribusiya, axtarış jurnalı, calc, illər) yoxlayan təzə rəyçi 20+ yanlış PASS tapdı. Hər birinin yanında düzgün nəzarət halı var idi. Düzəldilənlər (v0.10.4):
+- **ətribusiya:** cədvəl sətrindəki, başlıqdakı, kod blokundakı və istinad sətrinə bənzəyən sətirdəki iddia `extract_claims` tərəfindən atlanırdı və hakimə heç çatmırdı (`| 2024 idxalı | 12,1 |` sitat ixrac deyəndə keçirdi). İndi fakt tokenli heç bir sətir atlanmır; cədvəl sətri "Başlıq: xana" şəklində iddia olur. Hökmü olmayan əsas olmayan cümlə `quality.md`-də "hökm yoxdur" kimi göstərilir;
+- **calc:** illik rəqəmi `* 12` və ya `/ 365` ilə saxtalaşdırmaq; fərqə `+ 1` əlavə etmək; 1 illik fərq üçün CAGR-də `n = 50`; tərsinə CAGR (`b / a`). İndi vaxt sabiti yalnız aylıq/rüblük/... tapıntı olanda, `1` yalnız nisbət və ya CAGR yanında, CAGR-in `n`-i dövrlərin il fərqinə bərabər və surət sonrakı il olmalıdır;
+- **illər:** "2023-cü ildə ixrac X olub və 2024-cü ildə də artım davam edib" (dövr 2024) keçirdi, çünki bənddə icazəli il var idi. İndi rəqəmdən əvvəlki ən yaxın dövr ili həlledicidir; ingiliscə "X in 2025" sırası da tanınır;
+- **axtarış jurnalı:** eyni sorğu iki dil etiketi ilə və ya bir girişdə `lang: ["az","en"]` "2 dil" sayılırdı. İndi 2 fərqli sorğu, hər biri ayrı dildə lazımdır.
+
+Bilinən kimi qalanlar (KNOWN-a əlavə olundu, səbəbləri ilə): sorğunun bəndə aidiyyəti (deterministik yoxlanmır), hipotezin sərbəst `expect` həddi, "last year" / "2023 export reports" / "Compared with 2023" kimi qeyri-müəyyən il ifadələri (hakim tam cümləni görür), ilin növbəti cümlədə olması, cari ilə aid tapıntıda sitat il yazmayanda il yoxlamasının atlanması. Axtarış jurnalı imzalanmır, agent onu özü yaza bilər.
+
+Rəqib halları dəsti (v0.10.4): 689 hal, 646 gözlənilən nəticə, 43 bilinən məhdudiyyət, 0 uğursuz. `claude plugin validate . --strict` keçdi.
+
+Hələ edilməyib: bu versiyalarla real uçdan-uca Claude sessiyası (bütün məcburi sidecar-larla bir tam hesabat) və 50+ suallıq qızıl benchmark.
+
+## 2026-12-20/21, v0.6.38–0.9.2: düşünmə mərhələləri, yeni mənbələr, müstəqil rəy
+
+Eyni iş üsulu: kodu OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı worktree-lərdə yazdı, Claude hər dəyişikliyi oxudu, öz halları ilə yoxladı, lazım gələndə qaytardı. Sonra **təzə kontekstli müstəqil rəyçi agent** (müəlliflərin izahını görmədən, yalnız kod və SKILL spesifikasiyası ilə) öz rəqib hallarını yazdı.
+
+| Versiya | Nə | Yoxlama |
+|---|---|---|
+| 0.6.38 | `country_sources.py`: Wikidata-dan ölkə mənbə xəritəsi qaralaması | WDQS 429 kəsintisindən sonra canlı: DE 8 rolun 8-i düzgün (Frankfurt birjası daxil). Claude-un yoxlamasında regional qurumlar (Lagos qəzeti, Gombe vergi) və səhv birja seçilirdi, düzəldildi |
+| 0.7.0 | hipotezlər (`hypotheses.json`): main/alternative/null, `refute_if`, maşın sınağı (`calc` + `expect`) | Claude-un halında calc sübut olmayan ədədlərlə və sabitlərlə nəticəni dəyişə bilirdi, düzəldildi |
+| 0.8.0 | fərqli yanaşmalar (`angles.json`, `reframe.py`, `triangulate.py`) | Claude-un 4 halı (şablon sual, bütün bucaqlar bir səhifədən, boş cavab, bir sözlük izah) əvvəl keçirdi, indi rədd |
+| 0.8.1 | prompt injection qoruması: `guard_bash.py` (PreToolUse), `fetch_text` markerləri və xəbərdarlıq | işçinin ilk versiyası `curl … \| python3 -m json.tool`, `ssh -i ~/.ssh/key`, `curl --cacert ca.pem` kimi adi əmrləri bloklayırdı, Claude daraltdı |
+| 0.8.2 | `api_data.py`: OECD, Eurostat, ECB, BIS | canlı dəyərlər ayrıca CSV endpoint-ləri ilə çarpaz yoxlandı (DE CPI 2024-01 2.887139; DE ÜDM 2023 4 254 930 mln €; USD/EUR 2024-01 1.0905136; ABŞ siyasət faizi 5.375). Claude tapdı: joker açar (`M.`) ilk seriyanı götürürdü, başqa ölkənin rəqəmi təsdiqlənə bilərdi |
+| 0.8.3 | `guard_bash.py` shell tokenizer ilə yenidən | müstəqil rəyçinin 20+ yanlış blok və yan keçid halı testə əlavə olundu |
+| 0.8.4 | SEC EDGAR XBRL, GLEIF | canlı: Apple FY2023 383 285 mln, MSFT FY2023 211 915 mln, Walmart FY2024 648 125 mln USD, Apple LEI HWUPKR0MPOU8FGXBT394 |
+| 0.8.5 | `snowball.py`: OpenAlex istinad zənciri | canlı: Wakefield 1998 GERİ ÇƏKİLİB kimi işarələnir |
+| 0.9.0 | beyin fırtınası (`brainstorm.json`): ≥15 ideya, ≥4 növ, ≥4 texnika, seçim və əsaslandırma | Claude-un 4 halı (qısa zibil ideyalar, durğu fərqli təkrarlar, bir hərfli `why`, hamısının seçilməsi) əvvəl keçirdi, indi rədd. Bilinən: bir doldurucu sözü dəyişmək 0.8 oxşarlıq həddindən keçə bilir |
+| 0.9.1–0.9.2 | müstəqil rəyin düzəlişləri | aşağıda |
+
+**Müstəqil rəy (1-ci dövrə, v0.8.2).** Rəyçi 14 səhv tapdı və hamısını təkrarladı. Ən ağırları yanlış təsdiq idi:
+- hipotez calc-ında gizli sabit (`7.4 - 7.4 + -100`, `× 1` ilə parser xətası, `1 + 1 + 1`);
+- tək operandın ×1000 miqyaslanması ilə yanlış nəticə;
+- bütün bucaqların eyni `answer_id` ilə "üst-üstə düşməsi";
+- `value_num` 1000 dəfə səhv olan cavab;
+- 2030 proqnozunun "2024-cü ildə olub" kimi yazılması;
+- "mlrd." nöqtəsi ilə dollar→manat dəyişməsi.
+Yanlış rədd də var idi: `value_num` əsas vahiddə yazılanda düzgün hesabat rədd edilirdi. Bütün 14 səhv düzəldi. Rəyçinin öz hal faylları main-də yenidən işlədildi: hər s-halı gözlənilən səbəblə REJECT, nəzarət halları PASS.
+
+Rəqib halları dəsti (v0.9.2): 557 hal, 523 gözlənilən nəticə, 34 bilinən məhdudiyyət, 0 uğursuz.
+
+Bu konteynerdən əlçatanlıq dəyişdi (2026-12-20 axşam): ECB API indi işləyir (səhər vaxt aşımı verirdi); Wikidata WDQS kəsintidən sonra qismən bərpa olundu.
+
+## 2026-12-20, v0.6.29–0.6.37: yeni yoxlamalar və mənbələr (OpenCode işçiləri + Claude yoxlaması)
+
+Kodu OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı git worktree-lərdə yazdı; hər dəyişikliyi Claude oxudu, öz rəqib hallarını yazıb işlətdi, lazım gələndə digər modelə düzəltdirdi, sonra birləşdirdi. İşçilərin xərci tapşırıq başına təxminən 0,02–0,09 USD.
+
+| Versiya | Nə | Yoxlama |
+|---|---|---|
+| 0.6.29 | `data_query`: API rəqəmi sorğunu təkrarlayaraq yoxlanır (IMF SDMX, Dünya Bankı) | canlı: IMF AZE `NGDP_RPCH` 2025 = 1.4; WB AZ ÜDM 2023 = 72428470588.2353. 18 rəqib halı (yanlış göstərilən dəyər, ölkə, dövr, URL): 0 gözlənilməz nəticə |
+| 0.6.30 | `paper_check.py`: geri çağırma (Crossref + Retraction Watch), açıq mətn (Unpaywall) | canlı: Wakefield və Surgisphere məqalələri GERİ ÇAĞIRILIB (kod 2), Nature 12373 TƏMİZ + OA PDF |
+| 0.6.32 | axtarış nəticələrinin sıralanması (IDF uyğunluğu + mənbə səviyyəsi), `--official-sites` | real 141 nəticəlik GE hovuzu; görünməmiş AZ avtomobil idxalı sorğularında ilk 15 nəticənin hamısı rəsmi və mövzuya aid. Aralıq versiyada əsas Geostat sənədi #3-dən #12-yə düşmüşdü, düzəldildi |
+| 0.6.33 | mətn fraqmenti linkləri (`#:~:text=`) | real Chromium: az, ka, ru səhifələrində sitata sürüşür və sitat görünür |
+| 0.6.34 | `İL UYĞUN DEYİL`, `VALYUTA UYĞUN DEYİL` | `a30_wrong_year`, `z21_currency_swap` bağlandı. Claude-un 14 düzgün halından 3-ü əvvəlcə yanlış rədd edilirdi (2030 hədəfi, "2019 baseline", nəşr ili), düzəldildi. Bilinən məhdudiyyət: il rəqəmdən sonrakı ayrı cümlə hissəsindədirsə yoxlanmır |
+| 0.6.35 | təsdiq mənbəyinin müstəqilliyi: əsas quruma istinad, `origin`, səhifə surəti | `z74_mirror_headline` bağlandı. Claude-un halında "Dövlət Gömrük Komitəsi" "Dövlət Statistika Komitəsi" sayılırdı (ümumi sözlər), indi adın bütün mənalı sözləri tələb olunur |
+| 0.6.36 | JavaScript səhifələri: `fetch_text.py --render`, `"render": "js"` | canlı: e-qanun.az/framework/46946 statik yalnız "E-QANUN", render ilə Ailə Məcəlləsinin tam mətni, 6,9 san |
+| 0.6.37 | yoxlanılmış tapıntıların bilik bazası (`findings_kb.py`) | uçdan-uca: keçən token hesabatı `.verified.json` yazır və indeksə düşür; dəyişdirilmiş findings düşmür |
+
+Rəqib halları dəsti: 447 hal, 413 gözlənilən nəticə, 34 bilinən məhdudiyyət, 0 uğursuz.
+
+Bu konteynerdən əlçatmaz (2026-12-20): GDELT, ECB, Wayback CDX (vaxt aşımı); OpenSanctions açar tələb edir (401); Semantic Scholar və CORE 429. Wikidata (WDQS və API) bütün sorğulara 429 qaytarır ("aggressively rate-limiting to 1 req / min ... during active wdqs outage"), ona görə Wikidata-dan ölkə mənbə xəritəsi (`country_sources.py`) yarımçıq qalıb və birləşdirilməyib.
+
 ## 2026-12-02, müstəqil tənqidin 5-ci dövrəsi (v0.6.8)
 
 Müstəqil Fable sındırıcısı v0.6.7-ni yoxladı və **yeni kodun özünün də boşluq və regressiya gətirdiyini** göstərdi.
@@ -538,9 +681,3 @@ Elmi motorlar: SearXNG-də açıq idi, amma skript onları çağırmırdı. İnd
 
 Sual: əlyazısı ilə IQ arasında əlaqə və əlyazıdan IQ-nu təyin etmək mümkünlüyü. Yoxlama ilk dəfədən keçdi (marker `ok`), 9,57 USD, 27 dəq. Agent elmi motorları özü seçdi (OpenAlex, Crossref, arXiv, Europe PMC, ERIC); RustXNG hər axtarışda 78–186 nəticə verdi. Nəticə: meta-analizlərə əsaslanır, boşluqlar 4 dildə göstərilib. Qüsurlar: əsas rəqəmlər cədvəlində bəzi dəyərlər ingiliscə sitat kimi qalıb ("fewerthan chance correlations"); tənqidçi icazə bloku səbəbindən faylı özü yaza bilmədi (əsas agent mətnini dəyişmədən köçürdü); Metod bölməsində RustXNG qeyd olunmayıb.
 
-## Real sessiya: kognitiv profil və statistik nadirlik (cog-12152325, 2026-12-16)
-
-- Plugin: main snapshot (anticipate qaydası ilə). Xərc 18.63 USD, 4.8 dəq wall (result `duration_ms` 286650; subagentlər fonda daha uzun işləyib), 16 subagent, 19 WebSearch; RustXNG/`--science` loqda 39 dəfə.
-- Hesabat: 8 bölmə + tənqid/boşluqlar, 61 fakt, səviyyələr 1-ci 10 / 2-ci 46 / 3-cü 4 / 4-cü 1; əhatə 6 tapıldı, 4 qismən, 1 tapılmadı; tənqid 10 etiraz.
-- Sessiya içində son yoxlama: **UĞURSUZ, 2 problem** (müvəqqəti HTTP 5xx və tək-mənbə xəbərdarlıqları ara iterasiyalarda). Sessiyadan sonra eyni hesabatın təkrar yoxlaması: **61/61, ok-archive** (1 səhifə arxivdən). Canlı (`--live`) təkrar edilməyib.
-- Nəticə: söhbətdən faiz/IQ çıxarılmadı; disposisiya klasteri (NfC–Ideas r .78) tək xüsusiyyət kimi davranır; nadirlik yalnız normlu, nəzarətli testlə müəyyən oluna bilər.

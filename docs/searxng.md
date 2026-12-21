@@ -63,9 +63,25 @@ Eyni sorğu, hər motor ayrıca, nəticənin hansı motordan gəldiyi yoxlanılm
 4 sorğu (3 dil) × 4 motor: 184 unikal URL, 131 domen; yalnız 2 URL birdən çox motorda çıxdı.
 Bulud IP-ləri daha tez bloklanır; ev/ofis bağlantısında Brave, Mojeek və Marginalia çox güman işləyir.
 
+## Reytinq: `score` və `why` sahələri
+
+Hər nəticədə iki yeni sahə var: `score` (tam ədəd, yüksək = yaxşı) və `why` (balı verən səbəblərin qısa siyahısı). Nəticələr həmişə `score`-a görə azalan sırayla düzülür; heç bir nəticə atılmır.
+
+Bal necə hesablanır (sadə, deterministik; tam düstur `scripts/searx_search.py`-də `score()`-un üstündə yazılıb): `score = round(100*relevance + authority*gate)`, burada `gate = min(1, 2*relevance)`:
+
+- relevance (0..1): sorğu sözlərinin başlıq + xülasə + URL-decode edilmiş yoldakı uyğunluğu; illər/ədədlər və ölkə adları çıxarılır, sözlər ilk 5 simvolla köklənir (inflexiya formaları uyğunlaşır), hər söz hovuz-IDF çəkisi alır — nadir, fərqləndirici sözlər (məs. "retail", "საცალო") ümumi sözlərdən (məs. "trade", il) daha çox çəkir;
+- authority (gate ilə vurulur, yəni mövzu-dışı rəsmi sənəd mövzuya uyğun mənbəni üstələyə bilmir): mənbə səviyyəsi (`scripts/trusted_domains.txt`, ölkə xəritəsindəki rəsmi domen, `gov`/statistika naxışı), ölkə uyğunluğu (ccTLD `--country`, URL/başıqda ölkə adı), sənəd növü (`.pdf`/`.xlsx`/`.xls`/`.csv`, yolda `stat`/`data`/`report`), nəticəni tapmış motorların sayı;
+- `why`-də authority səbəbləri ilə yanaşı `uyğunluq <0..1>` göstərilir;
+- səs-küy domenləri (`developer.mozilla.org`, `w3schools.com`, `stackoverflow.com`, `pinterest.*`, `quora.com`) proqramlaşdırma sorğusunda deyilsə mənfi bal alır, `why: ["səs-küy domeni"]` ilə siyahının axırına düşür (proqramlaşdırma sorğusunda, məs. "javascript fetch api", bu cəza yoxdur).
+
+Praktiki seçimlər:
+
+- `--top N` — yalnız ən yaxşı `N` nəticəni saxla (defolt: hamısı);
+- `--official-sites --country XX` — ölkə xəritəsindəki (`skills/source-map/references/countries/XX.md`, varsa iş qovluğunda `research-data/sources/XX.md`) statistika qurumu, mərkəzi bank və gömrük saytlarında hər sorğunu ayrıca `site:<domen> <sorğu>` ilə axtarır; bu yolla tapılan nəticələrdə `"official_query": true` olur.
+
 ## Qaydalar və məhdudiyyətlər
 
 - SearXNG motorların adi nəticə səhifələrini oxuyur. Motorların istifadə şərtləri avtomatik sorğunu çox vaxt qadağan edir: aşağı və orta həcmdə istifadə edin. Skript sorğular arasında gözləyir (`--delay`, defolt 1,5 s) və bloklanan motoru həmin işləmədə atlayır.
 - Söndürülmüş motor adı ilə istənəndə SearXNG onu səssizcə defolt motorlarla əvəz edir. Skript buna görə hər nəticənin `engines` sahəsini yoxlayır və başqa motordan gələni qəbul etmir.
 - Wikipedia motoru `contact_url` tələb edir; şəxsi məlumat yazmamaq üçün söndürülü saxlanılıb (Wikipedia birbaşa API ilə istifadə olunur).
-- `ahmia` (.onion axtarışı) Tor tələb edir; ayrıca, istəyə bağlı qat kimi planlaşdırılıb (`docs/deep-research-design.md`).
+- `ahmia` (.onion axtarışı) Tor tələb edir; bu plugində istifadə olunmur.

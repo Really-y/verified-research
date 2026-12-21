@@ -1,0 +1,159 @@
+{
+ "meta": {
+  "count": 6
+ },
+ "results": [
+  {
+   "id": "https://openalex.org/W101",
+   "doi": "https://doi.org/10.5555/dup",
+   "display_name": "Backbone Paper",
+   "publication_year": 2020,
+   "type": "article",
+   "cited_by_count": 100,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": "https://example.org/backbone.pdf",
+    "landing_page_url": null,
+    "is_oa": true,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": {
+    "pdf_url": "https://example.org/backbone.pdf",
+    "landing_page_url": null,
+    "is_oa": true,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_url": "https://example.org/backbone.pdf"
+   }
+  },
+  {
+   "id": "https://openalex.org/W201",
+   "doi": "https://doi.org/10.5555/dup",
+   "display_name": "Backbone Paper Duplicate Record",
+   "publication_year": 2020,
+   "type": "article",
+   "cited_by_count": 100,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  },
+  {
+   "id": "https://openalex.org/W102",
+   "doi": "https://doi.org/10.5555/old",
+   "display_name": "Older Popular",
+   "publication_year": 2010,
+   "type": "article",
+   "cited_by_count": 1000,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  },
+  {
+   "id": "https://openalex.org/W103",
+   "doi": "https://doi.org/10.5555/retracted",
+   "display_name": "Retracted Study",
+   "publication_year": 2021,
+   "type": "article",
+   "cited_by_count": 500,
+   "is_retracted": true,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  },
+  {
+   "id": "https://openalex.org/W104",
+   "doi": "https://doi.org/10.5555/pre",
+   "display_name": "Preprint Study",
+   "publication_year": 2022,
+   "type": "preprint",
+   "cited_by_count": 50,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": "https://arxiv.org/pdf/x",
+    "landing_page_url": null,
+    "is_oa": true,
+    "source": {
+     "display_name": "arXiv"
+    }
+   },
+   "best_oa_location": {
+    "pdf_url": "https://arxiv.org/pdf/x",
+    "landing_page_url": null,
+    "is_oa": true,
+    "source": {
+     "display_name": "arXiv"
+    }
+   },
+   "open_access": {
+    "is_oa": true,
+    "oa_url": "https://arxiv.org/pdf/x"
+   }
+  },
+  {
+   "id": "https://openalex.org/W105",
+   "doi": "https://doi.org/10.5555/minor",
+   "display_name": "Minor Paper",
+   "publication_year": 2015,
+   "type": "article",
+   "cited_by_count": 1,
+   "is_retracted": false,
+   "referenced_works": [],
+   "primary_location": {
+    "pdf_url": null,
+    "landing_page_url": null,
+    "is_oa": false,
+    "source": {
+     "display_name": "Test Journal"
+    }
+   },
+   "best_oa_location": null,
+   "open_access": {
+    "is_oa": false,
+    "oa_url": null
+   }
+  }
+ ]
+}
