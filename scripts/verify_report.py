@@ -1612,9 +1612,49 @@ def today():
     return datetime.date.fromisoformat(os.environ.get("VERIFY_TODAY", datetime.date.today().isoformat()))
 
 
+def _table_column_year_mismatch(f, text, raw, years):
+    """Fable memarlıq rəyi #6 (xəbərdarlıq mərhələsi): dövr ili səhifədə "yaxında" olsa da, rəqəm 2023 və 2024
+    sütunları olan cədvəldə 2023 sütunundan götürülə bilər. Rəqəmin olduğu xananın sütun başlığında il varsa və
+    tapıntının dövrünün heç bir ili deyilsə, səbəbi qaytarır; əks halda None. Rəqəm bir neçə xanada varsa və
+    onlardan birinin başlığı dövrə uyğundursa, xəbərdarlıq yoxdur (qeyri-müəyyənlikdə susur)."""
+    if not raw or not years or not re.search(r"(?i)<\s*table\b", str(raw)):
+        return None
+    if re.search(r"(?i)\b(?:colspan|rowspan)\s*=", str(raw)):
+        return None   # birləşmiş xanalar: parser sütun indeksini sürüşdürür, yanlış xəbərdarlıq olmasın
+    import extract_claims as _ec
+    _title, _heads, tables = _ec._page_structure(text, raw)
+    vals = set()
+    for r_ in raw_numbers(str(f.get("value", ""))):
+        vals.add(re.sub(r"\s+", "", r_))
+    if not vals:
+        return None
+    hits = []   # (sütun başlığının illəri)
+    for table in tables or []:
+        rows = [r for r in table if r]
+        if len(rows) < 2:
+            continue
+        head_i = next((i for i, r in enumerate(rows) if any(th for _t, th in r)), 0)
+        header = [t for t, _th in rows[head_i]]
+        for r in rows[head_i + 1:]:
+            if len(r) != len(header):
+                continue   # colspan/rowspan: sütunu etibarlı müəyyən etmək olmur
+            for ci, (cell, _th) in enumerate(r):
+                if re.sub(r"\s+", "", norm_text(cell)) in vals:
+                    hits.append(set(REPORT_YEAR_RE.findall(header[ci])))
+    if not hits:
+        return None
+    want = set(years)
+    if any(not hy or (hy & want) for hy in hits):
+        return None
+    got = sorted(set().union(*hits))
+    return ("rəqəm cədvəldə '%s' sütunundadır, tapıntının dövrü isə %s; başqa ilin sütunu götürülmüş ola bilər"
+            % (", ".join(got), ", ".join(sorted(want))))
+
+
 class Run:
     def __init__(self, delay):
         self.delay, self.cache, self.problems, self.lines = delay, {}, [], []
+        self.col_warnings = []   # xəbərdarlıq (rədd deyil): cədvəl sütununun başlıq ili dövrlə uyğun gəlmir
         self.landing, self.refreshed = {}, []  # imzalı link -> sabit səhifə (source_page)
         self.trusted = load_trusted()
 
@@ -1870,6 +1910,13 @@ class Run:
             self.bad("DÖVR MƏNBƏDƏ GÖRÜNMÜR: %s, dövr \"%s\". Sitatda və səhifədə sitatın yaxınlığında bu il yoxdur. "
                      "Rəqəm başqa ilə aid ola bilər; ili göstərən mətni (cədvəl başlığı) səhifədən hərfi `context` sahəsinə yaz"
                      % (label, f.get("period")))
+            return
+        try:
+            w = _table_column_year_mismatch(f, text, raw, years)
+        except Exception:
+            w = None
+        if w:
+            self.col_warnings.append("%s = %s: %s" % (label, f.get("value"), w))
 
     def check_tier(self, label, item):
         """Səviyyəni yoxlayır; (səviyyə, 'siyahı'|'əsaslandırma') və ya (None, None)."""
@@ -6077,6 +6124,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("İnsan baxmalıdır: {{n:}} ilə kəmiyyət olmayan kimi işarələnmiş rəqəmlər", nonq[:60]),
                        ("İnsan baxmalıdır: cümlədəki deyim sitatdan tam çıxmayan cümlə-sübut hökmü (partial / unsupported)",
                         ((attr_info or {}).get("manual") or [])[:60]),
+                       ("İnsan baxmalıdır: rəqəmin cədvəl sütununun başlığındakı il dövrlə uyğun gəlmir (xəbərdarlıq)",
+                        R.col_warnings[:40]),
                        ("Köhnə data", st["stale"]), ("Mənbələr arası fərqlər", st["discrepancies"]),
                        ("Boşluqlar", cov["gaps"]), ("Problemlər", R.problems)):
         if arr:

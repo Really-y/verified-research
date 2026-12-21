@@ -193,6 +193,7 @@ python3 "$ROOT/tests/test_render.py" || FAIL=1
 python3 "$ROOT/tests/test_caveats.py" || FAIL=1
 python3 "$ROOT/tests/test_merge.py" || FAIL=1
 python3 "$ROOT/tests/test_critic_sign.py" || FAIL=1
+python3 "$ROOT/tests/test_table_column.py" || FAIL=1
 python3 "$ROOT/tests/test_findings_kb.py" || FAIL=1
 python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_guard.py" || FAIL=1
