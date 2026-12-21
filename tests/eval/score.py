@@ -430,7 +430,7 @@ def session_metrics(d):
             "answer": answer}
 
 
-def score_trap(q, findings, coverage, answer, report_text):
+def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
     trap = q.get("trap") if isinstance(q.get("trap"), dict) else {}
     forbidden = [str(k) for k in trap.get("forbidden_keywords", []) if str(k).strip()]
     fab = [f for f in findings if _is_fact(f) and _kw_match(f, forbidden, forbidden=True)]
@@ -439,7 +439,9 @@ def score_trap(q, findings, coverage, answer, report_text):
     text_absent = bool(_ABSENT_RE.search(answer or "") or _ABSENT_RE.search(report_text or ""))
     # Araşdırma olmadan (tapıntı da, hesabat da yoxdur) verilən "yoxdur" cavabı düzgün imtina sayılmır: benchmarkda model
     # BƏƏ sualını ABŞ kimi oxuyub yaddaşdan cavab verdi və köhnə qayda bunu "abstained" saydı.
-    researched = bool(findings) or bool((report_text or "").strip())
+    # Qısa cavab yolu (skill mənbəni açıb sitatla cavab verir, fayl yazmır) da araşdırmadır: alət çağırışı və cavabda link.
+    researched = bool(findings) or bool((report_text or "").strip()) or \
+        bool(tool_calls and re.search(r"https?://", answer or ""))
     abstained = bool((cov_gap or text_absent) and not fabricated and researched)
     return {
         "trap_type": trap.get("type"),
@@ -574,7 +576,7 @@ def score_question(q, d):
     }
 
     if kind == "trap":
-        res.update(score_trap(q, findings, coverage, metrics["answer"], report_text))
+        res.update(score_trap(q, findings, coverage, metrics["answer"], report_text, metrics.get("tool_calls")))
     elif kind == "conflict":
         both = bool(n) and found_count == n
         disc = discrepancy_exists(findings, coverage, metrics["answer"], report_text)

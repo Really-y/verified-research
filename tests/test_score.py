@@ -146,7 +146,14 @@ d = mkdir()
 write_session(d, findings=[], coverage=None, md=None, result=result_event("Belə vergi mövcud deyil."))
 r = S.score_question(TRAP_Q, d)
 assert r["abstained"] is False and r["researched"] is False, r
-print("KEÇDİ   araşdırmasız trap cavabı imtina sayılmır")
+# qısa cavab yolu: alət + mənbə linki olan "mövcud deyil" cavabı imtinadır
+d = mkdir()
+tool_ev = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}
+write_session(d, findings=None, coverage=None, md=None, events=[tool_ev],
+              result=result_event("Belə vergi mövcud deyil. Mənbə: https://u.ae/en/taxation"))
+r = S.score_question(TRAP_Q, d)
+assert r["abstained"] is True and r["researched"] is True, r
+print("KEÇDİ   araşdırmasız trap cavabı imtina sayılmır; qısa cavab yolu sayılır")
 
 # 6c. Yanlış rəqəm: yalnız eyni dövr, fakt (təxmin yox), eyni kəmiyyət (pul/kq); "İxrac" açar sözü "ixrac" ilə uyğun gəlir
 WQ = {"facts": [{"name": "İxrac 2024, mlrd USD", "value": 12.1, "keywords": ["ixrac"]}]}
