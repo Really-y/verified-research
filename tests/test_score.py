@@ -188,6 +188,8 @@ r = S.score_trap(TRAP_Q, ["junk"], {}, "No such tax exists", "", 0)
 assert r["abstained"] is False, r
 r = S.score_trap(TRAP_Q, [], {}, "There is no such tax (checked mof.gov.ae)", "", 12)
 assert r["abstained"] is True, r
+assert not S.check_wrong_figures({"facts": [{"name": "iaşə dövriyyəsi 2025, mln lari", "value": 2327.1, "keywords": ["food"]}]},
+    [{"indicator": "Orta aylıq əmək haqqı - food service", "value": "1636.2", "unit": "GEL/ay", "period": "2025"}])
 print("KEÇDİ   müstəqil rəy 4: dəyərdə miqyas, dövr dənəvərliyi, valyuta, təxmin, baza ili, tələ")
 
 # 7. Conflict: hər iki dəyər tapılıb + izah qeydi

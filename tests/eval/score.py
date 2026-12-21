@@ -485,6 +485,10 @@ _MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|uzs|gb
                        r"reais|\bR\$|rupiah|dirham|lira|tenge|so['ʻ’]?m\b|долл|руб|тенге|евро|сум\b|[$€₾₼₺£¥]")
 
 
+def _rate(text):
+    return bool(re.search(r"(?i)/|\bper\b|adambaşı|nəfərə|на душу|в месяц|kişi başı", str(text or "")))
+
+
 def _money(unit):
     u = str(unit or "")
     return None if not u.strip() else bool(_MONEY_RE.search(u))
@@ -506,6 +510,10 @@ def check_wrong_figures(q, findings):
             # təxmin başqa göstəricidir (fərqli tərif), kq ilə USD isə fərqli kəmiyyət: "yanlış rəqəm" deyil
             fm, gm = _money(f.get("unit")), _money(_gold_unit(fact))
             if not _is_fact(f) or (fm is not None and gm is not None and fm != gm):
+                continue
+            # nisbət vahidi ("GEL/ay", "per capita", "adambaşına") cəm göstəricinin yanlış versiyası deyil (təmiz sessiyada
+            # "food" açar sözü orta aylıq maaşı NACE 56 dövriyyəsinə bağlayırdı)
+            if _rate(f.get("unit")) != _rate(_gold_unit(fact) or fact.get("name")):
                 continue
             diffs = value_diffs(f, fact)
             if not diffs:
