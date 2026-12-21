@@ -36,5 +36,11 @@ v._fetch_once = lambda url, timeout=25: (calls.append(url), (200, "", "PDF oxunm
 r = v.fetch("https://example.org/b.pdf")
 check("xarab PDF yalnız 1 dəfə təkrarlanır", len(calls) == 2 and r[2].startswith("PDF oxunmadı"))
 
+import io, urllib.error
+err = urllib.error.HTTPError("https://x", 400, "Bad Request", {}, io.BytesIO(b'{"error":"Maximum number of periods for preview is 1","details":null}'))
+check("API-nin JSON xəta mesajı göstərilir", v._api_error_text(err) == ": Maximum number of periods for preview is 1")
+err = urllib.error.HTTPError("https://x", 403, "Forbidden", {}, io.BytesIO(b"<html>Access denied</html>"))
+check("HTML xəta səhifəsi göstərilmir", v._api_error_text(err) == "")
+
 print("NƏTİCƏ: %s" % ("KEÇDİ" if not fails else "%d UĞURSUZ" % fails))
 sys.exit(1 if fails else 0)

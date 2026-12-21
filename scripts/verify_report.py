@@ -1096,6 +1096,32 @@ def xlsx_text(body):
     return "\n".join(out)
 
 
+def _api_error_text(e):
+    """API-nin JSON xəta mesajı (": Maximum number of periods for preview is 1"). Benchmarkda UN Comtrade 400 qaytarırdı,
+    agent yalnız "HTTP 400" görüb eyni səhvi 3 dəfə təkrarladı. HTML səhifə mətni göstərilmir (yalnız qısa JSON)."""
+    try:
+        raw = e.read(2000)
+    except Exception:
+        return ""
+    try:
+        data = json.loads(raw.decode("utf-8", "replace"))
+    except ValueError:
+        return ""
+    msg = None
+    if isinstance(data, dict):
+        for k in ("error", "message", "detail", "error_description", "title"):
+            v = data.get(k)
+            if isinstance(v, dict):
+                v = v.get("message") or v.get("detail")
+            if isinstance(v, str) and v.strip():
+                msg = v.strip()
+                break
+    if not msg:
+        return ""
+    msg = re.sub(r"\s+", " ", msg)[:200]
+    return ": " + msg
+
+
 def _fetch_once(url, timeout=25, headers=None):
     orig_url = url
     url = strip_text_fragment(url)   # #:~:text= şəbəkəyə göndərilmir (safe_url də atır)
@@ -1115,7 +1141,7 @@ def _fetch_once(url, timeout=25, headers=None):
             if orig_url != url:
                 RESOLVED[orig_url] = final
     except urllib.error.HTTPError as e:
-        return e.code, "", "HTTP %s" % e.code, ""
+        return e.code, "", "HTTP %s%s" % (e.code, _api_error_text(e)), ""
     except Exception as e:
         return 0, "", "%s: %s" % (type(e).__name__, e), ""
     path = urllib.parse.urlsplit(url).path.lower()
