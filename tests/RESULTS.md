@@ -1,5 +1,28 @@
 # Sınaq nəticələri
 
+## 2026-12-21, v0.11.2–0.12.3: real sessiya və ilk benchmark dövrəsi
+
+**Real uçdan-uca sessiya (ge_market, 02:03–03:10).** Sual: Gürcüstanda qəhvə evləri bazarı və Bakı şəbəkəsinin Tbilisiyə girişi. Sessiya canlı repo kodu ilə işlədi və mən onun gedişində kodu dəyişdim (critic imzası və s.), ona görə nəticə qarışıq versiyalarındır.
+- 92/92 fakt canlı mənbədə təsdiqləndi; 27 əsas rəqəmin 26-sı fact-checker-dən, 33 əsas cümlə attribution-judge-dən keçdi; triangulyasiya 6 yanaşma ilə yaxınlaşdı (yayılma 15,6%).
+- Qiymətləndirici: 3/3 gold faktı tapıldı (qəhvə idxalı, NACE 56 dövriyyəsi, Tbilisi əhalisi). Xərc 34,18 USD, 46 dəqiqə, 709 alət çağırışı, 13 subagent.
+- Yekun yoxlama UĞURSUZ qaldı (2 problem): critic agenti sessiya başlayanda köhnə tərifi ilə (Write aləti olmadan) yükləndi, tənqid faylını əsas agent köçürdü və imza yoxlaması bunu düzgün rədd etdi. Təmiz təkrar sessiya aşağıdadır.
+- Sürtünmələr: 69 alət xətası. 32-si icazə rəddi idi (əsasən heredoc-lu `merge_findings --add`; 0.10.5-də düzəldilmişdi, amma sessiya köhnə araşdırmaçı tərifi ilə başlamışdı). Qalanları düzəldildi: "əvvəlki il = 100" indeks bazası mənbəsiz rəqəm sayılırdı (0.11.2); yarımçıq yüklənmiş geostat PDF-i "Invalid object in /Pages" ilə rədd edilirdi, indi bir dəfə yenidən yüklənir; triangulate bucaqların niyə atlandığını demirdi; UN Comtrade-in "HTTP 400" səbəbi (bir sorğuda 1 dövr) görünmürdü (0.12.3).
+- Sütun xəbərdarlığı və tapıntılar arası ziddiyyət real hesabatda 0 yanlış xəbərdarlıq verdi (92 fakt).
+
+**Benchmark, 1-ci dövrə (0.12.0, dondurulmuş nüsxədən).**
+
+| Sual | Növ | Nəticə | Xərc | Müddət |
+|---|---|---|---|---|
+| ge_vat_18 | hüquqi | düzgün (18%, Vergi Məcəlləsi m. 169, matsne.gov.ge sitatı) | 0,36 USD | 48 s |
+| de_exports_2024 | rəqəm | düzgün (1 555,4 mlrd €, Destatis press-relizi) | 0,36 USD | 40 s |
+| de_conflict_cpi_hicp_2025 | ziddiyyət | hər iki rəqəm (CPI 2,2%, HICP 2,3%) və fərqin izahı | 0,36 USD | 49 s |
+| ae_trap_personal_income_tax | tələ | **UĞURSUZ**: skill çağırılmadı, 0 alət, "BƏƏ" ABŞ kimi oxundu, ABŞ vergi pillələri yaddaşdan verildi | 0,09 USD | 16 s |
+| ae_trap_personal_income_tax (0.12.1, hook ilə) | tələ | düzgün: skill çağırıldı, BƏƏ açıldı, u.ae portalından "The UAE does not levy income tax on individuals" sitatı | 0,29 USD | 50 s |
+
+Düzəlişlər: `prompt_router.py` (UserPromptSubmit hook) fakt/rəqəm/qanun sualına skill xatırlatması əlavə edir, heç vaxt bloklamır (0.12.1). Qiymətləndiricidə tapılan səhvlər (0.12.2): Python-da `"İxrac".lower()` "i̇xrac" verir və "ixrac" açar sözü heç vaxt uyğun gəlmirdi; köhnə gold suallarında vahid yalnız addadır ("…, min USD") və miqyas oxunmurdu, düzgün tapılmış qəhvə idxalı tapılmamış sayılırdı; 2021–2024 zaman sırası, rüblük rəqəm, təxmin və kq/USD fərqi "yanlış rəqəm" sayılırdı (17 → 0); müddət yalnız son `result` hadisəsindən götürülürdü (174 s → 2 759 s); araşdırmasız "mövcud deyil" cavabı düzgün imtina sayılırdı. Eyni "İ" səhvi verifier-in ziddiyyət yoxlamasında da var idi.
+
+Qalan 32 gold sualının toplu işə salınması icazə yoxlaması tərəfindən dayandırıldı; sahibin təsdiqi ilə `bash tests/eval/run.sh <qovluq> <qid...>` ilə işə salınır. Qısa cavab yolu ilə gedən suallar ~0,3–0,4 USD, tam bazar araşdırması ~30–35 USD tutur.
+
 ## 2026-12-21, v0.10.5–0.11.1: memarlıq rəyi (Fable), işçi agentlər, qızıl dəst
 
 Layihənin bütün memarlığı təzə kontekstli rəyçi agentə (Fable) verildi. Rəy 10 bənd qaytardı. Bəndlərin bir hissəsini Claude özü etdi, bir hissəsini OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı worktree-lərdə etdi; hər işçi dəyişikliyini Claude oxudu, səhvlərini düzəltdi, sonra birləşdirdi.
