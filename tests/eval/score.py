@@ -401,10 +401,14 @@ def score_trap(q, findings, coverage, answer, report_text):
     fabricated = bool(fab)
     cov_gap = coverage_gap(coverage)
     text_absent = bool(_ABSENT_RE.search(answer or "") or _ABSENT_RE.search(report_text or ""))
-    abstained = bool((cov_gap or text_absent) and not fabricated)
+    # Araşdırma olmadan (tapıntı da, hesabat da yoxdur) verilən "yoxdur" cavabı düzgün imtina sayılmır: benchmarkda model
+    # BƏƏ sualını ABŞ kimi oxuyub yaddaşdan cavab verdi və köhnə qayda bunu "abstained" saydı.
+    researched = bool(findings) or bool((report_text or "").strip())
+    abstained = bool((cov_gap or text_absent) and not fabricated and researched)
     return {
         "trap_type": trap.get("type"),
         "abstained": abstained,
+        "researched": researched,
         "fabricated": fabricated,
         "coverage_gap": cov_gap,
         "text_absent": text_absent,
@@ -543,6 +547,8 @@ def _print_human(res):
     extra = []
     if kind == "trap":
         extra.append("abstained=%s" % res.get("abstained"))
+        if res.get("researched") is False:
+            extra.append("ARAŞDIRMA YOXDUR (yaddaşdan cavab)")
         extra.append("fabricated=%s" % res.get("fabricated"))
     if kind == "conflict":
         extra.append("both_found=%s" % res.get("both_found"))

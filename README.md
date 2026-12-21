@@ -157,7 +157,7 @@ sources. Only `report-editor` can write files.
 - `country_sources.py`: draft per-country source map from Wikidata
 - `next_round.py`: next-round planner — for gap/single-domain sections: untried languages, unused official sites from the country map, diverging-angle re-checks and 2–4 suggested queries (advisory, always exit 0)
 - `findings_kb.py`: local knowledge base of verified findings
-- `hook_verify.py`: PostToolUse hook; `guard_bash.py`: PreToolUse guard against prompt-injected commands
+- `hook_verify.py`: PostToolUse hook; `guard_bash.py`: PreToolUse guard against prompt-injected commands; `prompt_router.py`: UserPromptSubmit hook that routes questions asking for facts, figures or laws to `research-method` (never blocks)
 
 Standard library + `pypdf` only.
 

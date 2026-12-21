@@ -141,6 +141,13 @@ assert r["fabricated"] is True and r["abstained"] is False, r
 assert len(r["fabricated_findings"]) == 1, r
 print("KEÇDİ   trap uydurması forbidden_keywords ilə aşkarlanır")
 
+# 6b. Trap: araşdırmasız (tapıntı və hesabat yoxdur) "mövcud deyil" cavabı imtina sayılmır (benchmark, 2026-12-21)
+d = mkdir()
+write_session(d, findings=[], coverage=None, md=None, result=result_event("Belə vergi mövcud deyil."))
+r = S.score_question(TRAP_Q, d)
+assert r["abstained"] is False and r["researched"] is False, r
+print("KEÇDİ   araşdırmasız trap cavabı imtina sayılmır")
+
 # 7. Conflict: hər iki dəyər tapılıb + izah qeydi
 CONFLICT_Q = {"id": "conflict", "kind": "conflict", "facts": [
     {"name": "statistika", "value": 100.0, "unit": "mln USD", "period": "2025",
