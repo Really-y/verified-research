@@ -214,6 +214,7 @@ python3 "$ROOT/tests/test_brainstorm.py" || FAIL=1
 python3 "$ROOT/tests/test_extract_claims.py" || FAIL=1
 python3 "$ROOT/tests/test_search_log.py" || FAIL=1
 python3 "$ROOT/tests/test_hook_debounce.py" || FAIL=1
+python3 "$ROOT/tests/test_next_round.py" || FAIL=1
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then

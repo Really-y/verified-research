@@ -1343,6 +1343,51 @@ def known_tier(host, trusted):
     return best
 
 
+def source_diversity_stats(findings, coverage_items=None):
+    """Mənbə müxtəlifliyi (informativ, heç vaxt problem yaratmır): fərqli registrable
+    domenlər (son iki etiket; gov.az/com.tr/gov.uk/co.uk/com.br/go.id/gov.ge kimi
+    ikinci səviyyə sonluqlarında son üç), fakt tapıntıları, üst domenin payı və
+    əhatə bölmələri üzrə fərqli domen sayları. Bölmə bağı tapıntının "section"
+    sahəsindən və ya əhatə bəndindəki finding_ids/findings siyahısından götürülür."""
+    facts = [f for f in (findings or []) if isinstance(f, dict) and f.get("type") != "estimate"]
+    counts = {}
+    for f in facts:
+        url = f.get("source_url") if isinstance(f.get("source_url"), str) else ""
+        reg = registrable(origin_host(url))
+        if reg:
+            counts[reg] = counts.get(reg, 0) + 1
+    top_domain, top_count = ("", 0)
+    if counts:
+        top_domain, top_count = sorted(counts.items(), key=lambda kv: (-kv[1], kv[0]))[0]
+    items = coverage_items if isinstance(coverage_items, dict) else {}
+    per_section, linked = {}, False
+    for sec in sorted(items):
+        item = items.get(sec) if isinstance(items.get(sec), dict) else {}
+        ids = set()
+        for key in ("finding_ids", "findings"):
+            v = item.get(key)
+            if isinstance(v, list):
+                for x in v:
+                    s = str(x.get("id")).strip() if isinstance(x, dict) and x.get("id") not in (None, "") else (str(x).strip() if not isinstance(x, dict) else "")
+                    if s:
+                        ids.add(s)
+        doms, n_linked = set(), 0
+        for f in facts:
+            if str(f.get("section") or "").strip() == sec or (str(f.get("id") or "").strip() in ids and ids):
+                n_linked += 1
+                url = f.get("source_url") if isinstance(f.get("source_url"), str) else ""
+                reg = registrable(origin_host(url))
+                if reg:
+                    doms.add(reg)
+        if n_linked:
+            linked = True
+        per_section[sec] = len(doms)
+    return {"domains": len(counts), "facts": len(facts), "counts": counts,
+            "top_domain": top_domain, "top_count": top_count,
+            "top_share": (top_count / len(facts)) if facts else 0.0,
+            "per_section": per_section, "linked": linked}
+
+
 MONTHS = ("january|february|march|april|may|june|july|august|september|october|november|december|"
           "jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|"
           "yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|"
@@ -5921,6 +5966,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     # əhatə
     R.lines.append("[əhatə]")
     cov = {"found": 0, "partial": 0, "not_found": 0, "gaps": []}
+    cov_items = {}
     if not coverage_path.exists():
         R.bad("ƏHATƏ FAYLI YOXDUR: %s. Araşdırmadan əvvəl yoxlama siyahısını yaz" % coverage_path.name)
     else:
@@ -5952,6 +5998,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if not required and len(items) < 3:
             R.bad("ƏHATƏ NATAMAM: ən azı 3 alt sual lazımdır")
         cov["types"] = types
+        cov_items = items
         for k, v in items.items():
             if not isinstance(v, dict):
                 R.bad("ƏHATƏ BÖLMƏSİ OBYEKT DEYİL: %s ({\"status\": ...} olmalıdır)" % k)
@@ -6137,6 +6184,17 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("Boşluqlar", cov["gaps"]), ("Problemlər", R.problems)):
         if arr:
             q += ["## " + title] + ["- " + a for a in arr] + [""]
+    dv = source_diversity_stats(findings, cov_items)
+    dv_lines = ["## Mənbə müxtəlifliyi",
+                "- Fərqli registrable domenlər: %d" % dv["domains"],
+                "- Fakt tapıntıları: %d" % dv["facts"]]
+    if dv["top_domain"]:
+        dv_lines.append("- Ən böyük pay: %s (%d/%d, %s%%)" % (
+            dv["top_domain"], dv["top_count"], dv["facts"], "%g" % round(dv["top_share"] * 100, 1)))
+    if dv["per_section"] and dv["linked"]:   # bağ yoxdursa hər bölmə 0 göstərilirdi (real sessiya), bu səs-küydür
+        dv_lines.append("- Bölmə üzrə fərqli registrable domenlər: " +
+                        "; ".join("%s: %d" % (s, n) for s, n in dv["per_section"].items()))
+    q += dv_lines + [""]
     q += ["## Skript nəyi yoxlamır",
           "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu (bunu fact-checker modeli yoxlayır; skript yalnız hökmün mövcudluğunu və dövrün ilini yoxlayır)", "- Cümlədə rəqəm haqqında deyilənin sitatdan çıxıb-çıxmadığını (bunu attribution-judge modeli yoxlayır; skript yalnız claims-in təzəliyini, hökmün qəbzini və iddia ilə bağını yoxlayır)",
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
