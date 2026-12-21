@@ -296,24 +296,37 @@ def parse_country_map(path):
     except OSError:
         return []
     out, seen = [], set()
+    tier_col = status_col = None
     for line in text.splitlines():
         institution = ""
+        skip = False
         if line.strip().startswith("|"):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
-            if cells and not all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
-                institution = cells[0]
-            # yalnız rəsmi (1–2-ci səviyyə) və əlçatan saytlar: elan saytları (tap.az, boss.az) və 403 verənlər təklif olunmur
-            tiers = [c for c in cells[1:] if re.fullmatch(r"[1-6]", c)]
-            if tiers and int(tiers[0]) > 2:
+            plain = [re.sub(r"[*_`]", "", c).strip() for c in cells]
+            if cells and all(re.fullmatch(r":?-{2,}:?", c) for c in cells):
                 continue
-            if re.search(r"(?i)əlçatmaz|unreachable|SSL sertifikatı yoxlanmır|blocks", " ".join(cells[1:])):
+            low = [c.lower() for c in plain]
+            if any(re.fullmatch(r"səviyyə|tier|level|уровень|seviye", c) for c in low):   # başlıq sətri: sütunları tanı
+                tier_col = next(i for i, c in enumerate(low) if re.fullmatch(r"səviyyə|tier|level|уровень|seviye", c))
+                status_col = next((i for i, c in enumerate(low) if re.fullmatch(r"status|vəziyyət|статус|durum", c)), None)
                 continue
+            institution = cells[0]
+            # yalnız rəsmi (1–2-ci səviyyə) və əlçatan saytlar: elan saytları (tap.az, boss.az) və 403 verənlər təklif olunmur.
+            # Səviyyə və status yalnız öz sütunlarından oxunur (müstəqil rəy: data xanasındakı "3" səviyyə sayılırdı,
+            # URL-dəki "blocks" sözü saytı atırdı).
+            if tier_col is not None and tier_col < len(plain) and re.fullmatch(r"[1-6]", plain[tier_col]):
+                skip = int(plain[tier_col]) > 2
+            if status_col is not None and status_col < len(plain) and \
+                    re.match(r"(?i)\s*(?:əlçatmaz|unreachable|blocked|SSL sertifikatı yoxlanmır)", plain[status_col]):
+                skip = True
         for raw in _URL_RE.findall(line):
             url = raw.rstrip(".,;")
             host = origin_host(url)
             if not host or host in seen:
                 continue
-            seen.add(host)
+            seen.add(host)   # atılan sayt da yadda qalır: cədvəldən sonrakı mətndə yenidən görünəndə qayıtmasın
+            if skip:
+                continue
             out.append({"institution": institution, "url": url, "host": host,
                         "registrable": registrable(host)})
     return out
@@ -446,17 +459,35 @@ def _template(lang, kind, label, cc, host=None):
     return _clean_q(q)
 
 
-def section_label(section, item, brief):
+_TYPE_SKILLS = {"market": ["market-research"], "marketing": ["marketing-research"],
+                "global_regional": ["global-regional-research"], "target_markets": ["target-markets"],
+                "business": ["business-analysis"], "technical": ["tech-recommendation"]}
+
+
+def section_label(section, item, brief, cov_type=None):
     """Sorğu mətni üçün bölmənin sualı: coverage bəndindəki question/description, brief-in critical_unknowns-da
     həmin bölməyə aid sual, yoxdursa açar ("market_size" -> "market size")."""
     for k in ("question", "description", "label", "title"):
         v = item.get(k) if isinstance(item, dict) else None
         if isinstance(v, str) and v.strip():
             return _clean_q(v)[:120]
-    for u in (brief.get("critical_unknowns") or []) if isinstance(brief, dict) else []:
+    unknowns = brief.get("critical_unknowns") if isinstance(brief, dict) else None
+    for u in unknowns if isinstance(unknowns, list) else []:
         if isinstance(u, dict) and str(u.get("section") or "").strip() == section and isinstance(u.get("question"), str):
             return _clean_q(u["question"])[:120]
-    return _DIM_LABELS().get(section) or _clean_q(str(section).replace("_", " "))
+    labels = _DIM_LABELS()
+    types = cov_type if isinstance(cov_type, list) else [cov_type]
+    for t in types:
+        for sk in _TYPE_SKILLS.get(str(t or ""), []):
+            if section in labels.get(sk, {}):
+                return labels[sk][section]
+    for t in types:   # növə aid skill yoxdursa: ölçü bu növün açarıdırsa istənilən "Açar" cədvəlindən
+        if str(t or "") in _TYPE_SKILLS:
+            continue
+        for sk in sorted(labels):
+            if section in labels[sk]:
+                return labels[sk][section]
+    return _clean_q(str(section).replace("_", " "))
 
 
 _DIM_CACHE = {}
@@ -472,8 +503,19 @@ def _DIM_LABELS():
                 text = f.read_text(encoding="utf-8")
             except OSError:
                 continue
-            for row in re.finditer(r"(?m)^\|\s*`([a-z_]+)`\s*\|\s*([^|]+?)\s*\|", text):
-                m.setdefault(row.group(1), _clean_q(row.group(2))[:80])
+            labels, in_table = {}, False
+            for line in text.splitlines():   # yalnız "| Açar | ..." başlıqlı əhatə cədvəlləri (yanaşma cədvəli yox)
+                if re.match(r"^\|\s*(?:Açar|Key)\s*\|", line):
+                    in_table = True
+                    continue
+                if not line.startswith("|"):
+                    in_table = False
+                    continue
+                row = re.match(r"^\|\s*`([a-z_]+)`\s*\|\s*([^|`]+?)\s*\|", line)
+                if in_table and row:
+                    labels.setdefault(row.group(1), _clean_q(row.group(2))[:80])
+            if labels:
+                m[f.parent.name] = labels
         _DIM_CACHE["m"] = m
     return _DIM_CACHE["m"]
 
@@ -591,7 +633,7 @@ def build_plan(stem_arg, log_override=None):
                 section_div_linked.add(aid)
         cc_first = codes[0] if codes else ""
         queries = suggested_queries(sec, untried, expected, unused, single, sec_div, cc_first,
-                                    section_label(sec, item, brief))
+                                    section_label(sec, item, brief, coverage.get("type") if isinstance(coverage, dict) else None))
         sections.append({
             "section": sec,
             "status": status or "—",

@@ -7,6 +7,14 @@ cases = [
     ("Gürcüstanda qəhvə evləri bazarı: ölçüsü və əsas oyunçular", True),
     ("What was Germany's export value in 2024?", True),
     ("Сколько людей живёт в Казахстане?", True),
+    # müstəqil rəy (4-cü dövrə): söhbət sözü ilə başlayan sual, geniş lüğət, rəqəm siqnal deyil, yol slash komanda deyil
+    ("OK, BƏƏ-də fiziki şəxslərin gəlir vergisi dərəcəsi nədir?", True), ("Thanks! Now how many people live in Baku?", True),
+    ("Azərbaycanda minimum əmək haqqı nədir?", True), ("Кто сейчас министр финансов Грузии?", True),
+    ("Asgari ücret ne kadardır?", True), ("Was ist der Mindestlohn in Deutschland?", True),
+    ("Quantas empresas existem no Brasil?", True), ("Jumlah penduduk Indonesia sekarang?", True), ("ƏDV nədir?", True),
+    ("/home/u/a.md faylında 2025 ÜDM düzgündür?", True),
+    ("fix the failing test in line 42 of utils.py", False), ("please share this file with the team", False),
+    ("my brother-in-law is visiting", False), ("Bu restoranda yemək yaxşıdır", False),
     ("davam", False), ("/research-method", False), ("Bu hesabatı qısalt", False), ("Ok, yaxşı, sağ ol", False),
 ]
 bad = 0
@@ -21,5 +29,11 @@ for prompt, want in cases:
     print(("  ✔ " if ok else "  ✘ ") + prompt[:60])
 r = subprocess.run([sys.executable, str(SCRIPT)], input="not json", capture_output=True, text=True)
 assert r.returncode == 0 and not r.stdout
+r = subprocess.run([sys.executable, str(SCRIPT)], input="[" * 5000, capture_output=True, text=True)
+assert r.returncode == 0 and not r.stdout
+import os
+r = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps({"prompt": "what is the tax rate in UAE"}),
+                   capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING="cp1252"))
+assert r.returncode == 0 and "research-method" in r.stdout, r.stderr
 print("prompt_router: %s" % ("KEÇDİ" if not bad else "%d UĞURSUZ" % bad))
 sys.exit(1 if bad else 0)

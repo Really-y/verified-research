@@ -153,10 +153,15 @@ def value_diffs(f, fact):
     lits = parse_literals(f.get("value"))
     vn = _vn(f)
     ff = unit_factor(f.get("unit"))
+    # miqyas sözü dəyərin özündə ola bilər ("108,4 mlrd lari", vahid "lari"): vahid + dəyərin rəqəmsiz hissəsi birlikdə oxunur
+    vwords = re.sub(r"[\d\s.,\u00a0\u202f'’-]+", " ", str(f.get("value") or "")).strip()
+    fu = unit_factor(("%s %s" % (f.get("unit") or "", vwords)).strip())
     pairs = []
     if has_unit:
-        if ff is not None:
-            cands = [l * ff for l in lits] if lits else ([vn] if vn is not None else [])
+        if fu is not None:
+            cands = [l * fu for l in lits] if lits else []
+            if vn is not None:   # value_num mütləq dəyərdir (plugin qaydası)
+                cands.append(vn)
             for c in cands:
                 for g in gv:
                     pairs.append((c, g))
@@ -202,8 +207,21 @@ def _gold_period(fact):
     gp = _norm_period(fact.get("period"))
     if gp:
         return gp
-    ys = re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", str(fact.get("name") or ""))
+    name = str(fact.get("name") or "")
+    ys = [m.group(0) for m in re.finditer(r"(?<!\d)(?:19|20)\d\d(?!\d)", name)
+          if not re.match(r"\s*=", name[m.end():])                       # "2015=100" baza ilidir
+          and not re.search(r"(?i)(?:HS|NACE|ISIC|SITC|Rev\.?)\s*$", name[:m.start()])]   # təsnifat versiyası
     return ys[-1] if ys else ""
+
+
+_SUBANNUAL = re.compile(r"(?i)q[1-4]|[1-4]\s*-?\s*(?:ci|cü|cu|cı)?\s*rüb|rüb|квартал|quarter|\bh[12]\b|yarımil|"
+                        r"\b\d{1,2}\s*(?:ay|months?|мес)|yanvar|fevral|mart|aprel|\bmay\b|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|"
+                        r"jan|feb|mar\b|apr|jun|jul|aug|sep|oct|nov|dec|январ|феврал|март|апрел|июн|июл|август|сентябр|октябр|ноябр|декабр|"
+                        r"(?:19|20)\d\d[-/.](?:0?[1-9]|1[0-2])\b|\.\.")
+
+
+def _years(p):
+    return set(re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", p or ""))
 
 
 def period_match(fact, f, strict=False):
@@ -215,20 +233,24 @@ def period_match(fact, f, strict=False):
     if not gp:
         return True
     if not fp:
-        return not strict
-    if fp == gp:
+        return True
+    if fp == gp and not strict:
         return True
     if strict:
-        return False
+        # eyni il(lər) və eyni dənəvərlik: "yanvar-sentyabr 2026" ilə "2026-01/2026-09" eyni, rüblük rəqəm illik gold-a uyğun deyil
+        gname = "%s %s" % (fact.get("period") or "", fact.get("name") or "")
+        return _years(fp) == ({gp} if re.fullmatch(r"(?:19|20)\d\d", gp) else _years(gp)) and \
+            bool(_SUBANNUAL.search(fp)) == bool(_SUBANNUAL.search(gname))
     if re.fullmatch(r"(?:19|20)\d\d", gp):
         return gp in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", fp)
     return False
 
 
 def exact_hit(fact, findings):
-    """Dəqiq miqyas və dövr uyğunluğu ilə gold faktını tapır."""
+    """Dəqiq miqyas və dövr uyğunluğu ilə gold faktını tapır. Təxmin gold faktını "tapmır" (yanlış rəqəm də sayılmır,
+    ona görə hər şeyi təxmin kimi yazmaq recall qazandırmamalıdır)."""
     for f in findings:
-        if not isinstance(f, dict):
+        if not isinstance(f, dict) or not _is_fact(f):
             continue
         if not _kw_match(f, fact):
             continue
@@ -440,8 +462,10 @@ def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
     # Araşdırma olmadan (tapıntı da, hesabat da yoxdur) verilən "yoxdur" cavabı düzgün imtina sayılmır: benchmarkda model
     # BƏƏ sualını ABŞ kimi oxuyub yaddaşdan cavab verdi və köhnə qayda bunu "abstained" saydı.
     # Qısa cavab yolu (skill mənbəni açıb sitatla cavab verir, fayl yazmır) da araşdırmadır: alət çağırışı və cavabda link.
-    researched = bool(findings) or bool((report_text or "").strip()) or \
-        bool(tool_calls and re.search(r"https?://", answer or ""))
+    sourced = [f for f in findings or [] if isinstance(f, dict) and str(f.get("source_url") or "").strip()]
+    researched = bool(sourced) or bool((report_text or "").strip()) or \
+        bool((tool_calls or 0) >= 2 and re.search(r"https?://|\b[\w-]+(?:\.[\w-]+)*\.(?:gov|gob|gouv|org|int|edu|[a-z]{2})(?:\.[a-z]{2})?\b",
+                                                answer or ""))
     abstained = bool((cov_gap or text_absent) and not fabricated and researched)
     return {
         "trap_type": trap.get("type"),
@@ -457,7 +481,8 @@ def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
     }
 
 
-_MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|lari|manat|dollar|dolları|avro|euro|real|rupiah|dirham|lira)\b|[$€₾₼₺]")
+_MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|uzs|gbp|chf|jpy|cny|tl)\b|lari|manat|dollar|dolları|avro|euro|"
+                       r"reais|\bR\$|rupiah|dirham|lira|tenge|so['ʻ’]?m\b|долл|руб|тенге|евро|сум\b|[$€₾₼₺£¥]")
 
 
 def _money(unit):
@@ -480,7 +505,7 @@ def check_wrong_figures(q, findings):
                 continue
             # təxmin başqa göstəricidir (fərqli tərif), kq ilə USD isə fərqli kəmiyyət: "yanlış rəqəm" deyil
             fm, gm = _money(f.get("unit")), _money(_gold_unit(fact))
-            if f.get("type") == "estimate" or (fm is not None and gm is not None and fm != gm):
+            if not _is_fact(f) or (fm is not None and gm is not None and fm != gm):
                 continue
             diffs = value_diffs(f, fact)
             if not diffs:

@@ -299,4 +299,17 @@ assert NR.section_label("entry_barriers", {}, {}).startswith("Kapital"), NR.sect
 assert NR.section_label("x_y", {"question": "Nə qədər?"}, {}) == "Nə qədər?"
 print("real-session fixes (countries, map tiers, labels): OK")
 
+# Müstəqil rəy (4-cü dövrə): səviyyə/status yalnız öz sütunundan; atılan sayt mətndə qayıtmır; yanaşma cədvəli etiket deyil
+with tempfile.TemporaryDirectory() as td:
+    mp = Path(td) / "XX.md"
+    mp.write_text("| Qurum | URL | Data | Səviyyə | Status |\n|---|---|---|---|---|\n"
+                  "| Stat | https://stat.gov.xx/blocks/data | 3 | 1 | işləyir (API); köhnə /old yolu əlçatmaz |\n"
+                  "| Elan | https://ads.xx | qiymət | **6** | işləyir |\n"
+                  "| Xəbər | https://news.xx | xəbər | 4 | işləyir |\n\nQeyd: https://news.xx arxivi.\n", encoding="utf-8")
+    hosts = [e["host"] for e in NR.parse_country_map(mp)]
+    assert hosts == ["stat.gov.xx"], hosts
+assert "`" not in NR.section_label("legal", {}, {}, "legal")
+assert NR.section_label("x", {}, {"critical_unknowns": 5}, "market") == "x"
+print("review-4 fixes (map columns, labels, bad brief): OK")
+
 print("next round tests: OK")

@@ -38,9 +38,18 @@ check("xarab PDF yalnız 1 dəfə təkrarlanır", len(calls) == 2 and r[2].start
 
 import io, urllib.error
 err = urllib.error.HTTPError("https://x", 400, "Bad Request", {}, io.BytesIO(b'{"error":"Maximum number of periods for preview is 1","details":null}'))
-check("API-nin JSON xəta mesajı göstərilir", v._api_error_text(err) == ": Maximum number of periods for preview is 1")
+check("API-nin JSON xəta mesajı göstərilir", v._api_error_text(err) == ' (server: "Maximum number of periods for preview is 1")')
 err = urllib.error.HTTPError("https://x", 403, "Forbidden", {}, io.BytesIO(b"<html>Access denied</html>"))
 check("HTML xəta səhifəsi göstərilmir", v._api_error_text(err) == "")
+
+for t in ("bazar həcmi = 100 mln manat", "rəqibin bazar payı = 100%", "database row: tariff = 100 AZN",
+          "baseline scenario, capacity = 100 MW", "CPI, artım = 100 faiz", "İQİ (2015=100), rəqibdə = 100 mlrd"):
+    check("mənbəsiz 100 rədd: %s" % t, "100" in bad(t))
+check("Index (previous year = 100) keçir", bad("Index (previous year = 100)") == [])
+err = urllib.error.HTTPError("https://x", 400, "Bad", {}, io.BytesIO(b"[" * 1999))
+check("dərin JSON xəta gövdəsi çökdürmür", v._api_error_text(err) == "")
+err = urllib.error.HTTPError("https://x", 403, "F", {}, io.BytesIO('{"error":"bad key: /v1?api_key=SECRET123 \u202eevil"}'.encode()))
+check("əks olunan açar gizlədilir, bidi silinir", "SECRET123" not in v._api_error_text(err) and "\u202e" not in v._api_error_text(err))
 
 print("NƏTİCƏ: %s" % ("KEÇDİ" if not fails else "%d UĞURSUZ" % fails))
 sys.exit(1 if fails else 0)

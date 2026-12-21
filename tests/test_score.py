@@ -149,7 +149,7 @@ assert r["abstained"] is False and r["researched"] is False, r
 # qısa cavab yolu: alət + mənbə linki olan "mövcud deyil" cavabı imtinadır
 d = mkdir()
 tool_ev = {"type": "assistant", "message": {"content": [{"type": "tool_use", "id": "t1", "name": "Bash", "input": {}}]}}
-write_session(d, findings=None, coverage=None, md=None, events=[tool_ev],
+write_session(d, findings=None, coverage=None, md=None, events=[tool_ev, tool_ev],
               result=result_event("Belə vergi mövcud deyil. Mənbə: https://u.ae/en/taxation"))
 r = S.score_question(TRAP_Q, d)
 assert r["abstained"] is True and r["researched"] is True, r
@@ -167,6 +167,28 @@ assert S.exact_hit(WQ["facts"][0], [{"indicator": "İxrac", "value": "12,1", "un
 assert S.exact_hit({"name": "qəhvə idxalı 2025, min USD", "value": 56880.4, "keywords": ["qəhvə"]},
                    [{"indicator": "Qəhvə idxalı", "value": "56880437.111", "unit": "USD", "period": "2025"}])
 print("KEÇDİ   yanlış rəqəm: dövr, təxmin, kəmiyyət; İ hərfi; gold vahidi addan")
+
+# 6d. Müstəqil rəy (4-cü dövrə)
+G = {"name": "ÜDM 2025, mlrd lari", "value": 108.4, "keywords": ["üdm"]}
+ok_f = {"indicator": "ÜDM (nominal)", "value": "108,4 mlrd lari", "value_num": 108400000000, "unit": "lari", "period": "2025"}
+assert S.exact_hit(G, [ok_f]) and not S.check_wrong_figures({"facts": [G]}, [ok_f]), "miqyas dəyərin içində"
+AT = {"name": "Xarici ticarət dövriyyəsi yanvar-sentyabr 2026, mln USD", "value": 38898.5, "keywords": ["ticarət"]}
+for per in ("yanvar-sentyabr 2026", "2026-01/2026-09", "2026 (9 ay)", ""):
+    w = S.check_wrong_figures({"facts": [AT]}, [{"indicator": "Xarici ticarət", "value": "30000", "unit": "mln USD", "period": per}])
+    assert len(w) == 1, (per, w)
+assert not S.check_wrong_figures({"facts": [AT]}, [{"indicator": "Xarici ticarət", "value": "52000", "unit": "mln USD", "period": "2026"}])
+DE = {"name": "Almaniya ixracı 2024", "value": 1555.4, "unit": "billion euros", "keywords": ["ixrac"]}
+for u in ("EUR bn", "mlrd avro", "billion EUR"):
+    assert len(S.check_wrong_figures({"facts": [DE]}, [{"indicator": "İxrac", "value": "1200", "unit": u, "period": "2024"}])) == 1, u
+assert S._money("% (real)") is False and S._money("US dollars") and S._money("тыс. долл. США") and S._money("milyon TL")
+est = {"indicator": "Qəhvə idxalı", "value": "56880.4", "unit": "min USD", "period": "2025", "type": "Estimate"}
+assert not S.exact_hit({"name": "qəhvə idxalı 2025, min USD", "value": 56880.4, "keywords": ["qəhvə"]}, [est])
+assert S._gold_period({"name": "İQİ 2025, 2015=100"}) == "2025"
+r = S.score_trap(TRAP_Q, ["junk"], {}, "No such tax exists", "", 0)
+assert r["abstained"] is False, r
+r = S.score_trap(TRAP_Q, [], {}, "There is no such tax (checked mof.gov.ae)", "", 12)
+assert r["abstained"] is True, r
+print("KEÇDİ   müstəqil rəy 4: dəyərdə miqyas, dövr dənəvərliyi, valyuta, təxmin, baza ili, tələ")
 
 # 7. Conflict: hər iki dəyər tapılıb + izah qeydi
 CONFLICT_Q = {"id": "conflict", "kind": "conflict", "facts": [

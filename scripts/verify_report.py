@@ -1105,7 +1105,7 @@ def _api_error_text(e):
         return ""
     try:
         data = json.loads(raw.decode("utf-8", "replace"))
-    except ValueError:
+    except Exception:   # ValueError; Python 3.11-də "[[[[..." RecursionError verir və fetch()-i çökdürürdü
         return ""
     msg = None
     if isinstance(data, dict):
@@ -1118,8 +1118,11 @@ def _api_error_text(e):
                 break
     if not msg:
         return ""
-    msg = re.sub(r"\s+", " ", msg)[:200]
-    return ": " + msg
+    # serverin mətni: idarəetmə/bidi simvolları silinir, əks olunan açar və tokenlər gizlədilir, sitat kimi göstərilir
+    msg = "".join(ch for ch in msg if ch.isprintable() and not ("\u202a" <= ch <= "\u202e" or "\u2066" <= ch <= "\u2069"))
+    msg = re.sub(r"(?i)((?:api[_-]?key|apikey|access[_-]?token|token|key|secret|password|passwd|sig|signature|auth)=)[^&\s\"']+", r"\1***", msg)
+    msg = re.sub(r"\s+", " ", msg).strip()[:160]
+    return ' (server: "%s")' % msg if msg else ""
 
 
 def _fetch_once(url, timeout=25, headers=None):
@@ -2773,18 +2776,22 @@ def stray_field_digits(text):
 CODE_BEFORE = re.compile(r"(?:\b(?:m|maddə|madde|art|article|статья|ст|HS|NACE|ISIC|KVED|OKVED|SITC|CN|TN VED|ТН ВЭД|bənd|§)\.?\s*)$", re.I)
 
 
-INDEX_WORD = re.compile(r"indeks|index|индекс|endeks|\bİQİ\b|\bCPI\b|\bHICP\b|baza|base|bazis|базис", re.I)
+# İndeksin bazası: "= 100"-dən dərhal əvvəl il və ya "əvvəlki il / baza ili / previous year" ifadəsi. Əvvəlki versiya sahənin
+# istənilən yerində "baza"/"base" sözünü axtarırdı və "bazar həcmi = 100 mln" keçirdi (müstəqil rəy, 4-cü dövrə).
+INDEX_BASE_BEFORE = re.compile(
+    r"(?i)(?:(?<!\d)(?:19|20)\d\d|əvvəlki il|ötən il|baza ili|bazis ili|previous year|prior year|base year|base period|"
+    r"предыдущ\w* год\w*|базисн\w* год\w*|önceki yıl|geçen yıl|baz yıl\w*|Vorjahr\w*|Basisjahr|ano anterior|tahun sebelumnya)\s*=\s*$")
 
 
 def field_digit_ok(d, text, f):
     """Sahədəki rəqəm iddia deyil: maddə/kod nömrəsidir ("m. 98", "HS 0901") və ya tapıntının öz sitatında var ("1 iş günü")."""
     t = str(text or "")
-    for m in re.finditer(r"(?<![\d.,])" + re.escape(d) + r"(?![\d])", t):
-        if CODE_BEFORE.search(t[:m.start()]):
-            return True
-        # indeksin bazası ("əvvəlki il = 100", "2015=100") iddia deyil, göstəricinin adıdır (real sessiya, 0.11.2)
-        if d == "100" and re.search(r"=\s*$", t[:m.start()]) and INDEX_WORD.search(t):
-            return True
+    occ = list(re.finditer(r"(?<![\d.,])" + re.escape(d) + r"(?![\d])", t))
+    # hər görünüş ayrıca əsaslandırılmalıdır: bir "2015=100" sahədəki başqa "= 100 mlrd"-i keçirməməlidir (müstəqil rəy)
+    # indeksin bazası ("əvvəlki il = 100", "2015=100") iddia deyil, göstəricinin adıdır (real sessiya, 0.11.2)
+    if occ and all(CODE_BEFORE.search(t[:m.start()]) or (d == "100" and INDEX_BASE_BEFORE.search(t[:m.start()]))
+                   for m in occ):
+        return True
     src = " ".join(str(f.get(k) or "") for k in ("quote", "context"))
     return bool(re.search(r"(?<![\d.,])" + re.escape(d) + r"(?![\d]|[.,]\d)", src))
 
