@@ -252,8 +252,11 @@ def main(argv=None):
             {"id": angle_id, "value": value, "tier": finding.get("source_tier"),
              "answer_id": str(answer_id)})
     if not groups:
-        print("✘ XƏTA: triangulyasiya üçün ədədi cavabı olan bucaq tapılmadı",
-              file=sys.stderr)
+        print("✘ XƏTA: triangulyasiya üçün ədədi cavabı olan bucaq tapılmadı", file=sys.stderr)
+        for s_ in skipped:
+            print("  - %s: %s" % (s_["angle"], s_["reason"]), file=sys.stderr)
+        print("  Hər bucağın cavabı findings.json-dakı tapıntıdır (fact və ya estimate): bucağa \"answer_id\": \"<tapıntı id>\" yaz. "
+              "Rəqəmi bucağın özünə (value, value_num) yazma: skript onu oxumur, dəyər tapıntıdan gəlir.", file=sys.stderr)
         return 2
 
     units, all_converged = [], True

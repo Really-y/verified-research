@@ -1008,7 +1008,8 @@ def fetch(url, timeout=25, headers=None):
         r = _fetch_once(url, timeout, headers=headers) if use_headers else _fetch_once(url, timeout)
         status, note = r[0], r[2]
         transient = status in RETRY_STATUS or (status == 0 and re.search(
-            r"(?i)reset|timed? ?out|temporar|refused|remote end closed|incomplete", note or ""))
+            r"(?i)reset|timed? ?out|temporar|refused|remote end closed|incomplete", note or "")) \
+            or (status == 200 and (note or "").startswith("PDF oxunmadı:") and attempt == 0)   # yarımçıq yüklənmiş PDF (real sessiya: "Invalid object in /Pages", ikinci cəhddə oxundu)
         if not transient or attempt == RETRIES:
             if transient and attempt:
                 r = (r[0], r[1], "%s, %d təkrar cəhddən sonra (müvəqqəti xəta ola bilər)" % (note, attempt), r[3])
@@ -2701,11 +2702,17 @@ def stray_field_digits(text):
 CODE_BEFORE = re.compile(r"(?:\b(?:m|maddə|madde|art|article|статья|ст|HS|NACE|ISIC|KVED|OKVED|SITC|CN|TN VED|ТН ВЭД|bənd|§)\.?\s*)$", re.I)
 
 
+INDEX_WORD = re.compile(r"indeks|index|индекс|endeks|\bİQİ\b|\bCPI\b|\bHICP\b|baza|base|bazis|базис", re.I)
+
+
 def field_digit_ok(d, text, f):
     """Sahədəki rəqəm iddia deyil: maddə/kod nömrəsidir ("m. 98", "HS 0901") və ya tapıntının öz sitatında var ("1 iş günü")."""
     t = str(text or "")
     for m in re.finditer(r"(?<![\d.,])" + re.escape(d) + r"(?![\d])", t):
         if CODE_BEFORE.search(t[:m.start()]):
+            return True
+        # indeksin bazası ("əvvəlki il = 100", "2015=100") iddia deyil, göstəricinin adıdır (real sessiya, 0.11.2)
+        if d == "100" and re.search(r"=\s*$", t[:m.start()]) and INDEX_WORD.search(t):
             return True
     src = " ".join(str(f.get(k) or "") for k in ("quote", "context"))
     return bool(re.search(r"(?<![\d.,])" + re.escape(d) + r"(?![\d]|[.,]\d)", src))
