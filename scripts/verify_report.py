@@ -2210,6 +2210,7 @@ KT_TOKEN = re.compile(r"\{\{\s*key_table(?:\s*:\s*(\w+))?\s*\}\}")   # əsas rə
 HYP_TOKEN = re.compile(r"\{\{\s*hypotheses(?:\s*:\s*(\w+))?\s*\}\}")   # hipotezlər cədvəli hypotheses.json-dan
 ANGLE_TOKEN = re.compile(r"\{\{\s*angles(?:\s*:\s*(\w+))?\s*\}\}")   # yanaşmalar cədvəli angles.json-dan
 SEARCH_TOKEN = re.compile(r"\{\{\s*search_appendix(?:\s*:\s*(\w+))?\s*\}\}")   # axtarış jurnalı əlavəsi
+CAV_TOKEN = re.compile(r"\{\{\s*caveats(?:\s*:\s*(\w+))?\s*\}\}")   # məhdudiyyətlər siyahısı tapıntılardan + attribution sidecar-dan
 _MON = (r"yanvar|fevral|mart|aprel|may|iyun|iyul|avqust|sentyabr|oktyabr|noyabr|dekabr|january|february|march|april|june|july|"
         r"august|september|october|november|december|jan|feb|mar|apr|jun|jul|aug|sep|sept|oct|nov|dec|январ\w*|феврал\w*|"
         r"март\w*|апрел\w*|ма[йя]|июн\w*|июл\w*|август\w*|сентябр\w*|октябр\w*|ноябр\w*|декабр\w*|ocak|şubat|nisan|mayıs|"
@@ -4332,7 +4333,373 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     return info
 
 
-def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_path=None):
+# ---------- çarpaz ziddiyyət yoxlaması və {{caveats}} ----------
+# Eyni göstərici ayrıca tapıntılarda fərqli dəyər ala bilər (iki mənbə bir-birindən xəbərsiz);
+# corroboration daxili 10% qaydası bunu tutmur. Qrup: eyni ölkə, eyni dövr illəri, eyni vahid ailəsi
+# (mövcud vahid parseri _unit_key_scale) və oxşar göstərici adı (token Jaccard >= 0.6).
+_CONFLICT_STOPWORDS = {
+    "və", "ilə", "üçün", "haqqında", "olan", "olaraq", "üzrə", "daxil",
+    "the", "a", "an", "of", "in", "for", "and", "or", "to", "by", "per", "on", "at", "as", "is",
+    "в", "на", "и", "для", "по", "с", "к", "от", "до", "за", "из", "у", "о", "об", "со", "во",
+    "ve", "ile", "için", "olan", "olarak", "üzere", "üzerine", "bir", "bu",
+}
+_CONFLICT_COUNTRY_ALIASES = {
+    "azərbaycan": "AZ", "azerbaycan": "AZ", "azerbaijan": "AZ", "азербайджан": "AZ",
+    "gürcüstan": "GE", "gurcustan": "GE", "georgia": "GE", "грузия": "GE",
+    "qazaxıstan": "KZ", "kazakhstan": "KZ", "казахстан": "KZ",
+    "türkiyə": "TR", "türkiye": "TR", "turkiye": "TR", "turkey": "TR", "турция": "TR",
+    "özbəkistan": "UZ", "ozbekistan": "UZ", "uzbekistan": "UZ", "узбекистан": "UZ",
+    "abş": "US", "usa": "US", "united states": "US", "amerika": "US", "сша": "US", "америка": "US",
+    "rusiya": "RU", "russia": "RU", "россия": "RU",
+    "böyük britaniya": "GB", "great britain": "GB", "united kingdom": "GB",
+}
+_CONFLICT_DIRECTION_TOKENS = {"export", "exports", "import", "imports", "ixrac", "idxal",
+                              "экспорт", "импорт", "ihracat", "ithalat"}
+
+
+def _indicator_tokens(indicator):
+    s = unicodedata.normalize("NFC", str(indicator or "")).casefold()
+    return {t for t in re.findall(r"[^\W\d_]+", s, re.UNICODE) if t not in _CONFLICT_STOPWORDS}
+
+
+def _conflict_discriminators(toks):
+    """Mənanı dəyişən token kateqoriyaları: tək tərəfində olması göstəricini fərqli edir
+    (re-export, per capita, nominal/real, gross/net, proqnoz)."""
+    cats = set()
+    for t in toks:
+        if t == "re" or t in ("reexport", "reexports", "reeksport", "təkrar", "tekrar") or t.startswith("реэкспорт"):
+            cats.add("reexport")
+        if t == "capita" or t.startswith("adambaş") or t in ("başına", "basina", "душу"):
+            cats.add("percapita")
+        if t == "nominal" or t.startswith("номинал"):
+            cats.add("nominal")
+        if t == "real" or t == "reel" or t.startswith("реальн"):
+            cats.add("real")
+        if t in ("gross", "net", "ümumi", "xalis", "netto") or t.startswith(("валов", "чист")):
+            cats.add("grossnet")
+        if t in ("forecast", "təxmin", "tahmin", "tahmini") or t.startswith(("proqnoz", "прогноз")):
+            cats.add("forecast")
+    return cats
+
+
+def _indicator_similar(a, b):
+    if not a or not b:
+        return False
+    if _conflict_discriminators(a) != _conflict_discriminators(b):
+        return False
+    if (a & _CONFLICT_DIRECTION_TOKENS) != (b & _CONFLICT_DIRECTION_TOKENS):
+        return False
+    # Söz dəstləri EYNİ olmalıdır. Real ge_market sessiyasında oxşarlıq (Jaccard >= 0.6) yanlış ziddiyyət verdi:
+    # "Aktiv subyektlər" / "Qeydiyyatda olan subyektlər", "Qəhvə idxalı" / "Rusiyadan qəhvə idxalı" — bir sözlük
+    # təyin mənanı dəyişir. Eyni göstəricinin iki mənbədən fərqli rəqəmi (seçmə sübutun əsas halı) yenə tutulur.
+    return a == b
+
+
+def _conflict_country(f):
+    raw = str((f or {}).get("country") or "").strip()
+    if not raw:
+        return ""
+    key = re.sub(r"\s+", " ", unicodedata.normalize("NFC", raw).casefold()).strip(" .")
+    if key in _CONFLICT_COUNTRY_ALIASES:
+        return _CONFLICT_COUNTRY_ALIASES[key]
+    if re.fullmatch(r"[A-Za-z]{2}", raw):
+        return raw.upper()
+    return key
+
+
+def _discrepancy_note_ok(f):
+    return len(re.findall(r"\S+", str((f or {}).get("discrepancy_note") or ""))) >= 5
+
+
+def _superseded_ids(findings):
+    ids = {str(f.get("id")) for f in (findings or []) if isinstance(f, dict) and f.get("id") not in (None, "")}
+    sup = set()
+    for f in (findings or []):
+        if not isinstance(f, dict):
+            continue
+        raw = f.get("supersedes")
+        targets = list(raw) if isinstance(raw, (list, tuple, set)) else ([raw] if raw not in (None, "") else [])
+        for t in targets:
+            t = str(t).strip()
+            if t and t in ids and t != str(f.get("id") or ""):
+                sup.add(t)
+    return sup
+
+
+def _corr_entry_matches(entry, other):
+    if not isinstance(entry, dict) or not isinstance(other, dict):
+        return False
+    oid = str(other.get("id") or "")
+    for k in ("id", "finding_id", "fid"):
+        eid = str(entry.get(k) or "")
+        if eid and oid and eid == oid:
+            return True
+    eurl, ourl = str(entry.get("source_url") or ""), str(other.get("source_url") or "")
+    if not eurl or not ourl or strip_text_fragment(eurl) != strip_text_fragment(ourl):
+        return False
+    ev, ov = entry.get("value"), other.get("value")
+    if ev in (None, "") or ov in (None, ""):
+        return True
+    if norm_num(ev) == norm_num(ov):
+        return True
+    evn, ovn = entry.get("value_num"), other.get("value_num")
+    return (isinstance(evn, (int, float)) and not isinstance(evn, bool)
+            and isinstance(ovn, (int, float)) and not isinstance(ovn, bool)
+            and math.isfinite(float(evn)) and math.isfinite(float(ovn)) and float(evn) == float(ovn))
+
+
+def _corr_linked(a, b):
+    """İki tapıntı bir-birinin corroboration girdisidirsə, cüt ayrıca çarpaz yoxlamadan azaddır
+    (həmin fərq tapıntının öz discrepancy_note qaydası ilə idarə olunur)."""
+    for owner, other in ((a, b), (b, a)):
+        corr = (owner or {}).get("corroboration") if isinstance(owner, dict) else None
+        if isinstance(corr, list) and any(_corr_entry_matches(e, other) for e in corr):
+            return True
+    return False
+
+
+def _conflict_period_key(f):
+    """(dövr illəri, subillik əlaməti): illik 2024 ilə 2024-Q1, Q1 ilə Q2 eyni qrupa düşmür
+    (illər dəsti təkbaşına onları ayırmır, yanlış rədd olardı)."""
+    p = unicodedata.normalize("NFC", str(f.get("period") or "")).casefold()
+    sub = ""
+    m = re.search(r"(?<!\d)(?:q([1-4])|([1-4])q)(?!\d)", p)
+    if m:
+        sub = "q" + (m.group(1) or m.group(2))
+    else:
+        m = re.search(r"\bw(\d{1,2})(?!\d)", p)
+        if m:
+            sub = "w" + m.group(1)
+        else:
+            m = re.search(r"\b\d{4}-\d{2}-\d{2}\b", p)
+            if m:
+                sub = m.group()
+            else:
+                m = re.search(r"\b((?:19|20)\d{2})[-/](\d{1,2})(?![\d-])", p)
+                if m and 1 <= int(m.group(2)) <= 12:
+                    sub = "%s-%02d" % (m.group(1), int(m.group(2)))
+                elif _is_subannual(f):
+                    sub = "subannual"
+    return (frozenset(_period_years(f)), sub)
+
+
+def _conflict_groups(findings):
+    """Eyni ölkə/dövr/vahid ailəsi və oxşar göstəricili fakt tapıntılarının komponentləri.
+    Dəyərlər vahid miqyası ilə normallaşdırılıb (_angle_base_value / _unit_key_scale)."""
+    findings = findings if isinstance(findings, list) else []
+    sup = _superseded_ids(findings)
+    cands = []
+    for f in findings:
+        if not isinstance(f, dict):
+            continue
+        if str(f.get("type") or "fact").strip().lower() != "fact":
+            continue
+        fid = str(f.get("id") or "")
+        if fid and fid in sup:
+            continue
+        val, _bad = _angle_base_value(f)
+        if val is None or not math.isfinite(val):
+            continue
+        cands.append({"f": f, "value": float(val), "country": _conflict_country(f),
+                      "period": _conflict_period_key(f), "unit_key": _unit_key_scale(f.get("unit"))[0],
+                      "toks": _indicator_tokens(f.get("indicator"))})
+    n = len(cands)
+    parent = list(range(n))
+
+    def find(i):
+        while parent[i] != i:
+            parent[i] = parent[parent[i]]
+            i = parent[i]
+        return i
+
+    for i in range(n):
+        for j in range(i + 1, n):
+            a, b = cands[i], cands[j]
+            if a["country"] != b["country"] or not a["period"][0] or a["period"] != b["period"]:
+                continue
+            if a["unit_key"] != b["unit_key"]:
+                continue
+            if _corr_linked(a["f"], b["f"]):
+                continue
+            if not _indicator_similar(a["toks"], b["toks"]):
+                continue
+            ri, rj = find(i), find(j)
+            if ri != rj:
+                parent[rj] = ri
+    comps = {}
+    for i in range(n):
+        comps.setdefault(find(i), []).append(i)
+    groups = []
+    for idxs in comps.values():
+        if len(idxs) < 2:
+            continue
+        members = [cands[i]["f"] for i in sorted(idxs)]
+        vals = [cands[i]["value"] for i in sorted(idxs)]
+        if all(v == 0 for v in vals):
+            spread = 0.0
+        elif any(v == 0 for v in vals) or (any(v > 0 for v in vals) and any(v < 0 for v in vals)):
+            spread = None
+        else:
+            spread = max(abs(v) for v in vals) / min(abs(v) for v in vals) - 1.0
+        groups.append({"findings": members, "values": vals, "spread": spread,
+                       "all_notes": all(_discrepancy_note_ok(f) for f in members),
+                       "any_note": any(_discrepancy_note_ok(f) for f in members),
+                       "label": str(members[0].get("indicator") or members[0].get("id") or "?"),
+                       "ids": [str(f.get("id") or "") for f in members]})
+    groups.sort(key=lambda g: (g["label"].casefold(), g["ids"]))
+    return groups
+
+
+def _conflict_part(f):
+    lab = re.sub(r"\s+", " ", str(f.get("indicator") or f.get("id") or "?")).strip()
+    fid = str(f.get("id") or "").strip()
+    if fid and fid != lab:
+        lab = "%s (%s)" % (lab, fid)
+    u = str(f.get("unit") or "").strip()
+    val = re.sub(r"\s+", " ", str(f.get("value") or "?")).strip()
+    return "%s = %s%s" % (lab, val, "%" if u == "%" else ((" " + u) if u else ""))
+
+
+def check_conflicts(R, findings):
+    """Çarpaz tapıntı ziddiyyəti: qrupda max/min - 1 > 10% isə rədd, əgər hər tapıntıda
+    >= 5 sözlük discrepancy_note yoxdursa. Qaytarır: >10% fərqli qruplar (qeydlilər daxil)."""
+    out = []
+    for g in _conflict_groups(findings):
+        spread = g["spread"]
+        if spread is None or spread <= AGREE_TOLERANCE:
+            continue
+        out.append(g)
+        if g["all_notes"]:
+            continue
+        R.bad("ZİDDİYYƏTLİ RƏQƏMLƏR: %s (%.0f%% fərqlənir). Hər tapıntıya discrepancy_note "
+              "(>= 5 söz) yaz və hesabatda hər iki rəqəmi göstər; köhnə rəqəmi supersedes ilə "
+              "işarələ və ya təsdiq əlaqəsini göstər" % ("; ".join(_conflict_part(f) for f in g["findings"]), spread * 100))
+    return out
+
+
+CAVEATS_HEAD = {
+    "az": ("Tək mənbəyə söykənən əsas rəqəmlər:",
+           "Mənbələr arasında fərqlənən rəqəmlər (izahı discrepancy_note-dədir):",
+           "Attribution yoxlamasında partial hökmü alan cümlələr:",
+           "Qeyd yoxdur: tək mənbəli əsas rəqəm, mənbələr arasında fərqlənən rəqəm qrupu və ya partial attribution hökmü tapılmadı."),
+    "en": ("Key figures based on a single source:",
+           "Figures that differ between sources (explained in discrepancy_note):",
+           "Sentences with a partial attribution verdict:",
+           "No caveats: no single-source key figure, cross-source discrepancy group, or partial attribution verdict was found."),
+    "ru": ("Ключевые показатели, основанные на единственном источнике:",
+           "Показатели, различающиеся между источниками (объяснение в discrepancy_note):",
+           "Предложения с вердиктом partial в атрибуционной проверке:",
+           "Оговорок нет: не найдено ключевых показателей из единственного источника, расхождений между источниками или вердиктов partial."),
+    "tr": ("Tek kaynağa dayanan temel rakamlar:",
+           "Kaynaklar arasında farklılık gösteren rakamlar (açıklama discrepancy_note içindedir):",
+           "Atıf denetiminde partial kararı alan cümleler:",
+           "Uyarı yok: tek kaynaklı temel rakam, kaynaklar arası farklılık grubu veya partial atıf kararı bulunamadı."),
+}
+
+
+def _caveat_cell(x):
+    return re.sub(r"\s+", " ", str(x or "")).replace("|", "/").strip()
+
+
+def _caveat_value(f):
+    v, u = _caveat_cell(f.get("value")), _caveat_cell(f.get("unit"))
+    if not u:
+        return v
+    return v + "%" if u == "%" else ((v + " " + u) if v else u)
+
+
+def _caveat_meta(f):
+    meta = []
+    for x in (_caveat_cell(f.get("period")), _conflict_country(f), host_of(str(f.get("source_url") or ""))):
+        if x and x not in meta:
+            meta.append(x)
+    return " (%s)" % ", ".join(meta) if meta else ""
+
+
+def _partial_verdicts(attribution):
+    if isinstance(attribution, dict):
+        data = _sidecar_list(attribution, ("verdicts", "checked", "attribution", "judgements", "judgments"))
+    elif isinstance(attribution, list):
+        data = attribution
+    else:
+        data = None
+    return [v for v in (data or []) if isinstance(v, dict)
+            and str(v.get("verdict") or "").strip().lower() == "partial"]
+
+
+def caveats_text(findings, attribution=None, lang="az"):
+    """{{caveats}} məzmunu: tək mənbəli əsas rəqəmlər, discrepancy_note-lu ziddiyyət qrupları
+    (hər iki dəyər) və varsa attribution sidecar-dakı partial hökmlər; heç biri yoxdursa bir cümlə."""
+    findings = findings if isinstance(findings, list) else []
+    h = CAVEATS_HEAD.get(lang, CAVEATS_HEAD["en"]) if lang else CAVEATS_HEAD["az"]
+    lines = []
+    sup = _superseded_ids(findings)
+    singles = []
+    for f in findings:
+        if not isinstance(f, dict) or not f.get("key") or f.get("type") == "estimate":
+            continue
+        if str(f.get("id") or "") in sup:
+            continue
+        corr = f.get("corroboration")
+        if isinstance(corr, list) and any(isinstance(c, dict) and c for c in corr):
+            continue
+        singles.append(f)
+    if singles:
+        lines.append(h[0])
+        for f in singles:
+            lines.append("- %s = %s%s" % (_caveat_cell(f.get("indicator")), _caveat_value(f), _caveat_meta(f)))
+    groups = [g for g in _conflict_groups(findings)
+              if g["spread"] is not None and g["spread"] > AGREE_TOLERANCE and g["any_note"]]
+    if groups:
+        lines.append(h[1])
+        for g in groups:
+            parts = ["%s = %s%s" % (_caveat_cell(f.get("indicator")), _caveat_value(f), _caveat_meta(f))
+                     for f in g["findings"]]
+            notes = []
+            for f in g["findings"]:
+                if _discrepancy_note_ok(f):
+                    note = _caveat_cell(f.get("discrepancy_note"))[:200].rstrip()
+                    if note and note not in notes:
+                        notes.append(note)
+            bullet = "- %s (%s%%)" % ("; ".join(parts), _fmt_num(round(g["spread"] * 100, 1)))
+            if notes:
+                bullet += ": " + " ".join(notes)
+            lines.append(bullet)
+    parts = _partial_verdicts(attribution)
+    if parts:
+        lines.append(h[2])
+        for v in parts:
+            cid = _caveat_cell(v.get("cid")) or "?"
+            reason = _caveat_cell(v.get("reason") or v.get("note"))[:200].rstrip()
+            lines.append("- %s: partial%s" % (cid, (" — " + reason) if reason else ""))
+    return "\n".join(lines) if lines else h[3]
+
+
+def _caveat_note_errors(findings, attribution):
+    """Caveats hesabat mətninə köçürür: qeyd/səbəb mətnində mənbəsiz rəqəm gizlədilə bilməz."""
+    errs = []
+    for f in (findings if isinstance(findings, list) else []):
+        if not isinstance(f, dict):
+            continue
+        note = str(f.get("discrepancy_note") or "")
+        if not note.strip():
+            continue
+        bad = [d for d in stray_field_digits(note) if not field_digit_ok(d, note, f)]
+        if bad:
+            errs.append("QEYD MƏTNİNDƏ MƏNBƏSİZ RƏQƏM: %s (%s). discrepancy_note-da yalnız izah yaz; "
+                        "rəqəm ayrıca tapıntı olmalıdır" % (f.get("indicator") or f.get("id") or "?", ", ".join(bad)))
+    for v in _partial_verdicts(attribution):
+        txt = str(v.get("reason") or v.get("note") or "")
+        if not txt.strip():
+            continue
+        bad = [d for d in stray_field_digits(txt) if not field_digit_ok(d, txt, {})]
+        if bad:
+            errs.append("ATTRIBUTION SƏBƏBİNDƏ MƏNBƏSİZ RƏQƏM: %s (%s). Səbəbdə rəqəm yazma; "
+                        "rəqəm ayrıca tapıntı olmalıdır" % (v.get("cid") or "?", ", ".join(bad)))
+    return errs
+
+
+def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_path=None, attribution=None):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     errs, out = [], []
@@ -4365,6 +4732,13 @@ def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_p
                     errs.append("BOŞLUQ MƏTNİNDƏ MƏNBƏSİZ RƏQƏM: %s (%s). searched-də yalnız harada axtardığını və nəticəni sözlə yaz; "
                                 "rəqəm tapıntıdır" % (k, ", ".join(bad)))
             out.append(gaps_table(coverage, gt.group(1) or "az"))
+            continue
+        ct = CAV_TOKEN.search(ln)
+        if ct:   # məhdudiyyətlər tapıntılardan və attribution sidecar-dan yaranır (token məcburi deyil)
+            if CAV_TOKEN.sub("", ln).strip():
+                errs.append("{{caveats}} AYRICA SƏTİRDƏ OLMALIDIR: \"%s\"" % ln.strip()[:80])
+            errs.extend(_caveat_note_errors(findings, attribution))
+            out.append(caveats_text(findings, attribution, ct.group(1) or "az"))
             continue
         ht = HYP_TOKEN.search(ln)
         if ht:   # hipotezlər cədvəli hypotheses.json-dan yaranır (rəqəmlər calc-dan)
@@ -4871,9 +5245,9 @@ def check_currency(R, findings, md, src=None, token_mode=False):
             R.bad(msg)
 
 
-def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None, log_path=None):
+def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None, log_path=None, attribution=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
-    rendered, errs = render_src(src, findings, coverage, hypotheses, angles, log_path=log_path)
+    rendered, errs = render_src(src, findings, coverage, hypotheses, angles, log_path=log_path, attribution=attribution)
     if gap_items(coverage) and not GAPS_TOKEN.search(src):
         R.bad("BOŞLUQLAR BÖLMƏSİ YOXDUR: coverage.json-da %d bölmə tapılmayıb və ya qismən tapılıb. src.md-də boşluqlar başlığının "
               "altına ayrıca sətirdə {{gaps}} yaz (cədvəl coverage.json-dan yaranır)" % len(gap_items(coverage)))
@@ -4954,7 +5328,7 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = SEARCH_TOKEN.sub(" ", ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t)))))))
+    t = SEARCH_TOKEN.sub(" ", CAV_TOKEN.sub(" ", ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t))))))))
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = re.sub(r"(\{\{\s*y\s*:[^{}]*\}\})\s*=\s*100(?!\d)", r"\1", t)   # indeks bazası "(2010=100)": 100 tokensiz say deyil
     t = Y_TOKEN.sub(" ", t)
@@ -5411,8 +5785,13 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         src_text = src_path.read_text(encoding="utf-8")
         hyp_json = read_hypotheses(stem)
         ang_json = read_angles(stem)
+        _attr_path = Path(str(stem) + ".attribution.json")
+        try:
+            _attr_json = json.loads(_attr_path.read_text(encoding="utf-8")) if _attr_path.exists() else None
+        except (OSError, ValueError):
+            _attr_json = None   # formatını check_attribution ayrıca bildirir
         nonq = check_src(R, src_text, findings, md, cov_json, hyp_json, ang_json,
-                         log_path=SL.resolve_log_path(report_path))
+                         log_path=SL.resolve_log_path(report_path), attribution=_attr_json)
         check_hypotheses(R, stem, findings, md, src_text, token_mode)
         angle_info = check_angles(R, stem, findings, md, src_text, token_mode)
         _hyp_ids = {str(h.get("id")).strip() for h in (hyp_json.get("hypotheses") or [])
@@ -5422,6 +5801,12 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         _cov_secs = set((cov_json.get("items") or {}).keys()) if isinstance(cov_json, dict) and isinstance(cov_json.get("items"), dict) else set()
         brain_info = check_brainstorm(R, stem, token_mode, _hyp_ids, _ang_ids, _cov_secs)
         attr_info = check_attribution(R, stem, findings, src_text)
+        for _cg in check_conflicts(R, findings):
+            if _cg.get("all_notes"):
+                st["discrepancies"].append("%s: %s (%.0f%%). %s" % (
+                    _cg["label"], "; ".join(_conflict_part(f) for f in _cg["findings"]),
+                    _cg["spread"] * 100,
+                    "; ".join(str(f.get("discrepancy_note") or "").strip() for f in _cg["findings"])))
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:

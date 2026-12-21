@@ -31,8 +31,12 @@ def main():
         coverage = None   # yoxlama skripti çatışmayan coverage.json-u ayrıca bildirir
     hyp = v.read_hypotheses(src.with_name(stem))
     angles = v.read_angles(src.with_name(stem))
+    try:
+        attribution = json.loads(src.with_name(stem + ".attribution.json").read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        attribution = None   # yoxdursa/pozuqdursa {{caveats}} partial-rsız render olunur; verify ayrıca bildirir
     out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [],
-                             coverage, hyp, angles, log_path=SL.resolve_log_path(src))
+                             coverage, hyp, angles, log_path=SL.resolve_log_path(src), attribution=attribution)
     for e in errs:
         print("✘ " + e)
     if errs:

@@ -3,7 +3,7 @@
 
 İstifadə: python3 extract_claims.py reports/<ad>.src.md
 
-Hər cümlə (bölmənin mətni; {{key_table}}/{{hypotheses}}/{{angles}}/{{gaps}} və
+Hər cümlə (bölmənin mətni; {{key_table}}/{{hypotheses}}/{{angles}}/{{gaps}}/{{caveats}} və
 əl ilə yazılmış cədvəl sətirləri buraxılır) {"cid", "sentence", "findings",
 "evidence"} olur: sentence tokenlərin render olunmuş mətni, evidence isə
 həmin tapıntıların judge-un görəcəyi sahələridir. Cümlə bölgüsü onluq
@@ -29,9 +29,9 @@ sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_report as _V  # noqa: E402  (snapshot arxivi + CELL/mətn köməkçiləri yenidən istifadə olunur)
 
 FINDING_TOKEN_RE = re.compile(r"\{\{\s*(?:f|fu)\s*:\s*([\w.-]+)\s*\}\}")
-ANY_TOKEN_RE = re.compile(r"\{\{\s*(f|fu|n|y)\s*:\s*([^{}]*?)\s*\}\}|\{\{\s*(key_table|hypotheses|angles|gaps)(?:\s*:\s*\w+)?\s*\}\}")
-DIRECTIVE_ONLY_RE = re.compile(r"^\s*\{\{\s*(key_table|hypotheses|angles|gaps)(?:\s*:\s*\w+)?\s*\}\}\s*$")
-DIRECTIVE_RE = re.compile(r"\{\{\s*(key_table|hypotheses|angles|gaps)(?:\s*:\s*\w+)?\s*\}\}")
+ANY_TOKEN_RE = re.compile(r"\{\{\s*(f|fu|n|y)\s*:\s*([^{}]*?)\s*\}\}|\{\{\s*(key_table|hypotheses|angles|gaps|caveats)(?:\s*:\s*\w+)?\s*\}\}")
+DIRECTIVE_ONLY_RE = re.compile(r"^\s*\{\{\s*(key_table|hypotheses|angles|gaps|caveats)(?:\s*:\s*\w+)?\s*\}\}\s*$")
+DIRECTIVE_RE = re.compile(r"\{\{\s*(key_table|hypotheses|angles|gaps|caveats)(?:\s*:\s*\w+)?\s*\}\}")
 EVIDENCE_FIELDS = ("indicator", "value", "unit", "period", "country", "quote", "source_url")
 CONTEXT_CHARS = 400   # sitatın hər tərəfindən səhifə mətnindən götürülən kontekst uzunluğu
 
