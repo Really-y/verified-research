@@ -1,5 +1,25 @@
 # Sınaq nəticələri
 
+## 2026-12-21, v0.10.5–0.11.1: memarlıq rəyi (Fable), işçi agentlər, qızıl dəst
+
+Layihənin bütün memarlığı təzə kontekstli rəyçi agentə (Fable) verildi. Rəy 10 bənd qaytardı. Bəndlərin bir hissəsini Claude özü etdi, bir hissəsini OpenCode işçiləri (DeepSeek V4.1 Flash, Muse Ember 1.1) ayrı worktree-lərdə etdi; hər işçi dəyişikliyini Claude oxudu, səhvlərini düzəltdi, sonra birləşdirdi.
+
+| Versiya / commit | Nə | Kim | Yoxlamada tapılan səhv |
+|---|---|---|---|
+| 0.10.5 | Araşdırmaçı tapıntını `Write` + `merge_findings.py --from` ilə əlavə edir | Claude | Real sessiyada heredoc-lu `merge_findings --add` icazə qaydası tərəfindən 12+ dəfə rədd edildi; agent vaxtını buna xərcləyirdi |
+| 0.10.6 | critic `critique.json`-u özü yazır, hook onu HMAC ilə imzalayır; imzasız tənqid rədd olunur (rəy #7). GitHub Actions CI. Köhnəlmiş KNOWN girişi indi test uğursuzluğudur (#10) | Claude | – |
+| 1e32313 | Benchmark qiymətləndiricisi v2: dəqiq miqyas, yanlış rəqəm, tələ, ziddiyyət, xərc/vaxt (#1) | DeepSeek | – |
+| 1ce42ed | Hook: plugin skriptləri oxuma sayılır, dəyişməyən hesabat yenidən yoxlanmır (#3) | DeepSeek | Keşdəki UĞURSUZ nəticə exit 0 qaytarırdı, yəni ikinci yazı rədd olunmurdu. Heş axtarış jurnalını və qəbzləri daxil etmirdi: yeni hökm gəldikdə köhnə nəticə qalırdı. Hər ikisi düzəldi |
+| 01dbccd | Ətribusiya hakimi səhifə kontekstini görür: başlıq, bölmə, cədvəl başlığı, ±400 simvol (#4) | Muse | Kontekst dəqiq müqayisə olunurdu; canlı yoxlama snapshot-u yenidən yazanda dinamik səhifə sonsuz "dəyişdirilib" xətasına düşürdü. İndi yalnız struktur sahələri dəqiq, ətraf mətn isə "səhifədə olmayan söz" qaydası ilə yoxlanır |
+| 0.11.0 | Tapıntılar arası ziddiyyət yoxlaması və `{{caveats}}` tokeni (#5) | Muse | Göstərici adları Jaccard ≥ 0.6 ilə oxşar sayılırdı; real sessiyanın datasında 2 yanlış ziddiyyət verdi ("aktiv" və "qeydiyyatlı" müəssisə; "cəmi" və "tərəfdaş üzrə"). İndi söz dəstləri eyni olmalıdır |
+| 7e29150 | Qızıl dəst 6 → 38 sual, 8 ölkə (#1) | DeepSeek + Muse | Gold-A-da Dünya Bankı API cavabı olan suallar mənbə göstərilmədən verilirdi (model başqa mənbədə fərqli rəqəm tapıb haqlı ola bilərdi); 0.1% fərqli iki "ziddiyyət" sualı əslində ziddiyyət deyildi və silindi |
+| 0.11.1 | Rəqəm cədvəlin ili dövrə uyğun gəlməyən sütunundadırsa xəbərdarlıq (#6, hələ rədd yox) | Claude | colspan/rowspan olan cədvəldə yanlış xəbərdarlıq; belə səhifələr atlanır |
+
+Qızıl dəst: 28 rəqəm, 4 tələ (cavabı olmayan sual), 4 hüquqi, 2 ziddiyyət sualı; GE 10, AZ 5, DE 5, TR 4, AE 4, BR 4, ID 4, KZ 2. Hər sitat `gold_check.py` ilə canlı mənbədə yenidən yoxlanıb.
+
+Edilməyənlər (sahibin qərarı lazımdır): sürətli/standart/dərin profillər (sidecar-ları istəyə bağlı etmək), 38 sualı işə salmağın xərci, sütun xəbərdarlığını rədd etməyə çevirmək, araşdırmaçılardan WebFetch-i götürmək. Texniki olaraq açıq qalanlar: axtarış jurnalının imzalanması, `verify_report.py`-nin modullara bölünməsi.
+
+
 ## 2026-12-21, v0.9.3–0.10.4: ətribusiya hakimi, axtarış jurnalı, müstəqil rəy (2-ci dövrə)
 
 | Versiya | Nə | Yoxlama |

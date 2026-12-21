@@ -166,5 +166,5 @@ bash tests/run_tests.sh
 - JavaScript ilə qurulan səhifələr üçün `fetch_text.py --render` işlət və tapıntıya `"render": "js"` yaz (Node+Playwright, ehtiyat kimi Chrome/Chromium).
 - `global.md`, `countries/AZ.md` və `tools.md` sətirlərinin çoxu "yoxlanılmayıb" statusundadır; ilk istifadədə təsdiqlənməlidir.
 - Təhlil, bal cədvəlləri və tövsiyələr mühakimədir, avtomatik yoxlanılmır.
-- Skript tənqidin aparıldığını və cavablandığını yoxlayır, etirazların haqlı olub-olmadığını yox. Tənqidçi də yanıla bilər; hansı tərəfin haqlı olduğuna siz qərar verirsiniz.
+- Tənqid faylını critic özü yazır və hook onu imzalayır, ona görə əsas agent etirazları yumşalda bilməz; amma skript etirazların haqlı olub-olmadığını yoxlamır. Tənqidçi də yanıla bilər; hansı tərəfin haqlı olduğuna siz qərar verirsiniz.
 - Fiziki şəxslər haqqında şəxsi məlumat toplanmır. Tibb, hüquq, vergi və investisiya qərarlarında yekun söz mütəxəssisindir.
