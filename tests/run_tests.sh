@@ -88,6 +88,7 @@ FAIL=0
 check() { # ad, gözlənilən kod, gözlənilən mətn
   [ -f "reports/$1.coverage.json" ] || [ "$1" = nocoverage ] || cp default.coverage.json "reports/$1.coverage.json"
   [ -f "reports/$1.critique.json" ] || [ "$1" = nocritique ] || cp default.critique.json "reports/$1.critique.json"
+  [ -f "reports/$1.critique.json" ] && [ "$1" != unsignedcrit ] && python3 "$ROOT/tests/make_critique_receipt.py" "reports/$1.critique.json"
   [ -f "reports/$1.brief.json" ] || [ "$1" = nobrief ] || cp default.brief.json "reports/$1.brief.json"
   [ -f "reports/$1.factcheck.json" ] || [ "$1" = nofactcheck ] || python3 "$ROOT/tests/make_factcheck.py" "reports/$1.findings.json"
   if [ -f "reports/$1.md" ] && [ "$1" != noheading ] && ! grep -q "^## Tənqid və əks mövqe" "reports/$1.md"; then
@@ -186,6 +187,7 @@ echo "--- səhifə arxivi"
 python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
 python3 "$ROOT/tests/test_render.py" || FAIL=1
 python3 "$ROOT/tests/test_merge.py" || FAIL=1
+python3 "$ROOT/tests/test_critic_sign.py" || FAIL=1
 python3 "$ROOT/tests/test_findings_kb.py" || FAIL=1
 python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
 python3 "$ROOT/tests/test_guard.py" || FAIL=1

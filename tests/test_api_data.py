@@ -589,6 +589,7 @@ def integrated(finding):
                  {"text": "Mövsümilik nəzərə alınmayıb", "severity": "low",
                   "response": "partially", "response_note": "Boşluqlar bölməsinə qeyd əlavə olundu, data tapılmadı"}]},
             ensure_ascii=False), encoding="utf-8")
+        __import__("verify_report").critique_receipt(reports / "api.critique.json")   # hook-un critic imzasını təqlid edir
         (reports / "api.findings.json").write_text(json.dumps([finding], ensure_ascii=False), encoding="utf-8")
         fc = {"author": "fact-checker", "checked": [
             {k: finding.get(k, "") for k in ("quote", "value", "unit", "period", "indicator", "country", "source_url")} |

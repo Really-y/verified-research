@@ -145,10 +145,16 @@ def guard_factcheck(data):
         return 0
     fp = str((data.get("tool_input") or {}).get("file_path") or "")
     low = fp.lower()
-    if low.endswith(".factcheck.json.receipt") or low.endswith(".attribution.json.receipt"):
+    if low.endswith((".factcheck.json.receipt", ".attribution.json.receipt", ".critique.json.receipt")):
         Path(fp).unlink(missing_ok=True)
         sys.stderr.write("verified-research: qəbz faylını yalnız hook yazır; silindi.\n")
         return 2
+    if low.endswith(".critique.json") and Path(fp).exists():
+        # critic yazanda imzalanır; müəllif yalnız response sahələrini doldurur (imza onları əhatə etmir),
+        # etirazı dəyişsə və ya silsə verify_report imzanın uyğunsuzluğunu görür. Qəbz burada silinmir.
+        if str(data.get("agent_type") or "").split(":")[-1] == "critic":
+            verify_report.critique_receipt(Path(fp))
+        return 0
     for suffix, agent, receipt_fn in SIGNED_FILES:
         if not low.endswith(suffix) or not Path(fp).exists():
             continue

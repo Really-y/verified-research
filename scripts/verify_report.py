@@ -2275,6 +2275,38 @@ def attribution_receipt(fc):
     receipt_path(fc).write_text(_mac(fc), encoding="utf-8")
 
 
+def _critique_payload(cp):
+    """critique.json-un TƏNQİDÇİYƏ aid hissəsi: fərziyyələr, əks mövqe, etirazların mətni və ciddiliyi.
+    response / response_note sahələrini hesabatın müəllifi doldurur, ona görə imzaya daxil deyil."""
+    try:
+        d = json.loads(Path(cp).read_text(encoding="utf-8"))
+    except (OSError, ValueError):
+        return b""
+    if not isinstance(d, dict):
+        return b""
+    objs = [{"text": o.get("text"), "severity": o.get("severity")}
+            for o in (d.get("objections") if isinstance(d.get("objections"), list) else []) if isinstance(o, dict)]
+    payload = {"author": d.get("author"), "assumptions": d.get("assumptions"),
+               "counter_case": d.get("counter_case"), "objections": objs}
+    return json.dumps(payload, ensure_ascii=False, sort_keys=True).encode("utf-8")
+
+
+def critique_receipt(cp):
+    """Hook critic subagentinin Write/Edit-inə qəbz verir (Fable memarlıq rəyi #7: author: critic öz-özünə elan idi)."""
+    import hmac
+    receipt_path(cp).write_text(hmac.new(_receipt_key(), b"critique\0" + _critique_payload(cp), "sha256").hexdigest(),
+                                encoding="utf-8")
+
+
+def critique_receipt_ok(cp):
+    import hmac
+    try:
+        got = receipt_path(cp).read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return hmac.compare_digest(got, hmac.new(_receipt_key(), b"critique\0" + _critique_payload(cp), "sha256").hexdigest())
+
+
 def receipt_ok(fc):
     import hmac
     try:
@@ -5473,6 +5505,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         if author != "critic":
             R.bad("TƏNQİD MÜSTƏQİL DEYİL: critique.json-u hesabatın müəllifi yazıb (author: %s). "
                   "verified-research:critic subagentini işə sal" % author)
+        elif token_mode and not critique_receipt_ok(critique_path):
+            R.bad("TƏNQİD İMZASIZDIR: %s critic subagenti tərəfindən yazılmayıb və ya sonra etirazların mətni, "
+                  "ciddiliyi, fərziyyələr və ya əks mövqe dəyişdirilib/silinib. critic faylı özü yazır (hook imzalayır); "
+                  "sən yalnız response və response_note sahələrini doldura bilərsən" % critique_path.name)
         objs = [o for o in (cr.get("objections") if isinstance(cr.get("objections"), list) else []) if isinstance(o, dict)]
         if len(objs) < MIN_OBJECTIONS:
             R.bad("TƏNQİD NATAMAM: ən azı %d etiraz lazımdır, %d var" % (MIN_OBJECTIONS, len(objs)))

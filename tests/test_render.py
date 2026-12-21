@@ -116,6 +116,7 @@ try:
                      {"text": "Mövsümilik nəzərə alınmayıb", "severity": "low",
                       "response": "partially", "response_note": "Boşluqlar bölməsinə qeyd əlavə olundu, data tapılmadı"}]},
                 ensure_ascii=False), encoding="utf-8")
+            __import__("verify_report").critique_receipt(reports / ("%s.critique.json" % subdir))   # hook-un critic imzasını təqlid edir
             (reports / ("%s.hypotheses.json" % subdir)).write_text(json.dumps({
                 "question": "Rüsum nə qədərdir?",
                 "hypotheses": [

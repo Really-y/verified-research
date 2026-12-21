@@ -9,7 +9,7 @@ Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagen
 
 ## Addımlar
 1. Hesabatın qaralaması, `findings.json`, `coverage.json`, `hypotheses.json` və `angles.json` hazır olanda `verified-research:critic` subagentini çağır. Ona öz nəticəni müdafiə edən izahat vermə; yalnız faylları ver.
-2. Onun cavabını `reports/<ad>.critique.json` kimi saxla.
+2. critic faylı `reports/<ad>.critique.json`-a **özü yazır** (Write); hook onu imzalayır. Faylı sən yenidən yaratma: yalnız hər etirazın `response` və `response_note` sahələrini doldur (Edit). Etirazın mətnini, ciddiliyini, fərziyyələri və ya əks mövqeyi dəyişsən və ya silsən, imza pozulur və yoxlama rədd edir (`TƏNQİD İMZASIZDIR`).
 3. Hər etiraza cavab ver:
    - `accepted`: etiraz haqlıdır. Hesabatı dəyiş (nəticəni yumşalt, rəqəmi çıxar, ssenari əlavə et) və `response_note`-da nə dəyişdiyini yaz.
    - `partially`: qismən haqlıdır. Nəyi qəbul etdiyini və nəyi yox, yaz.

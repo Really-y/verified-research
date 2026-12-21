@@ -213,6 +213,7 @@ try:
                  {"text": "Mövsümilik nəzərə alınmayıb", "severity": "low",
                   "response": "partially", "response_note": "Boşluqlar bölməsinə qeyd əlavə olundu, data tapılmadı"}]},
             ensure_ascii=False), encoding="utf-8")
+        __import__("verify_report").critique_receipt(reports / "e2e.critique.json")   # hook-un critic imzasını təqlid edir
         (reports / "e2e.hypotheses.json").write_text(json.dumps({
             "question": "Dövriyyə nə qədərdir?",
             "hypotheses": [

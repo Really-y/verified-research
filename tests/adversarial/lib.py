@@ -97,7 +97,7 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     if cov is not None: (d / (name + ".coverage.json")).write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     if crit is not None: (d / (name + ".critique.json")).write_text(json.dumps(crit, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".md")).write_text(mdtext, encoding="utf-8")
-    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_attribution", "no_claims", ".search-log.jsonl")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
+    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_critique_receipt", "no_attribution", "no_claims", ".search-log.jsonl")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
         if body is not None:
             (d / (name + suf)).write_text(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False), encoding="utf-8")
     # axtarış jurnalı: açıq verilməyibsə, boşluqlu (not_found/partial) fixture-lar üçün kiçik log yaz
@@ -116,6 +116,9 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     fcp = d / (name + ".factcheck.json")
     if fcp.exists() and not (extra or {}).get("no_receipt"):   # fact-checker-in Write-ını hook qəbzlə təsdiqləyir; sınaqda bunu təqlid edirik
         sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.factcheck_receipt(fcp)
+    crp = d / (name + ".critique.json")
+    if crp.exists() and not (extra or {}).get("no_critique_receipt"):   # critic-in Write-ını hook imzalayır
+        sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.critique_receipt(crp)
     atp = d / (name + ".attribution.json")
     if atp.exists() and not (extra or {}).get("no_attribution_receipt"):   # attribution-judge-in Write-ını hook qəbzlə təsdiqləyir
         sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.attribution_receipt(atp)
