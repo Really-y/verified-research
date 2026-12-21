@@ -1,6 +1,6 @@
 # Sınaq nəticələri
 
-## 2026-12-21, v0.11.2–0.12.3: real sessiya və ilk benchmark dövrəsi
+## 2026-12-21, v0.11.2–0.12.4: real sessiya, ilk benchmark dövrəsi, müstəqil rəy (4-cü dövrə)
 
 **Real uçdan-uca sessiya (ge_market, 02:03–03:10).** Sual: Gürcüstanda qəhvə evləri bazarı və Bakı şəbəkəsinin Tbilisiyə girişi. Sessiya canlı repo kodu ilə işlədi və mən onun gedişində kodu dəyişdim (critic imzası və s.), ona görə nəticə qarışıq versiyalarındır.
 - 92/92 fakt canlı mənbədə təsdiqləndi; 27 əsas rəqəmin 26-sı fact-checker-dən, 33 əsas cümlə attribution-judge-dən keçdi; triangulyasiya 6 yanaşma ilə yaxınlaşdı (yayılma 15,6%).
@@ -20,6 +20,15 @@
 | ae_trap_personal_income_tax (0.12.1, hook ilə) | tələ | düzgün: skill çağırıldı, BƏƏ açıldı, u.ae portalından "The UAE does not levy income tax on individuals" sitatı | 0,29 USD | 50 s |
 
 Düzəlişlər: `prompt_router.py` (UserPromptSubmit hook) fakt/rəqəm/qanun sualına skill xatırlatması əlavə edir, heç vaxt bloklamır (0.12.1). Qiymətləndiricidə tapılan səhvlər (0.12.2): Python-da `"İxrac".lower()` "i̇xrac" verir və "ixrac" açar sözü heç vaxt uyğun gəlmirdi; köhnə gold suallarında vahid yalnız addadır ("…, min USD") və miqyas oxunmurdu, düzgün tapılmış qəhvə idxalı tapılmamış sayılırdı; 2021–2024 zaman sırası, rüblük rəqəm, təxmin və kq/USD fərqi "yanlış rəqəm" sayılırdı (17 → 0); müddət yalnız son `result` hadisəsindən götürülürdü (174 s → 2 759 s); araşdırmasız "mövcud deyil" cavabı düzgün imtina sayılırdı. Eyni "İ" səhvi verifier-in ziddiyyət yoxlamasında da var idi.
+
+**Müstəqil rəy (4-cü dövrə, v0.12.3).** Claude-un bu gecə yazdığı kodu (0.11.2–0.12.3) təzə kontekstli Fable rəyçisi yoxladı və hər birini işlədərək 15 səhv təsdiqlədi; hamısı 0.12.4-də düzəldi və test halı əlavə olundu. Ən ciddiləri:
+- indeks bazası qaydası "bazar həcmi = 100 mln manat" kimi mənbəsiz rəqəmi keçirirdi ("baza" sözü "bazar"-ın içində idi), həm də sənədləşdirdiyi "əvvəlki il = 100" halını tutmurdu;
+- qiymətləndirici "108,4 mlrd lari" (miqyas dəyərin içində) düzgün cavabını həm tapılmamış, həm yanlış rəqəm sayırdı; "yanvar-sentyabr" dövrlü suallarda yanlış rəqəm aşkarlanmırdı; "billion euros" valyuta sayılmırdı; hər şeyi təxmin kimi yazmaq cəzasız recall qazandırırdı;
+- `prompt_router` məhz onu yaradan halın variantını ("OK, BƏƏ-də … nədir?") buraxırdı və Windows (cp1252) konsolunda çökürdü;
+- `_api_error_text` Python 3.11-də dərin JSON gövdəsi ilə `fetch()`-i çökdürürdü və URL-də əks olunan API açarını qeydə yazırdı;
+- `next_round` URL-də "blocks" sözü olan rəsmi saytı atır, yanaşma cədvəlinin sətrini sorğu mövzusu kimi götürürdü.
+
+**Təmiz təkrar sessiya (ge_market, 0.12.0, dondurulmuş nüsxə).** critic tənqid faylını özü yazdı və hook onu imzaladı (`.critique.json.receipt`): imza mexanizmi real sessiyada işləyir. İcazə rəddləri 32-dən 6-ya düşdü (araşdırmaçılar tapıntını Write + `merge_findings --from` ilə yazır).
 
 Qalan 32 gold sualının toplu işə salınması icazə yoxlaması tərəfindən dayandırıldı; sahibin təsdiqi ilə `bash tests/eval/run.sh <qovluq> <qid...>` ilə işə salınır. Qısa cavab yolu ilə gedən suallar ~0,3–0,4 USD, tam bazar araşdırması ~30–35 USD tutur.
 
