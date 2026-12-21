@@ -1,7 +1,9 @@
 #!/usr/bin/env python3
 """Araşdırmaçıların tapıntılarını fayla yazır və birləşdirir (əsas sessiya JSON-u yenidən yazmasın deyə).
 
-Əlavə et (subagent):  merge_findings.py --add research-data/findings/<sahə>.json  < JSON siyahı (stdin)
+Əlavə et (subagent):  merge_findings.py --add research-data/findings/<sahə>.json --from research-data/findings/incoming/<sahə>-1.json
+                      (JSON-u əvvəlcə Write aləti ilə incoming/ faylına yaz; heredoc/stdin məhdud icazəli
+                      sessiyada rədd edilir. --from olmadan stdin oxunur.)
 Birləşdir (əsas):     merge_findings.py -o reports/<ad>.findings.json research-data/findings/*.json
 Birləşdirmədə eyni (source_url, value, indicator) bir dəfə saxlanır, id-si olmayana id verilir.
 """
@@ -23,15 +25,19 @@ def load(p):
 
 def main():
     ap = argparse.ArgumentParser()
-    ap.add_argument("--add", help="stdin-dəki JSON siyahını bu fayla əlavə et")
+    ap.add_argument("--add", help="JSON siyahını (--from faylından və ya stdin-dən) bu fayla əlavə et")
+    ap.add_argument("--from", dest="src", help="əlavə ediləcək JSON faylı (Write ilə yazılmış); uğurla əlavə olunanda silinir")
     ap.add_argument("-o", "--out", help="birləşdirilmiş findings.json")
     ap.add_argument("inputs", nargs="*")
     a = ap.parse_args()
     if a.add:
         try:
-            new = json.loads(sys.stdin.read())
+            raw = Path(a.src).read_text(encoding="utf-8") if a.src else sys.stdin.read()
+            new = json.loads(raw)
+        except FileNotFoundError:
+            sys.exit("✘ --from faylı tapılmadı: %s" % a.src)
         except ValueError as e:
-            sys.exit("✘ JSON oxunmadı: %s" % e)
+            sys.exit("✘ JSON oxunmadı (%s): %s" % (a.src or "stdin", e))
         if isinstance(new, dict):
             new = [new]
         if not isinstance(new, list) or not all(isinstance(x, dict) for x in new):
@@ -40,6 +46,8 @@ def main():
         p.parent.mkdir(parents=True, exist_ok=True)
         allf = load(p) + new
         p.write_text(json.dumps(allf, ensure_ascii=False, indent=1), encoding="utf-8")
+        if a.src and Path(a.src).resolve() != p.resolve():
+            Path(a.src).unlink()   # təkrar əlavə olunmasın
         print("✔ %d tapıntı əlavə olundu (%s-də cəmi %d)" % (len(new), p, len(allf)))
         return
     if not a.out:
