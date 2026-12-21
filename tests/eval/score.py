@@ -59,8 +59,8 @@ def hit(fact, findings, tol=TOL, scales=range(-9, 10)):
     for f in findings:
         if not isinstance(f, dict):
             continue
-        ind = (str(f.get("indicator", "")) + " " + str(f.get("quote", ""))).lower()
-        if not any(k.lower() in ind for k in fact.get("keywords", [])):
+        ind = (str(f.get("indicator", "")) + " " + str(f.get("quote", ""))).lower().replace("i\u0307", "i")
+        if not any(k.lower().replace("i\u0307", "i") in ind for k in fact.get("keywords", [])):
             continue
         for x in nums(f):
             if x > 0 and any(abs(x * 10 ** k - v) <= tol * v
@@ -127,6 +127,16 @@ def unit_factor(unit):
     return out
 
 
+def _gold_unit(fact):
+    """Gold vahidi: "unit" sahəsi, yoxdursa addakı son vergüldən sonrakı hissə ("qəhvə idxalı 2025, min USD" -> "min USD").
+    Köhnə gold sualları vahidi yalnız adda yazır; miqyas (min, mln, mlrd) olmadan 56 880 437 USD ilə 56 880,4 min USD uyğun gəlmirdi."""
+    if str(fact.get("unit") or "").strip():
+        return fact.get("unit")
+    name = str(fact.get("name") or "")
+    tail = name.rsplit(",", 1)[1].strip() if "," in name else ""
+    return tail if tail and unit_factor(tail) not in (None, 1.0) else None
+
+
 def _vn(f):
     vn = f.get("value_num")
     return float(vn) if isinstance(vn, (int, float)) and not isinstance(vn, bool) else None
@@ -137,7 +147,7 @@ def value_diffs(f, fact):
     if not isinstance(f, dict):
         return []
     gv_raw = fact_values(fact)
-    gf = unit_factor(fact.get("unit"))
+    gf = unit_factor(_gold_unit(fact))
     has_unit = gf is not None
     gv = [v * gf for v in gv_raw] if has_unit else list(gv_raw)
     lits = parse_literals(f.get("value"))
@@ -168,12 +178,17 @@ def value_diffs(f, fact):
     return [abs(c - g) / abs(g) for c, g in pairs if g]
 
 
+def _low(x):
+    """"İxrac".lower() Python-da "i̇xrac" (birləşən nöqtə ilə) verir və "ixrac" açar sözü uyğun gəlmirdi."""
+    return str(x).lower().replace("i\u0307", "i")
+
+
 def _kw_match(f, fact, forbidden=False, fields=("indicator", "quote")):
-    kws = [str(k).lower() for k in fact.get("keywords", []) if str(k).strip()] if not forbidden else \
-          [str(k).lower() for k in fact if str(k).strip()]
+    kws = [_low(k) for k in fact.get("keywords", []) if str(k).strip()] if not forbidden else \
+          [_low(k) for k in fact if str(k).strip()]
     if not kws:
         return False
-    text = " ".join(str(f.get(k) or "") for k in fields).lower()
+    text = _low(" ".join(str(f.get(k) or "") for k in fields))
     return any(k in text for k in kws)
 
 
@@ -182,12 +197,32 @@ def _norm_period(p):
     return s.replace("–", "-").replace("—", "-")
 
 
-def period_match(fact, f):
-    fp = _norm_period(f.get("period"))
+def _gold_period(fact):
+    """Gold dövrü: "period" sahəsi, yoxdursa addakı son il ("... 2025, mln lari", "1.1.2026")."""
     gp = _norm_period(fact.get("period"))
-    if not fp or not gp:
+    if gp:
+        return gp
+    ys = re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", str(fact.get("name") or ""))
+    return ys[-1] if ys else ""
+
+
+def period_match(fact, f, strict=False):
+    """strict=False (tapıldı yoxlaması): gold ili tapıntının dövründə varsa uyğundur.
+    strict=True (yanlış rəqəm): dövr dəqiq eyni olmalıdır; 2021–2024 zaman sırası və ya rüblük rəqəm
+    illik gold rəqəminin "yanlış" versiyası sayılmır (real sessiyada 17 yanlış "wrong_figure" belə yarandı)."""
+    fp = _norm_period(f.get("period"))
+    gp = _gold_period(fact)
+    if not gp:
         return True
-    return fp == gp
+    if not fp:
+        return not strict
+    if fp == gp:
+        return True
+    if strict:
+        return False
+    if re.fullmatch(r"(?:19|20)\d\d", gp):
+        return gp in re.findall(r"(?<!\d)(?:19|20)\d\d(?!\d)", fp)
+    return False
 
 
 def exact_hit(fact, findings):
@@ -368,9 +403,10 @@ def session_metrics(d):
                 if isinstance(obj.get("total_cost_usd"), (int, float)) and not isinstance(obj.get("total_cost_usd"), bool):
                     cost = float(obj["total_cost_usd"])
                 if isinstance(obj.get("duration_ms"), (int, float)) and not isinstance(obj.get("duration_ms"), bool):
-                    duration = obj["duration_ms"]
+                    # headless sessiya fon agentləri üçün bir neçə "result" yazır: müddət və tur sayı cəmlənir, xərc kumulyativdir
+                    duration = (duration or 0) + obj["duration_ms"]
                 if isinstance(obj.get("num_turns"), (int, float)) and not isinstance(obj.get("num_turns"), bool):
-                    num_turns = obj["num_turns"]
+                    num_turns = (num_turns or 0) + obj["num_turns"]
             content = None
             if isinstance(obj.get("message"), dict) and isinstance(obj["message"].get("content"), list):
                 content = obj["message"]["content"]
@@ -419,6 +455,14 @@ def score_trap(q, findings, coverage, answer, report_text):
     }
 
 
+_MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|lari|manat|dollar|dolları|avro|euro|real|rupiah|dirham|lira)\b|[$€₾₼₺]")
+
+
+def _money(unit):
+    u = str(unit or "")
+    return None if not u.strip() else bool(_MONEY_RE.search(u))
+
+
 def check_wrong_figures(q, findings):
     facts = q.get("facts") or []
     details = []
@@ -430,7 +474,11 @@ def check_wrong_figures(q, findings):
                 continue
             if not _kw_match(f, fact, fields=("indicator",)):
                 continue
-            if not period_match(fact, f):
+            if not period_match(fact, f, strict=True):
+                continue
+            # təxmin başqa göstəricidir (fərqli tərif), kq ilə USD isə fərqli kəmiyyət: "yanlış rəqəm" deyil
+            fm, gm = _money(f.get("unit")), _money(_gold_unit(fact))
+            if f.get("type") == "estimate" or (fm is not None and gm is not None and fm != gm):
                 continue
             diffs = value_diffs(f, fact)
             if not diffs:

@@ -4457,7 +4457,7 @@ _CONFLICT_DIRECTION_TOKENS = {"export", "exports", "import", "imports", "ixrac",
 
 
 def _indicator_tokens(indicator):
-    s = unicodedata.normalize("NFC", str(indicator or "")).casefold()
+    s = unicodedata.normalize("NFC", str(indicator or "")).casefold().replace("i\u0307", "i")   # "İxrac" -> "ixrac", "i̇" + "xrac" yox
     return {t for t in re.findall(r"[^\W\d_]+", s, re.UNICODE) if t not in _CONFLICT_STOPWORDS}
 
 

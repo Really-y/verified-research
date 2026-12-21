@@ -96,4 +96,8 @@ claims = EC.extract_claims("{{caveats}}\n\nİxrac {{f:a}} olub.", [F("a", corrob
 assert len(claims) == 1 and claims[0]["findings"] == ["a"], claims
 print("extract_claims caveats direktivi: OK")
 
+# "İxrac" (böyük İ) və "ixrac" eyni göstəricidir: casefold "i̇" + "xrac" verib ziddiyyəti gizlədirdi
+assert V._indicator_similar(V._indicator_tokens("İxrac, qəhvə"), V._indicator_tokens("qəhvə ixrac"))
+print("İ hərfi ilə göstərici adı: OK")
+
 print("test_caveats: OK")

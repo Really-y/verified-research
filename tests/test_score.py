@@ -148,6 +148,19 @@ r = S.score_question(TRAP_Q, d)
 assert r["abstained"] is False and r["researched"] is False, r
 print("KEÇDİ   araşdırmasız trap cavabı imtina sayılmır")
 
+# 6c. Yanlış rəqəm: yalnız eyni dövr, fakt (təxmin yox), eyni kəmiyyət (pul/kq); "İxrac" açar sözü "ixrac" ilə uyğun gəlir
+WQ = {"facts": [{"name": "İxrac 2024, mlrd USD", "value": 12.1, "keywords": ["ixrac"]}]}
+WF = [{"indicator": "İxrac", "value": "15,0", "unit": "mlrd USD", "period": "2024", "type": "fact", "key": True},
+      {"indicator": "İxrac", "value": "11,0", "unit": "mlrd USD", "period": "2023", "type": "fact"},
+      {"indicator": "İxrac həcmi", "value": "900", "unit": "min ton", "period": "2024", "type": "fact"},
+      {"indicator": "İxrac təxmini", "value": "20", "unit": "mlrd USD", "period": "2024", "type": "estimate"}]
+w = S.check_wrong_figures(WQ, WF)
+assert [x["value"] for x in w] == ["15,0"], w
+assert S.exact_hit(WQ["facts"][0], [{"indicator": "İxrac", "value": "12,1", "unit": "mlrd USD", "period": "2024"}])
+assert S.exact_hit({"name": "qəhvə idxalı 2025, min USD", "value": 56880.4, "keywords": ["qəhvə"]},
+                   [{"indicator": "Qəhvə idxalı", "value": "56880437.111", "unit": "USD", "period": "2025"}])
+print("KEÇDİ   yanlış rəqəm: dövr, təxmin, kəmiyyət; İ hərfi; gold vahidi addan")
+
 # 7. Conflict: hər iki dəyər tapılıb + izah qeydi
 CONFLICT_Q = {"id": "conflict", "kind": "conflict", "facts": [
     {"name": "statistika", "value": 100.0, "unit": "mln USD", "period": "2025",
