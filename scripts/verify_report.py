@@ -2395,6 +2395,45 @@ def _attr_norm_claim(c):
             tuple(str(x) for x in (c.get("findings") or [])), tuple(ev))
 
 
+_CTX_WORD_RE = re.compile(r"[^\W\d_]{4,}")
+
+
+def _ctx_norm(t):
+    return re.sub(r"\s+", " ", str(t or "")).strip().casefold()
+
+
+def _ctx_differs(exp_c, got_c, page_text=None):
+    """claims.json-dakı page_context əl ilə dəyişdirilibmi (hakimi aldatmaq üçün).
+    Struktur sahələri (title, heading, table_header) dəqiq tutuşdurulur. Ətraf mətn (before/after) isə canlı
+    yoxlamada arxiv yenidən yazıldığı üçün dəyişə bilər (tarix, saat, sayğac): orada yalnız claims-dəki
+    4+ hərfli sözlərin səhifənin indiki mətnində olub-olmadığı yoxlanır. Rəqəm/saat dəyişikliyi uyğunsuzluq
+    sayılmır; "Gürcüstan" yerinə "Azərbaycan" yazmaq sayılır. Yalnız hər iki tərəfdə kontekst varsa müqayisə olunur."""
+    exp_ev = exp_c.get("evidence") if isinstance(exp_c, dict) and isinstance(exp_c.get("evidence"), list) else []
+    got_ev = got_c.get("evidence") if isinstance(got_c, dict) and isinstance(got_c.get("evidence"), list) else []
+    for e_exp, e_got in zip(exp_ev, got_ev):
+        if not (isinstance(e_exp, dict) and isinstance(e_got, dict)):
+            continue
+        p_exp, p_got = e_exp.get("page_context"), e_got.get("page_context")
+        if p_exp is None or p_got is None:
+            continue
+        if not isinstance(p_exp, dict) or not isinstance(p_got, dict):
+            if p_exp != p_got:
+                return True
+            continue
+        for k in ("title", "heading", "table_header_row"):
+            if _ctx_norm(p_exp.get(k)) != _ctx_norm(p_got.get(k)):
+                return True
+        hay = _ctx_norm(" ".join(str(p_exp.get(k) or "") for k in ("before", "after", "title", "heading", "table_header_row")))
+        if page_text is not None:
+            hay += " " + _ctx_norm(page_text(e_exp.get("source_url")) or "")
+        hay_words = set(_CTX_WORD_RE.findall(hay))
+        for k in ("before", "after"):
+            for w in _CTX_WORD_RE.findall(_ctx_norm(p_got.get(k))):
+                if w not in hay_words:
+                    return True
+    return False
+
+
 def check_attribution(R, stem, findings, src_text):
     """Token rejimində cümlə↔sitat məna yoxlaması (factcheck nümunəsi ilə): claims.json src-dən
     yenidən çıxarılan iddialarla müqayisə olunur (köhnədirsə rədd), attribution.json qəbzli
@@ -2403,7 +2442,7 @@ def check_attribution(R, stem, findings, src_text):
     "insan baxmalıdır" kimi düşür. Qaytarır: {"claims", "key_claims", "supported", "manual"}."""
     info = {"claims": 0, "key_claims": 0, "supported": 0, "key_ok": 0, "manual": []}
     import extract_claims as _ec
-    expected = _ec.extract_claims(src_text, findings)
+    expected = _ec.extract_claims(src_text, findings, snap_dir=SNAP_DIR)
     info["claims"] = len(expected)
     by_fid = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     key_ids = {c["cid"] for c in expected if any((by_fid.get(fid) or {}).get("key") for fid in c["findings"])}
@@ -2432,6 +2471,20 @@ def check_attribution(R, stem, findings, src_text):
         cid = expected[stale_at]["cid"] if stale_at < len(expected) else (str((filed[stale_at] or {}).get("cid")) if stale_at < len(filed) and isinstance(filed[stale_at], dict) else "?")
         R.bad("İDDİALAR KÖHNƏDİR: %s (claims.json src.md-dəki cümlələrlə uyğun gəlmir, ilk fərq %s). "
               "extract_claims.py-ni yenidən işlət və attribution-judge-i yenidən çağır" % (cpath.name, cid))
+        return info
+    _page_cache = {}
+
+    def _page_text(url):
+        if url not in _page_cache:
+            snap = _ec._load_snapshot(SNAP_DIR, url, False) if SNAP_DIR is not None and url else None
+            if snap is None and SNAP_DIR is not None and url:
+                snap = _ec._load_snapshot(SNAP_DIR, url, True)
+            _page_cache[url] = (snap or {}).get("text") or ""
+        return _page_cache[url]
+    ctx_at = next((i for i, (a, b) in enumerate(zip(expected, filed)) if _ctx_differs(a, b, _page_text)), None)
+    if ctx_at is not None:
+        R.bad("İDDİALAR KÖHNƏDİR: %s (claims.json-dakı səhifə konteksti arxivlə uyğun gəlmir, ilk fərq %s). "
+              "extract_claims.py-ni yenidən işlət və attribution-judge-i yenidən çağır" % (cpath.name, expected[ctx_at]["cid"]))
         return info
     apath = Path(str(stem) + ".attribution.json")
     if not apath.exists():

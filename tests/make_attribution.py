@@ -14,7 +14,9 @@ try:
     findings = json.loads(p.with_name(p.name[:-len(".src.md")] + ".findings.json").read_text(encoding="utf-8"))
 except (OSError, ValueError) as e:
     sys.exit("make_attribution: %s" % e)
-claims = EC.extract_claims(src_text, findings if isinstance(findings, list) else [])
+import verify_report as _V0
+claims = EC.extract_claims(src_text, findings if isinstance(findings, list) else [],
+                           snap_dir=_V0.snap_dir_for(p))
 p.with_name(p.name[:-len(".src.md")] + ".claims.json").write_text(
     json.dumps({"claims": claims}, ensure_ascii=False, indent=1), encoding="utf-8")
 verdicts = [{"cid": c["cid"], "sentence": c["sentence"], "findings": list(c["findings"]),
