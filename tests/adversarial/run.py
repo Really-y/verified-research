@@ -7,6 +7,7 @@ fr:   hər hal DÜZGÜN hesabatdır, skript PASS etməlidir.
 KNOWN: skriptin prinsipcə tuta bilmədiyi hallar (semantik); hesabatda açıq göstərilir, sınağı uğursuz etmir.
 """
 import json, os, subprocess, sys, tempfile
+from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
 HERE = Path(__file__).resolve().parent
 KNOWN = {
@@ -57,12 +58,22 @@ KNOWN = {
 out = Path(tempfile.mkdtemp(prefix="adv-"))
 env = dict(os.environ, ADV_OUT=str(out))
 res = {}
-for f in ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py", "r8_semantic2.py", "r9_independence.py", "r10_hypotheses.py", "r11_angles.py", "r12_brainstorm.py", "r12_review_hyp.py", "r13_review_angles.py", "r14_review_semantic.py", "r19_review2_brain.py", "r15_attribution.py", "r16_search_log.py", "r17_review2_units.py", "r18_review2_years.py", "r20_claude_years.py", "r21_review3_a.py", "r21_review3_b.py", "r21_review3_c.py", "r24_critic_sign.py", "r22_context.py", "r23_conflicts.py", "r25_nextround.py"):
-    r = subprocess.run([sys.executable, str(HERE / f)], env=env, capture_output=True, text=True, timeout=3000)
-    if r.returncode:
-        print("GENERATOR XƏTASI", f, r.stderr[-500:]); sys.exit(1)
+GENERATORS = ("adv.py", "adv2.py", "fr.py", "r3_fa.py", "r3_fr.py", "r3_fr2.py", "r3_cr.py", "r4_fa.py", "r4_fr.py", "r4_misc.py", "r5_fa.py", "r5_fr.py", "r6_token.py", "r7_semantic.py", "r8_semantic2.py", "r9_independence.py", "r10_hypotheses.py", "r11_angles.py", "r12_brainstorm.py", "r12_review_hyp.py", "r13_review_angles.py", "r14_review_semantic.py", "r19_review2_brain.py", "r15_attribution.py", "r16_search_log.py", "r17_review2_units.py", "r18_review2_years.py", "r20_claude_years.py", "r21_review3_a.py", "r21_review3_b.py", "r21_review3_c.py", "r24_critic_sign.py", "r22_context.py", "r23_conflicts.py", "r25_nextround.py")
+
+
+def generate(f):
+    """Hər generator öz qovluğunda və öz portunda işləyir, ona görə paralel təhlükəsizdir."""
+    d = out / f[:-3]
+    d.mkdir()
+    return f, subprocess.run([sys.executable, str(HERE / f)], env=dict(env, ADV_OUT=str(d)), capture_output=True, text=True, timeout=3000)
+
+
+with ThreadPoolExecutor(max(2, os.cpu_count() or 2)) as pool:
+    for f, r in pool.map(generate, GENERATORS):
+        if r.returncode:
+            print("GENERATOR XƏTASI", f, r.stderr[-500:]); sys.exit(1)
 for f in ("adv_results.json", "adv2_results.json", "fr_results.json", "r3fa_results.json", "r3fr_results.json", "r3fr2_results.json", "r3cr_results.json", "r4fa_results.json", "r4fr_results.json", "r4misc_results.json", "r5fa_results.json", "r5fr_results.json", "r6tok_results.json", "r7sem_results.json", "r8sem2_results.json", "r9ind_results.json", "r10hyp_results.json", "r11angles_results.json", "r12brain_results.json", "r12hyp_results.json", "r13angles_results.json", "r14rev_results.json", "r19brain_results.json", "r15attr_results.json", "r16log_results.json", "r17rev2_results.json", "r18y_results.json", "r20years_results.json", "r21a_results.json", "r21b_results.json", "r21c_results.json", "r24crit_results.json", "r22ctx_results.json", "r23conf_results.json", "r25next_results.json"):
-    for name, result, note, probs in json.load(open(out / f, encoding="utf-8")):
+    for name, result, note, probs in json.load(open(next(out.glob("*/" + f)), encoding="utf-8")):
         res[name] = (result, note, probs)
 bad, known, stale = [], [], []
 for name, (result, note, probs) in sorted(res.items()):

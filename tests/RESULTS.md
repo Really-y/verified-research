@@ -1,5 +1,22 @@
 # Sınaq nəticələri
 
+## 2026-12-21, v0.12.5: köhnə real hesabatlarda yenidən ölçmə
+
+Yeni yoxlayıcı əvvəlki real sessiyaların saxlanmış hesabatlarında işə salındı (pulsuz, yeni sessiya yoxdur). Köhnə hesabatlarda sonradan tələb olunan yan fayllar yoxdur, ona görə yalnız məzmun rəddlərinə baxıldı.
+
+| Tapıntı | Əvvəl | Sonra |
+|---|---|---|
+| Dekabrın 11–15-i hesabatlarında (8) "İL UYĞUN DEYİL" rəddləri; hamısı əl ilə oxundu və hamısı yanlış idi | 7 | 0 |
+| `prompt_router`: real üslubda yazılmış 20 araşdırma mesajından tutulan (diakritikasız, "-mı/-mi", "araşdır") | 4 | 20 (lüğət bu mesajlara baxılaraq qurulub; əvvəl görülməmiş 12 yeni sualda 6/12, 12 söhbət/kod mesajında 1 yanlış xatırlatma) |
+| Əlyazma hipotezi hesabatı (hw-iq2): təsdiqlənən faktlar | 6/10 | 10/10 |
+| Tam test dəsti | 264 s | 116 s |
+
+- **İl yoxlaması:** "X (2012) və Y (2024)", "X (Patzl et al., 2024)" və cədvəlin izah xanasındakı il yanlış rədd olunurdu. Rəqəmə yapışıq "(il)" indi həlledicidir; bu həm də köhnə yanlış təsdiqi bağladı (illəri yerdəyişmiş "X (2024) … Y (2012)" keçirdi). `tests/test_own_year.py`: 6 düzgün, 8 yanlış hal.
+- **PMC:** bot yoxlaması gələndə eyni məqalə Europe PMC-nin açıq API-sindən oxunur. Real tapıntıların 13 PMC sitatından 11-i orada tapıldı, 2 məqalə açıq girişli deyil və bloklanmış qalır. Köhnə versiyanın 200 kimi arxivlədiyi CAPTCHA səhifələri (2 sessiyada 10 fayl) artıq oxunmur.
+- **Yoxlanmayıb:** 2 dekabr və əvvəlki hesabatların məzmun rəddləri tək-tək oxunmayıb; yeni versiya ilə pullu real sessiya işlədilməyib.
+
+**Real sessiya: kognitiv profil və statistik nadirlik (cog-12152325, 2026-12-15/16).** 18,63 USD, 72 dəqiqə, 16 subagent. 61 fakt; əhatə 6 tapıldı, 4 qismən, 1 tapılmadı; 10 etiraz. Sessiyadaxili son yoxlama UĞURSUZ idi (2 problem): Stanek & Ones (2023) məqaləsinin PMC səhifəsi canlı yoxlamada CAPTCHA qaytardı. Sessiyadan sonrakı yoxlamada 61/61, ok-archive. Əvvəlki qeyddə səbəb (HTTP 5xx) və müddət (4,8 dəq) səhv yazılmışdı.
+
 ## 2026-12-21, v0.11.2–0.12.4: real sessiya, ilk benchmark dövrəsi, müstəqil rəy (4-cü dövrə)
 
 **Real uçdan-uca sessiya (ge_market, 02:03–03:10).** Sual: Gürcüstanda qəhvə evləri bazarı və Bakı şəbəkəsinin Tbilisiyə girişi. Sessiya canlı repo kodu ilə işlədi və mən onun gedişində kodu dəyişdim (critic imzası və s.), ona görə nəticə qarışıq versiyalarındır.
@@ -663,3 +680,4 @@ Elmi motorlar: SearXNG-də açıq idi, amma skript onları çağırmırdı. İnd
 ## Elmi sual, SearXNG + RustXNG (full) + `--science`: 1 real sessiya (2026-12-15)
 
 Sual: əlyazısı ilə IQ arasında əlaqə və əlyazıdan IQ-nu təyin etmək mümkünlüyü. Yoxlama ilk dəfədən keçdi (marker `ok`), 9,57 USD, 27 dəq. Agent elmi motorları özü seçdi (OpenAlex, Crossref, arXiv, Europe PMC, ERIC); RustXNG hər axtarışda 78–186 nəticə verdi. Nəticə: meta-analizlərə əsaslanır, boşluqlar 4 dildə göstərilib. Qüsurlar: əsas rəqəmlər cədvəlində bəzi dəyərlər ingiliscə sitat kimi qalıb ("fewerthan chance correlations"); tənqidçi icazə bloku səbəbindən faylı özü yaza bilmədi (əsas agent mətnini dəyişmədən köçürdü); Metod bölməsində RustXNG qeyd olunmayıb.
+

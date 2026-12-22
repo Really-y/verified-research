@@ -23,6 +23,22 @@ FACT_RE = re.compile(
     r"\bquant[oa]s?\b|\bqual\b|\bexiste\b|imposto|taxa|salário|população|"
     r"\bberapa\b|\bapakah\b|\bkapan\b|\bjumlah\b|penduduk|pajak|inflasi",
     re.I)
+# İnsanlar tələsik və diakritikasız yazır ("elyazisi pis olanlarin iqsu yuksekdirmi"): real sessiyanın 20 sualından 16-sı buraxılırdı.
+# Bu siqnallar zəifdir (sual şəkilçisi, köməkçi feil, "araşdır"), ona görə kod/repo mesajında sayılmır.
+FOLD = str.maketrans("əıöüşçğâîûİ", "eiouscgaiui")
+WEAK_RE = re.compile(
+    r"\barasdir|\btedqiq|\bmuqayise|\bnece ?(?:dir|deyis|faiz)|\bne ?qeder|\bqiymet|\bderece|\behali|\bstatistik|\bhansi\w*|\bniye\b|"
+    r"\w{3,} ?(?:mi|mu)(?:dir|dur)?\b(?:\s*\?|\s*$)|\b(?:dusunurem\w*|mence|menim fikrimce)\b|"
+    r"\bhaqqinda\b.*\b(?:melumat|de|danis|yaz)\w*|\btell me about\b|^\s*(?:is|are|does|do|can|did|was|were)\s+\w+\s+\w+|"
+    r"\bresearch\b|\bstud(?:y|ies)\b|\bevidence\b|\bcompare\b|\binvestigate\b|\bstatistic|"
+    r"(?:^|[.!?,]\s*)(?:does|do|did|is|are|was|were|can|has|have|why|which|how)\b[^?]*\?|"
+    r"исследу|сравни|безработиц|правда ли|почему|\w\s+ли\s+\w|"
+    r"\barastir|\bkarsilastir|\bneden\b|\bhangi")
+FACT_FOLDED_RE = re.compile(FACT_RE.pattern.translate(FOLD), re.I)   # eyni lüğət, diakritikasız yazı üçün
+CODE_RE = re.compile(
+    r"\b(?:searx\w*|tests?i?|testler\w*|commit\w*|push\w*|pull|merge\w*|branch\w*|repo\w*|kod\w*|code|skript\w*|script\w*|funksiya\w*|functions?|"
+    r"variable|deploy\w*|readme|fayl\w*|files?|bugs?|hook\w*|plugin\w*|skill\w*|prompt\w*|sessiya\w*|main\w{0,3}|server\w*|docker|refactor|lint|build)\b|"
+    r"\w\.(?:py|js|ts|tsx|md|json|sh|rs|go|css|html)\b")
 # Yalnız söhbət sözündən ibarət qısa mesaj ("davam", "ok, sağ ol") toxunulmur; "OK, BƏƏ-də vergi dərəcəsi nədir?" sualdır.
 CHAT_RE = re.compile(r"^\s*(?:davam|ok|okay|hə|yox|sağ ?ol|təşəkkür\w*|thanks?|thank you|continue|yes|no|go)\b", re.I)
 SLASH_RE = re.compile(r"^\s*/[\w:.-]+(?:\s|$)")   # /komanda (yol yox: "/home/..." birinci sözdə ikinci "/" saxlayır)
@@ -41,7 +57,10 @@ def wants_research(prompt):
         return False
     if CHAT_RE.match(p) and len(p.split()) <= 4:
         return False
-    return bool(FACT_RE.search(p))
+    if FACT_RE.search(p):
+        return True
+    f = p.translate(FOLD).lower().replace("\u0307", "")
+    return bool(WEAK_RE.search(f) or FACT_FOLDED_RE.search(f)) and not CODE_RE.search(f)
 
 
 def main():

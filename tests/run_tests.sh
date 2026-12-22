@@ -183,39 +183,11 @@ python3 "$ROOT/scripts/save_findings.py" reports/good.findings.json --question "
 n=$(python3 -c "import sqlite3;print(sqlite3.connect('data/research.db').execute('select count(*) from findings').fetchone()[0])")
 exp "bazaya 3 sətir yazıldı" "$n" 3
 [ -s reports/good.csv ] && echo "KEÇDİ   CSV ixrac olundu" || { echo "UĞURSUZ CSV yoxdur"; FAIL=1; }
-echo "--- ədəd tanıma"
-python3 "$ROOT/tests/test_numbers.py" || FAIL=1
-python3 "$ROOT/tests/test_score.py" || FAIL=1
-python3 "$ROOT/tests/test_triangulate.py" || FAIL=1
-echo "--- səhifə arxivi"
-python3 "$ROOT/tests/test_snapshot.py" || FAIL=1
-python3 "$ROOT/tests/test_render.py" || FAIL=1
-python3 "$ROOT/tests/test_caveats.py" || FAIL=1
-python3 "$ROOT/tests/test_merge.py" || FAIL=1
-python3 "$ROOT/tests/test_critic_sign.py" || FAIL=1
-python3 "$ROOT/tests/test_table_column.py" || FAIL=1
-python3 "$ROOT/tests/test_field_digits.py" || FAIL=1
-python3 "$ROOT/tests/test_prompt_router.py" || FAIL=1
-python3 "$ROOT/tests/test_findings_kb.py" || FAIL=1
-python3 "$ROOT/tests/test_fetch_loose.py" || FAIL=1
-python3 "$ROOT/tests/test_guard.py" || FAIL=1
-python3 "$ROOT/tests/test_fetch_injection.py" || FAIL=1
-python3 "$ROOT/tests/test_xlsx.py" || FAIL=1
-python3 "$ROOT/tests/test_fields.py" || FAIL=1
-python3 "$ROOT/tests/test_fragments.py" || FAIL=1
-python3 "$ROOT/tests/test_api_data.py" || FAIL=1
-python3 "$ROOT/tests/test_paper_check.py" || FAIL=1
-python3 "$ROOT/tests/test_wayback.py" || FAIL=1
-python3 "$ROOT/tests/test_searxng.py" || FAIL=1
-python3 "$ROOT/tests/test_rank.py" || FAIL=1
-python3 "$ROOT/tests/test_country_sources.py" || FAIL=1
-python3 "$ROOT/tests/test_reframe.py" || FAIL=1
-python3 "$ROOT/tests/test_snowball.py" || FAIL=1
-python3 "$ROOT/tests/test_brainstorm.py" || FAIL=1
-python3 "$ROOT/tests/test_extract_claims.py" || FAIL=1
-python3 "$ROOT/tests/test_search_log.py" || FAIL=1
-python3 "$ROOT/tests/test_hook_debounce.py" || FAIL=1
-python3 "$ROOT/tests/test_next_round.py" || FAIL=1
+echo "--- vahid testləri (paralel; hər biri ayrıca proses və müvəqqəti qovluqdur)"
+unit() { mkdir -p "$W/u/$1"; (cd "$W/u/$1" && python3 "$ROOT/tests/$1.py" > "$W/u/$1.out" 2>&1; echo $? > "$W/u/$1.rc"); }
+export -f unit; export ROOT W
+printf '%s\n' test_numbers test_score test_triangulate test_snapshot test_render test_caveats test_merge test_critic_sign test_table_column test_field_digits test_prompt_router test_findings_kb test_fetch_loose test_guard test_fetch_injection test_xlsx test_fields test_fragments test_api_data test_paper_check test_wayback test_searxng test_rank test_country_sources test_reframe test_snowball test_brainstorm test_extract_claims test_search_log test_hook_debounce test_next_round test_europe_pmc test_own_year | xargs -P "$(nproc 2>/dev/null || echo 2)" -I{} bash -c 'unit {}'
+for f in "$W"/u/*.out; do cat "$f"; [ "$(cat "${f%.out}.rc")" = 0 ] || { echo "UĞURSUZ $(basename "$f" .out)"; FAIL=1; }; done
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
 if python3 -c "import pypdf, reportlab" 2>/dev/null; then

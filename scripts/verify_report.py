@@ -999,6 +999,24 @@ def finding_source_url(f):
     return add_text_fragment(_str(f.get("source_url")) or "", f.get("quote"), f)
 
 
+PMC_RE = re.compile(r"(?i)^https?://(?:pmc|www)\.ncbi\.nlm\.nih\.gov/(?:pmc/)?articles/(PMC\d+)/?(?:[?#].*)?$")
+EPMC_USED = {}   # PMC URL-i -> bu yoxlamada istifadə olunan Europe PMC ünvanı
+
+
+def europe_pmc(url, timeout=25):
+    """PMC bot yoxlaması göstərəndə eyni məqalənin tam mətni Europe PMC-nin rəsmi açıq API-sindən oxunur.
+    Yan keçmə deyil: API maşın oxuması üçündür və yalnız açıq girişli məqalələri verir; yoxdursa None (bloklama qalır)."""
+    m = PMC_RE.match(url)
+    if not m:
+        return None
+    alt = "https://www.ebi.ac.uk/europepmc/webservices/rest/%s/fullTextXML" % m.group(1).upper()
+    r = _fetch_once(alt, timeout)
+    if r[0] != 200 or r[2] or not r[1].strip():
+        return None
+    EPMC_USED[url] = alt
+    return r
+
+
 def fetch(url, timeout=25, headers=None):
     """(status, text, qeyd, xam_html) qaytarır. Müvəqqəti xətalarda (429, 5xx, bağlantı qırılması)
     gözləyib yenidən cəhd edir: real sınaqda UN Comtrade API-nin 429 cavabı ölü link kimi rədd edilirdi."""
@@ -1007,6 +1025,10 @@ def fetch(url, timeout=25, headers=None):
         use_headers = headers is not None and _accepts_kwarg(_fetch_once, "headers")
         r = _fetch_once(url, timeout, headers=headers) if use_headers else _fetch_once(url, timeout)
         status, note = r[0], r[2]
+        if status in (202, 403, 429) and PMC_RE.match(url):
+            alt = europe_pmc(url, timeout)
+            if alt:
+                return alt
         transient = status in RETRY_STATUS or (status == 0 and re.search(
             r"(?i)reset|timed? ?out|temporar|refused|remote end closed|incomplete", note or "")) \
             or (status == 200 and (note or "").startswith("PDF oxunmadı:") and attempt == 0)   # yarımçıq yüklənmiş PDF (real sessiya: "Invalid object in /Pages", ikinci cəhddə oxundu)
@@ -1252,7 +1274,8 @@ def fetch_snap(url, headers=None, render=False):
     if SNAP_DIR is not None and not LIVE:
         try:
             d = json.loads(gzip.decompress(snap_path(url, render).read_bytes()))
-            if (today() - datetime.date.fromisoformat(d["fetched"])).days <= SNAP_MAX_DAYS:
+            # köhnə versiyanın 200 kimi saxladığı CAPTCHA səhifəsi arxiv sayılmır, canlı yüklənir
+            if (today() - datetime.date.fromisoformat(d["fetched"])).days <= SNAP_MAX_DAYS and not bot_check(d["text"]):
                 if d.get("final"):
                     FINAL_URL[url] = d["final"]   # yönləndirmə yoxlaması arxivdə də işləsin (Fable: arxiv onu söndürürdü)
                 SNAP_USED[url] = d["fetched"]
@@ -5090,6 +5113,43 @@ def _year_problem(R, label, f, ctx, allowed, seen):
         R.bad(msg)
 
 
+# Rəqəmdən dərhal sonra mötərizədə öz ili: "X (2024)", "X mln manat (2024-cü il)", "X (Patzl et al., 2024)". Fellə başlayan mötərizə
+# ("(up from 2022)") bura düşmür. Real hesabatlarda (2026-12-13/15) "X (2012) və Y (2024)" formasının hamısı yanlış rədd olunurdu.
+_OWN_YEAR_RE = re.compile(
+    r"^[\"”»'’*_\s]*(?:[^\W\d_][^\W\d_/.%]*[\"”»*_]*\s+){0,3}\(([A-ZÇƏĞİÖŞÜА-ЯЁ][^()\d\x01]{1,60}[\s,]+)?"
+    r"((?:19|20)\d{2})(?:-?(?:ci|cı|cu|cü)?\s*(?:il|г\.?|год))?\)")
+
+
+def _own_year(sent, fpos, allowed):
+    """Rəqəmin öz mötərizəsindəki il: "ok", yanlış il (sətir) və ya None (qərar yoxdur, adi yoxlama işləyir).
+    Müəllif-il istinadında ("(Gerwig, 2021)") il nəşr ili ola bilər, ona görə uyğunsuzluğu rədd səbəbi deyil. Cümlədə rəqəmdən
+    əvvəl mötərizədən kənar başqa il varsa ("2023-cü ildə X (Geostat, 2024)"), uyğunluq da qərar vermir."""
+    m = _OWN_YEAR_RE.match(sent[fpos + 1:])
+    if not m:
+        return None
+    if m.group(2) not in allowed:
+        return None if m.group(1) else m.group(2)
+    head = re.sub(r"\([^()]*\)", " ", sent[:fpos])
+    return "ok" if all(y in allowed for y in REPORT_YEAR_RE.findall(head)) else None
+
+
+def _mask_note_cells(work, st):
+    """Cədvəl sətrində rəqəmdən SONRAKI uzun izah xanalarının ilini silir ("WCP-nin 2023 sayından fərqli tərif ola bilər").
+    Qısa dövr xanası ("| 2023 |") və rəqəmdən əvvəlki sətir adı qalır. Uzunluq dəyişmir."""
+    ls = work.rfind("\n", 0, st) + 1
+    le = work.find("\n", st)
+    le = len(work) if le < 0 else le
+    if not work[ls:le].lstrip().startswith("|"):
+        return work
+    cut = work.find("|", st, le)
+    if cut < 0:
+        return work
+    cells = work[cut:le].split("|")
+    cells = [REPORT_YEAR_RE.sub(lambda m: " " * len(m.group()), c)
+             if len(re.findall(r"[^\W\d_]", c)) > 25 and "\x01" not in c else c for c in cells]
+    return work[:cut] + "|".join(cells) + work[le:]
+
+
 def check_report_years(R, findings, md, src=None, token_mode=False):
     seen = set()
     if token_mode and src is not None:
@@ -5123,7 +5183,17 @@ def check_report_years(R, findings, md, src=None, token_mode=False):
             allowed = _year_allowed(f)
             if not allowed:
                 continue
-            clause, sent, fpos = _year_unit_context(work, st)
+            clause, sent, fpos = _year_unit_context(_mask_note_cells(work, st), st)
+            own = _own_year(sent, fpos, allowed)
+            if own == "ok":
+                continue
+            if own:
+                key = (f.get("indicator", fid), own, str(f.get("period")), str(f.get("value")))
+                if key not in seen:
+                    seen.add(key)
+                    R.bad("İL UYĞUN DEYİL: %s, rəqəmin mötərizəsində %s, tapıntının dövrü %s. Cümlədəki ili "
+                          "tapıntının dövrü ilə uyğunlaşdır və ya düzgün tapıntıya istinad et" % (key[0], own, f.get("period")))
+                continue
             ctx = _year_ctx_for(clause, sent, allowed, fpos)
             # Rəqəmdən əvvəl eyni bənddə ən yaxın dövr ili həlledicidir: "2023-cü ildə ixrac X olub və
             # 2024-cü ildə də artım davam edib" cümləsində sonrakı 2024 əvvəlki 2023-ü "ört-basdır" etməməlidir.
@@ -5632,6 +5702,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     global SNAP_DIR
     SNAP_DIR = snap_dir_for(report_path)
     SNAP_USED.clear()
+    EPMC_USED.clear()
     R = Run(delay)
     src_path = Path(str(stem) + ".src.md")
     token_mode = src_path.exists()
@@ -6195,6 +6266,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         q += ["## Cümlə-sübut yoxlaması", "- %d iddiadan %d əsas tapıntılı cümlə attribution-judge tərəfindən yoxlanıb "
               "(<ad>.attribution.json); %d supported. Bu, modelin hökmüdür, skriptin sübutu deyil."
               % (attr_info["claims"], attr_info["key_claims"], attr_info["supported"]), ""]
+    if EPMC_USED:
+        q += ["## Europe PMC", "- PMC bot yoxlaması göstərdi; %d məqalənin sitatı eyni məqalənin Europe PMC nüsxəsində yoxlandı: %s"
+              % (len(EPMC_USED), ", ".join(sorted(EPMC_USED.values()))), ""]
     if SNAP_USED:
         dates = sorted(set(SNAP_USED.values()))
         q += ["## Səhifə arxivi", "- %d mənbə səhifəsi arxivdən yoxlandı (research-data/pages, tarix: %s). "

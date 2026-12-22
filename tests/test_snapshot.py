@@ -26,3 +26,12 @@ assert V.fetch_snap("https://down.example/a")[1] == "Turnover 2 327.1" and "http
 assert V.fetch_snap("https://gone.example/b")[0] == 404
 V.fetch = _orig
 print("snapshot 5xx fallback: OK")
+
+# arxivdə 200 kimi qalmış CAPTCHA səhifəsi işlədilmir (real sessiya, PMC)
+V.LIVE = False; V.SNAP_USED.clear()
+_u = "https://captcha.example/a"
+V.snap_path(_u).write_bytes(_gz.compress(_js.dumps({"url": _u, "fetched": V.today().isoformat(), "status": 200, "note": "", "text": "Checking your browser - reCAPTCHA", "raw": "", "final": None}).encode()))
+V.fetch = lambda u: (200, "Turnover 2 327.1", "", "")
+assert V.fetch_snap(_u)[1] == "Turnover 2 327.1" and _u not in V.SNAP_USED
+V.fetch = _orig
+print("arxivdə CAPTCHA: OK")
