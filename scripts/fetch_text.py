@@ -80,6 +80,16 @@ def loose_pattern(g):
     return "".join(out)
 
 
+def merge_spans(spans):
+    out = []
+    for x, y in sorted(spans):
+        if out and x <= out[-1][1]:
+            out[-1] = (out[-1][0], max(y, out[-1][1]))
+        else:
+            out.append((x, y))
+    return out
+
+
 def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
@@ -118,7 +128,7 @@ def main():
     if detect_injection(text):
         print(INJECTION_WARNING)
     if a.grep:   # bir yükləmədə bir neçə söz (xərc: hər söz üçün ayrıca çağırış kontekstə səhifəni təkrar gətirirdi)
-        folded = None
+        folded, spans = None, []
         print(BODY_START)
         for g in a.grep:
             alts = [x for x in g.split("|") if x.strip()] or [g]   # "branch|stores": agentlər bunu "və ya" kimi yazır
@@ -129,8 +139,9 @@ def main():
                 if hits:
                     print("(hərfi uyğunluq yoxdur; rəqəm formatı/diakritika fərqli yaxın uyğunluq. Sitatı aşağıdakı mətndən HƏRFİ köçür)")
             print("%d uyğunluq: %s%s" % (len(hits), g, "" if len(hits) <= a.hits else " (ilk %d göstərilir)" % a.hits))
-            for h in hits[:a.hits]:
-                print("…" + text[max(0, h - a.context):h + a.context].replace("\n", " ") + "…\n")
+            spans += [(max(0, h - a.context), h + a.context) for h in hits[:a.hits]]
+        for x, y in merge_spans(spans):   # üst-üstə düşən parçalar bir dəfə göstərilir (real sessiyalarda çıxışın 20-34%-i təkrar idi)
+            print("…" + text[x:y].replace("\n", " ") + "…\n")
         print(BODY_END)
         return 0
     print(BODY_START)

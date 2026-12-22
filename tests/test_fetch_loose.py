@@ -10,3 +10,5 @@ for g, exp in [("2325.9", ["2 325,9", "2,325.9"]), ("1369.4", ["1\xa0369.4"]), (
     got = [t[m.start():m.end()] for m in re.finditer(F.loose_pattern(g), F.fold(t))]
     assert got == exp, (g, got)
 print("fetch_text çevik axtarış: OK")
+assert F.merge_spans([(50, 90), (0, 40), (30, 60), (200, 240), (210, 220)]) == [(0, 90), (200, 240)]
+print("parçaların birləşməsi: OK")

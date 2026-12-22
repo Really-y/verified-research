@@ -2461,6 +2461,21 @@ def receipt_ok(fc):
         return False
 
 
+def fc_problem(f, x):
+    """Əsas tapıntı f üçün x hökmünün problemi: (növ, təfərrüat); hökm qüvvədədirsə None."""
+    if x is None:
+        return "yoxdur", ""
+    norm = lambda k, v: norm_text(str(strip_text_fragment(v or "") if k == "source_url" else v or ""))
+    diff = [k for k in FC_BIND if norm(k, x.get(k)) != norm(k, f.get(k))]
+    if diff:
+        return "köhnə", ", ".join(diff)
+    if _str(x.get("verdict")) != "confirmed":
+        return "hökm", "\"%s\": %s" % (x.get("verdict"), str(x.get("note") or "")[:150])
+    checks = x.get("checks") if isinstance(x.get("checks"), dict) else {}
+    miss = [k for k in FC_CHECKS if checks.get(k) not in ((True,) if k in ("indicator", "period") else (True, "n/a"))]
+    return ("natamam", ", ".join(miss)) if miss else None
+
+
 def check_factcheck(R, stem, findings):
     """Müstəqil Fable tənqidi (memarlıq #1): mənanı (göstərici, dövr, vahid, ölkə) yalnız fact-checker yoxlayır, amma
     o heç bir iz qoymurdu və skript onun işlədiyini bilmirdi. İndi hər əsas fakt üçün <ad>.factcheck.json-da hökm tələb olunur.
@@ -2485,28 +2500,24 @@ def check_factcheck(R, stem, findings):
         return 0, len(keyf)
     items = data.get("checked") if isinstance(data, dict) else data
     by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
-    _bind = lambda k, v: norm_text(str(strip_text_fragment(v or "") if k == "source_url" else v or ""))
     ok = 0
     for f in keyf:
         fid, lab = str(f.get("id") or ""), f.get("indicator", "?")
-        x = by.get(fid) if fid else None
         if not fid:
             R.bad("ƏSAS TAPINTININ id-si YOXDUR: %s (fakt yoxlaması id ilə bağlanır)" % lab)
-        elif x is None:
+            continue
+        kind, why = fc_problem(f, by.get(fid)) or ("", "")
+        if kind == "yoxdur":
             R.bad("FAKT YOXLANMAYIB: %s (id \"%s\" factcheck.json-da yoxdur)" % (lab, fid))
-        elif [k for k in FC_BIND if _bind(k, x.get(k)) != _bind(k, f.get(k))]:
-            diff = [k for k in FC_BIND if _bind(k, x.get(k)) != _bind(k, f.get(k))]
+        elif kind == "köhnə":
             R.bad("FAKT YOXLAMASI KÖHNƏDİR: %s. Yoxlanandan sonra dəyişib və ya hökmdə köçürülməyib: %s; fact-checker-ə yenidən yoxlat"
-                  % (lab, ", ".join(diff)))
-        elif _str(x.get("verdict")) != "confirmed":
-            R.bad("FAKT TƏSDİQLƏNMƏYİB: %s, hökm \"%s\": %s" % (lab, x.get("verdict"), str(x.get("note") or "")[:150]))
+                  % (lab, why))
+        elif kind == "hökm":
+            R.bad("FAKT TƏSDİQLƏNMƏYİB: %s, hökm %s" % (lab, why))
+        elif kind == "natamam":
+            R.bad("FAKT YOXLAMASI NATAMAMDIR: %s, təsdiqlənməyən: %s" % (lab, why))
         else:
-            checks = x.get("checks") if isinstance(x.get("checks"), dict) else {}
-            miss = [k for k in FC_CHECKS if checks.get(k) not in ((True,) if k in ("indicator", "period") else (True, "n/a"))]
-            if miss:
-                R.bad("FAKT YOXLAMASI NATAMAMDIR: %s, təsdiqlənməyən: %s" % (lab, ", ".join(miss)))
-            else:
-                ok += 1
+            ok += 1
     if ok == len(keyf):
         R.ok("%d əsas rəqəmin mənası (göstərici, dövr, vahid, ölkə) fact-checker tərəfindən təsdiqlənib" % ok)
     return ok, len(keyf)

@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import verdicts  # noqa: E402
 import verify_report  # noqa: E402
 from verify_report import verify  # noqa: E402
 
@@ -166,6 +167,9 @@ def guard_factcheck(data):
         if str(data.get("agent_type") or "").split(":")[-1] == "critic":
             verify_report.critique_receipt(Path(fp))
         return 0
+    for suffix, agent in verdicts.PARTS.items():
+        if low.endswith(suffix) and Path(fp).exists():
+            return merge_verdicts(Path(fp), agent, str(data.get("agent_type") or "").split(":")[-1])
     for suffix, agent, receipt_fn in SIGNED_FILES:
         if not low.endswith(suffix) or not Path(fp).exists():
             continue
@@ -176,6 +180,27 @@ def guard_factcheck(data):
         sys.stderr.write("verified-research: %s %s subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
                          "Faylı özün yazma; verified-research:%s-i çağır.\n" % (Path(fp).name, agent, agent))
         return 2
+    return 0
+
+
+def merge_verdicts(part, agent, writer):
+    """Agentin qısa hökm faylını tam fayla birləşdirib imzalayır; başqasının yazdığı hissə silinir, əvvəlki imzalı fayl qalır."""
+    if writer != agent:
+        part.unlink(missing_ok=True)
+        sys.stderr.write("verified-research: %s yalnız %s subagenti yaza bilər; silindi. verified-research:%s-i çağır.\n"
+                         % (part.name, agent, agent))
+        return 2
+    try:
+        full, missing = verdicts.merge_part(part)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        sys.stderr.write("verified-research: %s qəbul edilmədi: %s. Düzəldib yenidən yaz.\n" % (part.name, e))
+        return 2
+    (verify_report.factcheck_receipt if agent == "fact-checker" else verify_report.attribution_receipt)(full)
+    if missing:
+        sys.stderr.write("verified-research: hökmlər %s faylına yazıldı, amma bunların hökmü yoxdur: %s. Faylı onlarla birlikdə "
+                         "yenidən yaz.\n" % (full.name, ", ".join(missing)))
+        return 2
+    part.unlink(missing_ok=True)
     return 0
 
 

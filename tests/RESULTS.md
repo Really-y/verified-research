@@ -1,5 +1,20 @@
 # Sınaq nəticələri
 
+## 2026-12-22, v0.12.6: xərcin azaldılması (köhnə sessiya qeydlərindən ölçülüb)
+
+Kognitiv profil sessiyasında (18,63 USD) pul təxminən bərabər bölünür: çıxış 6,8, keşə yazma 6,4, keşdən oxuma 5,3 USD. İki israf tapıldı və düzəldildi:
+
+| Nə | Əvvəl | Sonra |
+|---|---|---|
+| `fetch_text --grep`: üst-üstə düşən parçalar təkrar göstərilirdi (4 real sessiya) | çıxışın 20–34%-i təkrar | hər parça bir dəfə |
+| fact-checker-in oxuduğu giriş (29 əsas tapıntı) | 64,8 KB (`findings.json` bütöv) | 28,3 KB |
+| fact-checker-in yazdığı hökm faylı | 27,9 min simvol | 12,0 min simvol |
+| 1 tapıntı dəyişəndə təkrar yoxlamanın girişi | hamısı | 1,0 KB |
+
+- **Necə:** `verdicts.py` yalnız hökmü olmayan və ya dəyişmiş əsas tapıntıları verir. Agent id və qərar yazır; sitat, dəyər və cümləni hook girişdən doldurub imzalayır. attribution-judge də eyni qayda ilə yazır.
+- **Yoxlama zəifləməyib:** `verify_report.py`-ın tələbləri dəyişməyib. Başqa agentin yazdığı, köhnə girişə verilmiş, naməlum id-li və imzası pozulmuş hökmlər qəbul edilmir (`tests/test_verdicts.py`).
+- **Yoxlanmayıb:** yeni versiya ilə pullu real sessiya işlədilməyib; dollarla qənaət ölçülməyib.
+
 ## 2026-12-21, v0.12.5: köhnə real hesabatlarda yenidən ölçmə
 
 Yeni yoxlayıcı əvvəlki real sessiyaların saxlanmış hesabatlarında işə salındı (pulsuz, yeni sessiya yoxdur). Köhnə hesabatlarda sonradan tələb olunan yan fayllar yoxdur, ona görə yalnız məzmun rəddlərinə baxıldı.
