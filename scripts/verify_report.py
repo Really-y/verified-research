@@ -31,6 +31,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import search_log as SL  # noqa: E402
+import readings as RD  # noqa: E402
 
 UA = "verified-research/0.5 (+report verification)"
 SPACES = "\u00a0\u2009\u202f\u2007"
@@ -2342,7 +2343,7 @@ def check_estimate(R, name, f, md, findings, st):
         st["assumptions"].append("%s: %s" % (name, "; ".join(assumptions)))
 
 
-SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json", ".brainstorm.json", ".claims.json", ".attribution.json")
+SIDECARS = (".findings.json", ".coverage.json", ".critique.json", ".brief.json", ".src.md", ".factcheck.json", ".hypotheses.json", ".angles.json", ".brainstorm.json", ".claims.json", ".attribution.json", ".readings.json")
 
 # ---------- token rejimi: hesabat <ad>.src.md-dən yaradılır, rəqəmlər tapıntılardan gəlir ----------
 # Regex istisnaları ilə mətn skanı beş müstəqil tənqid dövrəsində hər dəfə yeni boşluq verdi. Token rejimində
@@ -2451,6 +2452,21 @@ def critique_receipt_ok(cp):
     except OSError:
         return False
     return hmac.compare_digest(got, hmac.new(_receipt_key(), b"critique\0" + _critique_payload(cp), "sha256").hexdigest())
+
+
+def readings_receipt(rp):
+    """Hook question-interpreter subagentinin Write-ına qəbz verir; imza yalnız yorumçunun hissəsini əhatə edir (readings.payload)."""
+    import hmac
+    receipt_path(rp).write_text(hmac.new(_receipt_key(), b"readings\0" + RD.payload(rp), "sha256").hexdigest(), encoding="utf-8")
+
+
+def readings_receipt_ok(rp):
+    import hmac
+    try:
+        got = receipt_path(rp).read_text(encoding="utf-8").strip()
+    except OSError:
+        return False
+    return hmac.compare_digest(got, hmac.new(_receipt_key(), b"readings\0" + RD.payload(rp), "sha256").hexdigest())
 
 
 def receipt_ok(fc):
@@ -3992,6 +4008,29 @@ def _angle_sentences(text):
     return len([x for x in re.split(r"[.!?…]+", str(text or "")) if re.search(r"[^\W\d_]", x)])
 
 
+_NOT_CLAIM_RE = re.compile(   # il, tarix, kod (Q3, CO2, COVID-19): iddia edilən kəmiyyət deyil
+    r"\b\d{1,2}[./]\d{1,2}[./](?:19|20)?\d{2}\b|\b(?:19|20)\d{2}-\d{2}-\d{2}\b"
+    r"|(?<![\d.,])(?:19|20)\d{2}(?:\s*[/\u2013-]\s*(?:19|20)?\d{2})?(?![\d.,]\d|\d)"
+    r"|COVID-19|[A-Za-z\u00c0-\u024f\u0400-\u04ff]+\d+(?:\.\d+)?")
+
+
+def _unsourced_numbers(text, findings):
+    """Mətndəki, heç bir tapıntının dəyəri (və ya aralığının ucu) olmayan rəqəmlər. İl, tarix, kod, maddə nömrəsi və
+    vahidsiz tək rəqəm ("3 mənbə") iddia deyil."""
+    txt = _NOT_CLAIM_RE.sub(" \u00b7 ", to_ascii(str(text or "")))
+    raws = [r for f in findings if isinstance(f, dict) for r in raw_numbers(str(f.get("value") or ""))]
+    norm = {norm_num(r) for r in raws}
+    known = {c for r in raws for c in canon(r)}
+    out = []
+    for m in NUM_RE.finditer(txt):
+        r, n = m.group(), norm_num(m.group())
+        if n in norm or (canon(r) and canon(r) <= known) or splits_into(r, norm) or CODE_BEFORE.search(txt[:m.start()]) \
+                or (trivial(n) and not QUANTITY_AFTER.match(txt, m.end())):
+            continue
+        out.append(r.strip())
+    return out
+
+
 def check_angles(R, stem, findings, md, src, token_mode):
     """Token rejimində <ad>.angles.json: ən azı 3 fərqli yanaşma, müstəqil sübut, rəqəmli trianqulyasiya, raundlar."""
     if not token_mode:
@@ -4066,6 +4105,11 @@ def check_angles(R, stem, findings, md, src, token_mode):
             R.bad("YANAŞMA QEYDİ YOXDUR: %s (%s üçün note yaz: nə çatışmır və ya harada axtarıldı)" % (label, status))
         if status == "answered" and len(str(a.get("answer") or "").split()) < 2:
             R.bad("YANAŞMA CAVABI YOXDUR: %s (\"answered\" yanaşma üçün ən azı 2 sözdən ibarət answer yaz)" % label)
+        # Cavab xanası {{angles}} ilə hesabata köçür: mətn skanı yalnız src.md-yə baxır, ona görə mənbəsiz rəqəm buradan keçirdi
+        loose = _unsourced_numbers(a.get("answer"), findings)
+        if loose:
+            R.bad("YANAŞMA CAVABINDA MƏNBƏSİZ RƏQƏM: %s (%s) heç bir tapıntının dəyəri deyil; tapıntıdakı yazılışla yaz və ya çıxar"
+                  % (label, ", ".join(loose)))
         fl = a.get("findings")
         fset = set()
         if isinstance(fl, list):
@@ -4854,7 +4898,7 @@ def _caveat_note_errors(findings, attribution):
     return errs
 
 
-def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_path=None, attribution=None):
+def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_path=None, attribution=None, readings=None):
     """{{f:id}} -> tapıntının dəyəri (təxmindirsə sətrə TƏXMİN işarəsi), {{n:mətn}} -> mətn. (mətn, [xətalar])."""
     by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     errs, out = [], []
@@ -4906,6 +4950,12 @@ def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_p
             if ANGLE_TOKEN.sub("", ln).strip():
                 errs.append("YANAŞMA TOKENİ AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
             out.append(angles_table(angles, findings, at.group(1) or "az"))
+            continue
+        rt = RD.TOKEN.search(ln)
+        if rt:   # sualın yorumları cədvəli readings.json-dan yaranır
+            if RD.TOKEN.sub("", ln).strip():
+                errs.append("{{readings}} AYRICA SƏTİRDƏ OLMALIDIR (sətrin qalan mətni silinərdi): \"%s\"" % ln.strip()[:80])
+            out.append(RD.table(readings, findings, rt.group(1) or "az"))
             continue
         kt = KT_TOKEN.search(ln)
         if kt:   # müstəqil Fable tənqidi (#2): əsas rəqəmlər cədvəli əl ilə yox, tapıntılardan yaranır
@@ -5447,9 +5497,9 @@ def check_currency(R, findings, md, src=None, token_mode=False):
             R.bad(msg)
 
 
-def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None, log_path=None, attribution=None):
+def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None, log_path=None, attribution=None, readings=None):
     """Token rejimi: hesabat mənbədən yaradılıbmı, mənbədə tokensiz rəqəm varmı, {{n:}} içində kəmiyyət varmı."""
-    rendered, errs = render_src(src, findings, coverage, hypotheses, angles, log_path=log_path, attribution=attribution)
+    rendered, errs = render_src(src, findings, coverage, hypotheses, angles, log_path=log_path, attribution=attribution, readings=readings)
     if gap_items(coverage) and not GAPS_TOKEN.search(src):
         R.bad("BOŞLUQLAR BÖLMƏSİ YOXDUR: coverage.json-da %d bölmə tapılmayıb və ya qismən tapılıb. src.md-də boşluqlar başlığının "
               "altına ayrıca sətirdə {{gaps}} yaz (cədvəl coverage.json-dan yaranır)" % len(gap_items(coverage)))
@@ -5979,6 +6029,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     angle_info = None
     brain_info = None
     attr_info = None
+    read_info = None
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
@@ -5994,7 +6045,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         except (OSError, ValueError):
             _attr_json = None   # formatını check_attribution ayrıca bildirir
         nonq = check_src(R, src_text, findings, md, cov_json, hyp_json, ang_json,
-                         log_path=SL.resolve_log_path(report_path), attribution=_attr_json)
+                         log_path=SL.resolve_log_path(report_path), attribution=_attr_json, readings=RD.read(stem))
+        read_info = RD.check(R, stem, findings, md, src_text, report_path, sys.modules[__name__])
         check_hypotheses(R, stem, findings, md, src_text, token_mode)
         angle_info = check_angles(R, stem, findings, md, src_text, token_mode)
         _hyp_ids = {str(h.get("id")).strip() for h in (hyp_json.get("hypotheses") or [])
@@ -6225,6 +6277,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
              "  **ZƏİF ƏHATƏ: bölmələrin yarıdan çoxu cavabsız və ya qismən qalıb; nəticələri ehtiyatla oxu**"
              if (cov["partial"] + cov["not_found"]) > cov["found"] else ""),
          "- Tənqid: %d etiraz; %d qəbul, %d qismən, %d rədd" % (crit["n"], crit["accepted"], crit["partially"], crit["rejected"]), ""]
+    if read_info is not None:
+        q.insert(len(q) - 1, "- Sualın yorumları: %d yorum, %d araşdırılıb%s" % (
+            read_info["n"], read_info["researched"],
+            "; birmənalı sual sayılıb" if read_info["single"] else
+            {True: "; cavab yorumdan asılıdır", False: "; cavab yorumdan asılı deyil"}.get(read_info["changes"], "")))
     if angle_info is not None:
         _aps = ", ".join(angle_info.get("approaches") or []) or "yoxdur"
         if angle_info.get("mixed_units"):
@@ -6280,6 +6337,8 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
                         "sərhəd qeyri-müəyyəndir", st["ambiguous"]),
                        ("Cavabsız kritik məchullar və onları bağlamaq üçün ilkin araşdırma planı", cov.get("plans", [])),
+                       ("Sualdakı yanlış fərziyyələr", (read_info or {}).get("false_premises") or []),
+                       ("İnsan baxmalıdır: sualın araşdırılmamış yorumları", (read_info or {}).get("open") or []),
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
                        ("İnsan baxmalıdır: {{n:}} ilə kəmiyyət olmayan kimi işarələnmiş rəqəmlər", nonq[:60]),

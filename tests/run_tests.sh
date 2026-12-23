@@ -186,7 +186,7 @@ exp "bazaya 3 sətir yazıldı" "$n" 3
 echo "--- vahid testləri (paralel; hər biri ayrıca proses və müvəqqəti qovluqdur)"
 unit() { mkdir -p "$W/u/$1"; (cd "$W/u/$1" && python3 "$ROOT/tests/$1.py" > "$W/u/$1.out" 2>&1; echo $? > "$W/u/$1.rc"); }
 export -f unit; export ROOT W
-printf '%s\n' test_numbers test_score test_triangulate test_snapshot test_render test_caveats test_merge test_critic_sign test_table_column test_field_digits test_prompt_router test_findings_kb test_fetch_loose test_guard test_fetch_injection test_xlsx test_fields test_fragments test_api_data test_paper_check test_wayback test_searxng test_rank test_country_sources test_reframe test_snowball test_brainstorm test_extract_claims test_search_log test_hook_debounce test_next_round test_europe_pmc test_own_year | xargs -P "$(nproc 2>/dev/null || echo 2)" -I{} bash -c 'unit {}'
+printf '%s\n' test_numbers test_score test_triangulate test_snapshot test_render test_caveats test_merge test_critic_sign test_table_column test_field_digits test_prompt_router test_findings_kb test_fetch_loose test_guard test_fetch_injection test_xlsx test_fields test_fragments test_api_data test_paper_check test_wayback test_searxng test_rank test_country_sources test_reframe test_snowball test_brainstorm test_extract_claims test_search_log test_hook_debounce test_next_round test_europe_pmc test_own_year test_readings | xargs -P "$(nproc 2>/dev/null || echo 2)" -I{} bash -c 'unit {}'
 for f in "$W"/u/*.out; do cat "$f"; [ "$(cat "${f%.out}.rc")" = 0 ] || { echo "UĞURSUZ $(basename "$f" .out)"; FAIL=1; }; done
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"

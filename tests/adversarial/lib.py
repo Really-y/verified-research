@@ -81,6 +81,8 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     extra = dict(extra or {})
     if ".src.md" in extra and ".brainstorm.json" not in extra:   # bütün token fixture-ları dövriyyə əhatəsinə düşür; konkrete hallar öz brainstorm-unu verir (və ya None ilə gizlədir)
         extra[".brainstorm.json"] = minimal_brainstorm()
+    if ".src.md" in extra and ".readings.json" not in extra:   # yorum mərhələsi: birmənalı sual; r26 öz faylını verir
+        extra[".readings.json"] = minimal_readings()
     d = HERE / "cases" / name / "reports"; shutil.rmtree(d.parent, ignore_errors=True); d.mkdir(parents=True)
     if ".factcheck.json" not in (extra or {}):   # fact-checker-in təsdiqi (yoxlamanın özünü sınayan hallar öz faylını verir)
         for i, f in enumerate(findings):
@@ -97,7 +99,7 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     if cov is not None: (d / (name + ".coverage.json")).write_text(json.dumps(cov, ensure_ascii=False), encoding="utf-8")
     if crit is not None: (d / (name + ".critique.json")).write_text(json.dumps(crit, ensure_ascii=False), encoding="utf-8")
     (d / (name + ".md")).write_text(mdtext, encoding="utf-8")
-    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_critique_receipt", "no_attribution", "no_claims", ".search-log.jsonl")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
+    for suf, body in ((k, v) for k, v in (extra or {}).items() if k not in ("no_receipt", "no_attribution_receipt", "no_critique_receipt", "no_readings_receipt", "no_attribution", "no_claims", ".search-log.jsonl", "readings_after_sign")):   # məs. {".src.md": "..."} token rejimi üçün; None: faylı yazma
         if body is not None:
             (d / (name + suf)).write_text(body if isinstance(body, str) else json.dumps(body, ensure_ascii=False), encoding="utf-8")
     # axtarış jurnalı: açıq verilməyibsə, boşluqlu (not_found/partial) fixture-lar üçün kiçik log yaz
@@ -122,6 +124,12 @@ def run(name, mdtext, findings, cov=COV, crit=CRIT, proxy=False, expect=None, no
     atp = d / (name + ".attribution.json")
     if atp.exists() and not (extra or {}).get("no_attribution_receipt"):   # attribution-judge-in Write-ını hook qəbzlə təsdiqləyir
         sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.attribution_receipt(atp)
+    rdp = d / (name + ".readings.json")
+    if rdp.exists() and not (extra or {}).get("no_readings_receipt"):   # question-interpreter-in Write-ını hook imzalayır
+        sys.path.insert(0, ROOT + "/scripts"); import verify_report as _V; _V.readings_receipt(rdp)
+        tamper = (extra or {}).get("readings_after_sign")
+        if tamper is not None:   # əsas agent imzadan sonra faylı dəyişir
+            rdp.write_text(json.dumps(tamper, ensure_ascii=False), encoding="utf-8")
     env = dict(os.environ, VERIFY_TODAY="2026-12-01", VERIFY_RETRIES="0", VERIFY_LEGACY_MD="1")
     if proxy:
         env["http_proxy"] = env["HTTP_PROXY"] = A; env["no_proxy"] = env["NO_PROXY"] = ""
@@ -232,6 +240,15 @@ def ensure_angle_findings(findings):
         return findings
     findings.insert(findings.index(second), extra)
     return findings
+
+
+def minimal_readings():
+    """Birmənalı sual: bir yorum, əsaslandırma ilə (hesabatda bölmə tələb olunmur)."""
+    return {"author": "question-interpreter", "question": "Sınaq sualı nə soruşur?",
+            "single_reason": "Yer, dövr, göstərici və tərif sualda açıq yazılıb.",
+            "readings": [{"id": "R1", "reading": "Sınaq göstəricisinin rəsmi dəyəri nə qədərdir?", "axis": "base",
+                          "likelihood": "likely", "changes_answer": "small", "terms": [], "decision": "primary"}],
+            "premises": []}
 
 
 def minimal_angles(ids="d1"):

@@ -49,7 +49,7 @@ def research_workspace(cwd):
         return True
     rep = root / "reports"
     if rep.is_dir():
-        for sc in (".brief.json", ".coverage.json", ".findings.json", ".brainstorm.json", ".hypotheses.json"):
+        for sc in (".brief.json", ".coverage.json", ".findings.json", ".brainstorm.json", ".hypotheses.json", ".readings.json"):
             if any(rep.glob("*" + sc)):
                 return True
     return False
@@ -156,7 +156,7 @@ def guard_factcheck(data):
         return 0
     fp = str((data.get("tool_input") or {}).get("file_path") or "")
     low = fp.lower()
-    if low.endswith((".factcheck.json.receipt", ".attribution.json.receipt", ".critique.json.receipt")):
+    if low.endswith((".factcheck.json.receipt", ".attribution.json.receipt", ".critique.json.receipt", ".readings.json.receipt")):
         Path(fp).unlink(missing_ok=True)
         sys.stderr.write("verified-research: qəbz faylını yalnız hook yazır; silindi.\n")
         return 2
@@ -165,6 +165,11 @@ def guard_factcheck(data):
         # etirazı dəyişsə və ya silsə verify_report imzanın uyğunsuzluğunu görür. Qəbz burada silinmir.
         if str(data.get("agent_type") or "").split(":")[-1] == "critic":
             verify_report.critique_receipt(Path(fp))
+        return 0
+    if low.endswith(".readings.json") and Path(fp).exists():
+        # yorumları question-interpreter yazır; əsas agent qərar və nəticə sahələrini doldurur (imza onları əhatə etmir)
+        if str(data.get("agent_type") or "").split(":")[-1] == "question-interpreter":
+            verify_report.readings_receipt(Path(fp))
         return 0
     for suffix, agent, receipt_fn in SIGNED_FILES:
         if not low.endswith(suffix) or not Path(fp).exists():

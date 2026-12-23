@@ -30,6 +30,7 @@ or the source says something else. **verified-research** turns that number into 
 | "The market is worth about 500 million." | `500 mln` → source URL → verbatim quote → **the script opens the page and checks the quote** |
 | A blog post counts as much as the statistics office | Every source gets a **tier (1–6)**. A key figure from a weak source needs an independent second source |
 | A three-year-old figure is presented as current | Data older than 2 years is **flagged** unless Claude explains why nothing newer exists |
+| The question is silently read one way | A separate **question-interpreter** agent lists the different things the question could mean; up to three readings are researched separately and shown side by side |
 | The conclusion is never challenged | A separate **critic** agent attacks the conclusion, and every objection needs a written answer |
 
 ## 🧭 How it works
@@ -37,7 +38,9 @@ or the source says something else. **verified-research** turns that number into 
 ```mermaid
 flowchart LR
     Q([Question]) --> M[research-method<br/>skill]
-    M --> B[brainstorm.json<br/>≥15 ideas, then select]
+    M --> RD[question-interpreter agent<br/>readings.json: 1 main + up to 2 others]
+    RD -->|main reading| B[brainstorm.json<br/>≥15 ideas, then select]
+    RD -->|one agent per reading| R
     B --> H[hypotheses.json<br/>main · alternative · null]
     B --> A[angles.json<br/>independent approaches]
     M --> C[coverage.json<br/>checklist]
@@ -136,19 +139,21 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 </td><td>
 
 - `researcher` (one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
+- `question-interpreter` (lists the ways a question can be read, before any search; sees only the question)
 - `fact-checker`
 - `critic`
 - `report-editor`
 - `attribution-judge` (sentence ↔ quote check; sees only the claims file)
 
-Researcher agents cannot write files (no Write/Edit): they get web search and fetch, Read, Grep, Glob, and Bash for fetching
-sources. Only `report-editor` can write files.
+Researcher agents get web search and fetch, Read, Grep, Glob, Bash for fetching sources and Write for their own findings
+file. `question-interpreter` can only write its one file. Only `report-editor` can edit the report.
 
 </td><td>
 
 - `verify_report.py`: the verifier
 - `fetch_text.py`: shows a source exactly as the verifier sees it (HTML, PDF, JSON), so quotes match
 - `save_findings.py`: SQLite + CSV export
+- `readings.py`: checks the decision on every reading and prints one researcher brief per reading
 - `reframe.py` / `triangulate.py`: angle skeleton and triangulation
 - `brainstorm.py`: brainstorm worksheet (divergent phase)
 - `api_data.py`: exact API cells for `data_query` findings: IMF, World Bank, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL (GLEIF LEI lookup)
@@ -177,6 +182,7 @@ Standard library + `pypdf` only.
 - ✅ sentence-level attribution: every report sentence that carries a key figure is judged by a separate `attribution-judge` agent against the quote and its page context (title, section, table header, surrounding text);
 - ✅ cross-finding conflicts: two findings on the same indicator, period and country with different values must be explained, and the explanation is shown to the reader (`{{caveats}}`);
 - ✅ rival hypotheses written before searching: at least 3 (main, alternative, null), each with a `refute_if`, predictions and a verdict from machine-checked tests;
+- ✅ several readings of one question: `question-interpreter` lists materially different readings and hidden premises before any search, and the hook signs the list, so the main agent can decide on a reading but cannot quietly delete it. One main reading and at most two others are researched by separate agents with their own queries and their own evidence; the report says whether the answer depends on the reading, which readings were not researched, and which premise in the question is false. An unambiguous question stays a single reading;
 - ✅ multiple approaches: the question is reframed into independent angles (`top_down`, `bottom_up`, `analogue`, `historical`, `inverse`, `stakeholder`, …), each researched by its own agent from different source pages, then triangulated in common base units; a divergence (`spread_pct > 30` or an outlier) or a gap starts a deepening round (round 2, max 3);
 - ✅ brainstorm before searching: at least 15 distinct ideas from at least 4 techniques (5W1H, five whys, pre-mortem, inversion, …), then a real selection: chosen ideas feed coverage, hypotheses or angles, discarded ones are justified;
 - ✅ years and currencies in the prose match the finding (`2019` vs period `2025`, `$` vs `manat`), and corroboration that only repeats the main source ("according to the statistics committee…") does not count as independent.
@@ -225,6 +231,7 @@ What has been proven in real Claude Code sessions, and what has not, is written 
 ## ⚠️ Limitations
 
 - The script proves that a figure **is on the source page** and that a past-year period appears next to it. Whether the quote refers to the same indicator, country, unit and definition is judged by the `fact-checker` agent; its verdict (`reports/<name>.factcheck.json`) is bound to each key finding's value, unit, period, indicator, country and URL and is required by the script. The hook signs the verdict file only when the `fact-checker` subagent writes it with the Write tool (Claude Code passes the subagent type to hooks); a file written or edited by anyone else is rejected. The signing key lives in `~/.claude/verified-research/`, so an agent that deliberately reads it could still forge a signature; only running agents as a separate OS user closes that.
+- Readings: the script checks that each reading was decided on, searched with its own queries and backed by its own findings. It cannot tell whether an important reading was never thought of, or whether the decision to drop one was wise; the critic agent looks for that. Full reports written before 0.13.0 have no `readings.json` and fail when re-verified.
 - Pages built by JavaScript: pass `--render` to `fetch_text.py` and add `"render": "js"` to the finding (uses Node+Playwright, or Chrome/Chromium as fallback). Prefer a static page, PDF or API when available.
 - Some PDFs have broken font encoding (for example, Azerbaijani headings in DSK yearbooks). Numbers still verify, but text quotes may not.
 - Reports are written as `reports/<name>.src.md` with tokens (`{{f:id}}`, `{{fu:id}}` value+unit, `{{y:2025}}` years/dates, `{{n:ISO 9001}}` names, `{{key_table}}` generated key-figures table) and rendered with `scripts/render_report.py`; a report without `src.md`, or any bare digit in it, is rejected. A name with digits in `{{n:}}` must be a known standard code or appear in a verified quote.

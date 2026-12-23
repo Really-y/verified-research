@@ -11,7 +11,9 @@ description: Use whenever a single research question risks a one-sided answer ("
 
 Bir sual adətən bir cavaba yox, bir bucağa aparır: soruşursan "bazar nə qədərdir?" — bir rəqəm tapıb dayanırsan. Bu skill sualı **bir neçə fərqli suala** çevirir; hər biri **başqa yanaşma** ilə, **öz sübutu ilə** cavablandırılır. Sonra cavablar müqayisə olunur: razılaşırlarsa, nəticə güclənir; ayrılırlarsa, fərqin səbəbi (tərif, dövr, metod, qərəz) araşdırılıb dərinləşdirmə sualı yazılır. Sonda hesabatda ayrıca bölmə olur: `## Fərqli yanaşmalar`.
 
-Token rejimli tam hesabatda (`reports/<ad>.src.md` varsa) `reports/<ad>.angles.json` **məcburidir**.
+**Yorum yanaşma deyil.** Yorum istifadəçinin *nəyi* soruşduğudur (nominal, yoxsa əldə qalan maaş; Georgia ölkəsi, yoxsa ştatı) və `readings.json`-dadır; yanaşma eyni sualın *necə* ölçülməsidir. Bu skill yalnız `primary` yoruma tətbiq olunur. İki yanaşmanın cavabı tərif fərqindən ayrılırsa, bu, çox vaxt buraxılmış yorumdur: onu `readings.json`-a `"added_by": "main"` ilə əlavə et.
+
+Token rejimli tam hesabatda (`reports/<ad>.src.md` varsa) `reports/<ad>.angles.json` **məcburidir**. Bucağın `answer`-indəki hər kəmiyyət tapıntının dəyəri olmalıdır: cədvəl hesabata köçür, mənbəsiz rəqəm rədd edilir.
 
 ## İş axını
 

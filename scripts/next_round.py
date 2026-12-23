@@ -27,6 +27,7 @@ from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import search_log as SL  # noqa: E402
+import readings as RD  # noqa: E402
 
 # ISO2 -> ölkə dili (dil kodları). Naməlum ölkə üçün yalnız en/ru nəzərə alınır.
 COUNTRY_LANGS = {
@@ -54,7 +55,7 @@ SECOND_LEVEL = {"co", "com", "gov", "org", "net", "edu", "ac", "gob", "gouv", "g
 SHARED_HOSTS = ("blogspot.com", "github.io", "gitlab.io", "wordpress.com", "substack.com", "medium.com",
                 "tumblr.com", "netlify.app", "vercel.app", "pages.dev", "herokuapp.com", "azurewebsites.net",
                 "web.app", "firebaseapp.com", "appspot.com", "wixsite.com", "weebly.com", "livejournal.com")
-_SUFFIXES = (".coverage.json", ".findings.json", ".angles.json", ".brief.json",
+_SUFFIXES = (".coverage.json", ".findings.json", ".angles.json", ".brief.json", ".readings.json",
              ".quality.md", ".verified.json", ".src.md", ".md")
 _URL_RE = re.compile(r"https?://[^\s|<>`\"')\]]+")
 
@@ -564,6 +565,18 @@ def suggested_queries(section, untried, expected, unused, single_domain, divergi
     return queries[:4]
 
 
+def open_readings(doc):
+    """Araşdırılan, amma cavabı natamam olan yorumlar və onlar üçün hələ sınanmamış sorğu növləri."""
+    out = []
+    for r in RD.researched(doc) if isinstance(doc, dict) else []:
+        if r.get("status") == "answered":
+            continue
+        used = {q.get("kind") for q in RD.dicts(r.get("queries"))}
+        out.append({"id": RD.s(r.get("id")), "reading": RD.s(r.get("reading")), "status": RD.s(r.get("status")) or "—",
+                    "terms": RD.ids(r.get("terms")), "untried_kinds": [k for k in RD.QUERY_KINDS if k not in used]})
+    return out
+
+
 def build_plan(stem_arg, log_override=None):
     stem = stem_of(stem_arg)
     coverage = _load_json(str(stem) + ".coverage.json")
@@ -674,6 +687,7 @@ def build_plan(stem_arg, log_override=None):
         "diverging_angles": div_ids,
         "diverging_rechecks": rechecks,
         "sections": sections,
+        "open_readings": open_readings(_load_json(str(stem) + ".readings.json")),
     }
 
 
@@ -716,6 +730,10 @@ def render_markdown(plan):
     div = plan.get("diverging_angles") or []
     lines.append("- Ayrılan yanaşmalar: %s" % (", ".join(div) if div else "yoxdur"))
     lines.append("")
+    for r in plan.get("open_readings") or []:
+        lines.append("- Yarımçıq yorum %s (%s): %s. Sınanmamış sorğu növləri: %s%s" % (
+            r["id"], r["status"], r["reading"], ", ".join(r["untried_kinds"]) or "yoxdur (bir raunddan sonra dayan)",
+            ("; terminlər: " + ", ".join(r["terms"])) if r["terms"] else ""))
     rechecks = plan.get("diverging_rechecks") or []
     if rechecks:
         lines.append("## Ayrılan yanaşmalar — təkrar yoxlama sorğuları")

@@ -230,6 +230,13 @@ try:
                  "predictions": [{"text": "Fərq yoxdur.", "evidence": [], "result": "inconclusive"}],
                  "verdict": "inconclusive", "note": "Müqayisə datası yoxdur."}],
             "conclusion": "H1 təkzib olunur, qalanları üçün data yoxdur."}, ensure_ascii=False), encoding="utf-8")
+        (reports / "e2e.readings.json").write_text(json.dumps({
+            "author": "question-interpreter", "question": "Göstərici nə qədərdir?",
+            "single_reason": "Yer, dövr, göstərici və tərif sualda açıq yazılıb.",
+            "readings": [{"id": "R1", "reading": "Göstəricinin rəsmi dəyəri nə qədərdir?", "axis": "base",
+                          "likelihood": "likely", "changes_answer": "small", "decision": "primary"}],
+            "premises": []}, ensure_ascii=False), encoding="utf-8")
+        __import__("verify_report").readings_receipt(reports / "e2e.readings.json")   # hook-un question-interpreter imzasını təqlid edir
         (reports / "e2e.angles.json").write_text(json.dumps({
             "question": "Pərakəndə ticarət dövriyyəsi nə qədərdir?",
             "angles": [

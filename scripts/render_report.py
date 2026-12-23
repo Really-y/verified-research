@@ -36,7 +36,7 @@ def main():
     except (OSError, ValueError):
         attribution = None   # yoxdursa/pozuqdursa {{caveats}} partial-rsız render olunur; verify ayrıca bildirir
     out, errs = v.render_src(src.read_text(encoding="utf-8"), findings if isinstance(findings, list) else [],
-                             coverage, hyp, angles, log_path=SL.resolve_log_path(src), attribution=attribution)
+                             coverage, hyp, angles, log_path=SL.resolve_log_path(src), attribution=attribution, readings=v.RD.read(src.with_name(stem)))
     for e in errs:
         print("✘ " + e)
     if errs:

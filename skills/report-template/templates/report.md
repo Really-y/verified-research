@@ -3,7 +3,10 @@
 Tarix: <YYYY-AA-GG>
 
 ## Xülasə
-<5 cümlə>
+<5 cümlə; birincisi hansı yoruma cavab verildiyini deyir>
+
+## Sualın yorumları
+{{readings}}
 
 ## Əsas rəqəmlər
 | Göstərici | Dəyər | Dövr | Mənbə | Etibarlılıq |
