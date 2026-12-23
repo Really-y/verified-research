@@ -1,5 +1,34 @@
 # Sınaq nəticələri
 
+## 2026-12-24, v0.13.0: bir sual, bir neçə yorum
+
+Boşluq: hər rəqəm düzgün təsdiqlənib, amma hesabat başqa suala cavab verə bilərdi ("orta maaş": nominal, ələ çatan, yoxsa median?). `multi-angle` bir yorumu bir neçə üsulla ölçür; sualın özünün neçə cür oxunduğunu heç nə tələb etmirdi və yoxlamırdı.
+
+**Kor sınaq: yorumları kim yaxşı tapır?** 10 sual (az/en/ru), 98 yorum qrupu; qruplaşdıran agent mənbəni bilmirdi. "Faydalı" = inandırıcıdır və cavabı ciddi dəyişir (47), "ehtimallı" = 17, uzaq = 26.
+
+| Kim | Faydalı (47) | Ehtimallı (17) | Uzaq yorum |
+|---|---|---|---|
+| 1 agent | 33–37 | 15–17 | — |
+| 3 agent, eyni tapşırıq | 39 | — | 7 |
+| 3 agent, fərqli baxış | 47 | — | 22 |
+| **1 agent, üç keçid (seçilən)** | 37 | 17 | 6 |
+
+Eyni tapşırıqlı agentlər əsasən bir-birini təkrarlayır. Üç fərqli baxış hamısını tapır, amma yarısı qədər də zibil gətirir. Ona görə: yorumları **bir** agent üç keçidlə yazır, araşdırmanı isə **hər yorum üçün ayrı** agent edir. Məhdudiyyət: sual azdır; generator və hakim eyni modeldir; fərqli baxışlı agentlər "faydalı" siyahısının özünü də müəyyən edir (47/47 buna görə şişirdilmişdir).
+
+**Ədəbiyyatdan götürülən qərarlar** (xülasə və sitat gətirilən hissələr oxunub, məqalələr bütöv yox): yorum mərhələsini çıxaranda bal 33,56-dan 25,33-ə düşür (MARCH, arXiv 2509.22750); modellər soruşanda hər sualı qeyri-müəyyən sayır, cavab verəndə isə səssiz bir yorum seçir (2605.25284), ona görə meyar "cavab dəyişirmi?"dir; bütün cavabların verilməsi yalnız 3 yoruma qədər yekdil üstün tutulub (CAmbigNQ, 2305.13808), ona görə hədd 3-dür; sorğunun başqa **növü** kömək edir, sinonimi yox (DMQR-RAG, 2411.13154).
+
+**Real sınaq (canlı internet, bu sessiyanın subagentləri, dörd təmiz yorumçu).**
+- "Azərbaycanda orta əmək haqqı nə qədərdir?": 5 yorum, 3-ü ayrı-ayrı araşdırıldı. Rəsmi nominal orta 1173,1 manat (yanvar–oktyabr 2026); ələ çatan təxminən 1 011 (özəl qeyri-neft) və 972 (dövlət, neft-qaz) manat, qanundakı dərəcələrdən hesablanıb; median təxminən 708 manat, rəsmi bölgüdən (noyabr 2025) hesablanıb. Rəsmi median və rəsmi xalis orta dərc olunmur. Köhnə axın yalnız birinci rəqəmi verərdi.
+- "Azərbaycanda doğum sayı niyə artır?": yorumçu gizli fərziyyəni adlandırdı, araşdırıcı onu təkzib etdi. DSK: 122 846 (2022), 112 620 (2023), 102 310 (2024), 95 875 (2025).
+- "What is the unemployment rate in Georgia?": həm ştat, həm ölkə ehtimallı yorum kimi çıxdı.
+- Birmənalı nəzarət sualı (2023 pərakəndə dövriyyə): düzgün olaraq tək yorum.
+
+**Müstəqil kod rəyi (0.13.0-ın ilk variantı):** 17 qüsur təkrarlandı, hamısı düzəldildi və `r26_readings.py`-yə sınaq kimi əlavə olundu. Ən ciddiləri: əsas yorumu səssiz atmaq olurdu; cədvəl HTML şərhində gizlədilə bilirdi; yazı ilə və hərfə yapışıq rəqəm (`AZN850`) xanadan keçirdi; imzalı fayl başqa hesabata köçürülə bilirdi; "18–24 yaş" yazan düzgün yorum isə rədd olunurdu.
+
+**Yol boyu tapılan köhnə qüsurlar:** (1) `{{angles}}` cədvəlinin cavab və sual xanası mənbəsiz rəqəmi təsdiqlənmiş hesabata keçirirdi ("1 450 manat" heç bir mənbədə yox idi, yoxlama keçirdi); (2) bir bölgünün ayrı aralıqları ("400–500 manat", "501–550 manat") bir-birinə ziddiyyət sayılırdı.
+
+**Yoxlanmayıb:** tam `claude -p` sessiyası işlədilməyib (pulludur). Orta maaş sınağında yorum mərhələsi canlı mənbələrlə yoxlandı, amma tam hesabat (hipotez, yanaşma, tənqid, fact-checker) yığılmadı, ona görə hesabatın ümumi yoxlaması keçməyib. Hook-un imzası həmin sınaqda skriptlə çağırılıb, Claude Code-un öz hadisəsi ilə yox. 0.13.0-dan əvvəlki tam hesabatlarda `readings.json` olmadığı üçün yenidən yoxlama rədd edəcək.
+
 ## 2026-12-21, v0.12.5: köhnə real hesabatlarda yenidən ölçmə
 
 Yeni yoxlayıcı əvvəlki real sessiyaların saxlanmış hesabatlarında işə salındı (pulsuz, yeni sessiya yoxdur). Köhnə hesabatlarda sonradan tələb olunan yan fayllar yoxdur, ona görə yalnız məzmun rəddlərinə baxıldı.
