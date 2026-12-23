@@ -101,3 +101,20 @@ assert V._indicator_similar(V._indicator_tokens("İxrac, qəhvə"), V._indicator
 print("İ hərfi ilə göstərici adı: OK")
 
 print("test_caveats: OK")
+
+# bir bölgünün ayrı aralıqları ziddiyyət deyil; eyni aralığın iki fərqli rəqəmi ziddiyyətdir (0.13.0)
+bins = lambda a, b: V._conflict_groups([F("b1", ind=a, val="23,4", unit="%"), F("b2", ind=b, val="7,7", unit="%")])
+assert not bins("400-500 manat alan işçilərin payı", "501–550 manat alan işçilərin payı")
+assert bins("400-500 manat alan işçilərin payı", "400–500 manat alan işçilərin payı")
+assert bins("İşçilərin payı", "İşçilərin payı (2020–2025)") and bins("İşçilərin payı", "1-2 işçilərin payı")
+
+# cədvəl xanası: nə iddiadır, nə deyil
+C = [F("x", val="1 100", unit="manat", quote="15 yaşdan yuxarı işçilər"), F("y", val="57,4", unit="mlrd")]
+for txt, bad in (("Səviyyə 1 100 manatdır (2026)", 0), ("57.4 mlrd", 0), ("təxminən 57 mlrd", 1), ("2019–2024-cü illərdə artıb", 0), ("Q3 2025, maddə 98", 0),
+                 ("COVID-19 və CO2", 0), ("2 mənbə", 0), ("9 faiz", 1), ("9% artıb", 1), ("2024-də 990", 1), ("2050 manat", 1), ("15 yaşdan yuxarı", 0), ("16 yaşdan yuxarı", 1),
+                 ("on beş faiz", 1), ("bir manat", 0), ("a < b olur", 0), ("<b>x</b>", 1), ("AT&T şirkəti", 0), ("&nbsp;", 1), ("1 100 700", 1)):
+    got = V.cell_problems(txt, C, tokens=False)
+    assert bool(got) == bool(bad), (txt, got)
+assert not V.cell_problems("{{fu:x}} olur", C) and V.cell_problems("1 100 manat", C) and V.cell_problems("{{f:x}}", C, own=["y"]) and V.cell_problems("{{f:z}}", C)
+assert not V.cell_problems("18–24 yaş üzrə", C, said="18-24 yaşlı gənclər") and V.cell_problems("18–25 yaş üzrə", C, said="18-24 yaşlı gənclər")
+print("ziddiyyət aralıqları və cədvəl xanası: OK")

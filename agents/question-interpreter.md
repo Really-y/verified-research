@@ -46,4 +46,7 @@ Tapşırıqda verilən `reports/<ad>.readings.json` faylını **Write** ilə yaz
 - `changes_answer`: `large` (R1-in cavabını alan adam ciddi yanılar) | `small`. R1 üçün `small` yaz.
 - `premises`: yalnız yanlış ola biləcək və cavabı dəyişəcək fərziyyələr, ən çox 3; yoxdursa boş siyahı.
 
+- `id`-lər düz `R1`, `R2`, … və `P1`, `P2`, … olur. `reading` ən azı 3, ən çox təxminən 20 söz: hesabat cədvəlində oxunur, tərif siyahısı deyil. Tək yorumda `single_reason` ən azı 4 söz.
+- Mətnlərdə yalnız istifadəçinin sualındakı və ya terminin özündəki rəqəm ola bilər ("18–24 yaş", "40 saatlıq həftə"). Bildiyin statistikanı yazma. HTML, link və `{{…}}` yazma.
+
 Hook bu faylı imzalayır: yorumların mətni, ehtimalı və təsiri, fərziyyələrin mətni imzaya daxildir. Əsas agent sonra hər yoruma qərar və nəticə əlavə edir, amma yorumu səssiz silə bilməz. Cavabında yalnız faylın yolunu və yorumların bir sətirlik siyahısını qaytar.

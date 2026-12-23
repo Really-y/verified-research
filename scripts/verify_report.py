@@ -2372,9 +2372,9 @@ _NW = (r"(?:bir|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|q�
        r"|dört|yedi|sekiz|dokuz|yirmi|kırk|elli|seksen|doksan|bin"
        r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
        r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand"
-       r"|два|три|пять|десять|двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)")
-SPELLED_Q = re.compile(r"(?i)(?<![\w-])%s(?:[\s-]+(?:and\s+)?%s)*\s+(?:faiz|percent|per cent|процент\w*|yüzde|milyon\w*|milyard\w*|million\w*|billion\w*|trillion\w*|mln|mlrd"
-                       r"|миллион\w*|миллиард\w*|manat|dollar\w*|lari|tenge|euro|avro|rubl\w*|lira)(?![\w])" % (_NW, _NW))
+       r"|два|две|три|четыре|пять|шесть|семь|восемь|девять|двенадцать|пятнадцать|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяч\w*|десять|двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)")
+SPELLED_Q = re.compile(r"(?i)(?<![\w-])%s(?:[\s-]+(?:and\s+)?%s)*\s+(?:faiz\w*|percent|per cent|процент\w*|yüzde|milyon\w*|milyard\w*|million\w*|billion\w*|trillion\w*|mln|mlrd"
+                       r"|миллион\w*|миллиард\w*|manat\w*|манат\w*|доллар\w*|рубл\w*|dollar\w*|lari|tenge|euro|avro|rubl\w*|lira)(?![\w])" % (_NW, _NW))
 
 
 FC_CHECKS = ("indicator", "period", "unit", "country")
@@ -2454,10 +2454,15 @@ def critique_receipt_ok(cp):
     return hmac.compare_digest(got, hmac.new(_receipt_key(), b"critique\0" + _critique_payload(cp), "sha256").hexdigest())
 
 
+def _readings_mac(rp):
+    """İmza fayl adına da bağlıdır: birmənalı sualın imzalı faylı başqa hesabata köçürülə bilməz (müstəqil rəy, 0.13.0)."""
+    import hmac
+    return hmac.new(_receipt_key(), b"readings\0" + Path(rp).name.encode("utf-8", "surrogatepass") + b"\0" + RD.payload(rp), "sha256").hexdigest()
+
+
 def readings_receipt(rp):
     """Hook question-interpreter subagentinin Write-ına qəbz verir; imza yalnız yorumçunun hissəsini əhatə edir (readings.payload)."""
-    import hmac
-    receipt_path(rp).write_text(hmac.new(_receipt_key(), b"readings\0" + RD.payload(rp), "sha256").hexdigest(), encoding="utf-8")
+    receipt_path(rp).write_text(_readings_mac(rp), encoding="utf-8")
 
 
 def readings_receipt_ok(rp):
@@ -2466,7 +2471,7 @@ def readings_receipt_ok(rp):
         got = receipt_path(rp).read_text(encoding="utf-8").strip()
     except OSError:
         return False
-    return hmac.compare_digest(got, hmac.new(_receipt_key(), b"readings\0" + RD.payload(rp), "sha256").hexdigest())
+    return hmac.compare_digest(got.encode("utf-8"), _readings_mac(rp).encode("ascii"))
 
 
 def receipt_ok(fc):
@@ -2739,13 +2744,13 @@ def gap_items(coverage):
     return [(k, v) for k, v in (items or {}).items() if isinstance(v, dict) and v.get("status") in ("partial", "not_found")]
 
 
-def check_search_refs(R, key, item, report_path):
+def check_search_refs(R, key, item, report_path, where="coverage.json"):
     """Token rejimində not_found/partial bəndi axtarış jurnalına istinad etməlidir (ən azı 2 dil)."""
     refs = [str(x).strip() for x in _lst(item.get("searched_refs")) if str(x).strip()]
     if not refs:
-        R.bad("AXTARIŞ JURNALI İSTİNADI YOXDUR: %s tapılmayıb və ya natamamdır; coverage.json-da "
+        R.bad("AXTARIŞ JURNALI İSTİNADI YOXDUR: %s tapılmayıb və ya natamamdır; %s-da "
               "\"searched_refs\": [\"S1\", \"S2\"] yaz (searx_search.py hər axtarışı "
-              "research-data/search-log.jsonl-a yazır və sid çap edir)" % key)
+              "research-data/search-log.jsonl-a yazır və sid çap edir)" % (key, where))
         return
     log_path = SL.resolve_log_path(report_path)
     if log_path is None or not Path(log_path).exists():
@@ -4008,27 +4013,76 @@ def _angle_sentences(text):
     return len([x for x in re.split(r"[.!?…]+", str(text or "")) if re.search(r"[^\W\d_]", x)])
 
 
-_NOT_CLAIM_RE = re.compile(   # il, tarix, kod (Q3, CO2, COVID-19): iddia edilən kəmiyyət deyil
-    r"\b\d{1,2}[./]\d{1,2}[./](?:19|20)?\d{2}\b|\b(?:19|20)\d{2}-\d{2}-\d{2}\b"
-    r"|(?<![\d.,])(?:19|20)\d{2}(?:\s*[/\u2013-]\s*(?:19|20)?\d{2})?(?![\d.,]\d|\d)"
-    r"|COVID-19|[A-Za-z\u00c0-\u024f\u0400-\u04ff]+\d+(?:\.\d+)?")
+# Cədvəl xanaları (yorum, yanaşma) hesabata src.md skanından yan keçib köçür; ona görə hər xana burada ciddi yoxlanılır:
+# icazəli olan (tarix, il, ad, kod) çıxarılır, qalan hər rəqəm tapıntıdan gəlməlidir.
+_CELL_MARKUP_RE = re.compile(r"\{\{|\}\}|<[/!a-zA-Z]|&#|&[a-zA-Z]+;|\]\(|https?://|www\.", re.I)
+_CELL_DATE_RE = re.compile(
+    r"(?i)(?<![\d.,])\d{1,2}[./]\d{1,2}[./](?:19|20)?\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}-\d{2}-\d{2}(?!\d)"
+    r"|(?<![\d.,])\d{1,2}(?:\s*-\s*\d{1,2})?\.?\s+(?:%s)(?![^\W\d_])|(?<![^\W\d_])(?:%s)\s+\d{1,2},(?=\s*(?:19|20)\d{2})"
+    r"|(?<![^\W\d_])(?:son|last|past|əvvəlki|previous|последн\w+)\s+\d{1,2}\s+(?:ay|il|month|year|quarter|rüb|месяц|лет|год|yıl)\w*" % (_MON, _MON))
+_CELL_CODE_RE = re.compile(r"(?<![^\W_])(?:CO2|PM2\.5|PM10|H2O|COVID-19|G7|G8|G20|B2B|B2C|[RAHP]\d{1,2}|Q[1-4]|H[12]|U-[1-6]|COP\d{2})(?![^\W_])"
+                           r"|(?<=[^\W\d_])\^[23](?!\d)")
+_CELL_YEAR_RE = re.compile(r"(?<![\d.,])(?<![^\W_])(?:19|20)\d{2}(?:\s*[/-]\s*(?:19|20)?\d{2})?(?![\d]|[.,]\d)")
+_AGE_RE = re.compile(r"(?i)(?<![\d.,])\d{1,3}(?:\s*-\s*\d{1,3})?\+?\s*(?:yaş|ay|il|gün|həftə|saat|year|month|week|day|hour|лет|год|месяц|недел|час|yıl|hafta)\w*")
 
 
-def _unsourced_numbers(text, findings):
-    """Mətndəki, heç bir tapıntının dəyəri (və ya aralığının ucu) olmayan rəqəmlər. İl, tarix, kod, maddə nömrəsi və
-    vahidsiz tək rəqəm ("3 mənbə") iddia deyil."""
-    txt = _NOT_CLAIM_RE.sub(" \u00b7 ", to_ascii(str(text or "")))
-    raws = [r for f in findings if isinstance(f, dict) for r in raw_numbers(str(f.get("value") or ""))]
-    norm = {norm_num(r) for r in raws}
-    known = {c for r in raws for c in canon(r)}
+def cell_problems(text, findings, tokens=True, own=(), said=""):
+    """Cədvəl xanasındakı mənbəsiz və ya gizlədici məzmun (siyahı; boş = təmiz).
+
+    tokens=True: rəqəm yalnız {{f:id}}/{{fu:id}} ilə; own verilibsə, token həmin id-lərdən olmalıdır.
+    tokens=False: rəqəm bir tapıntının dəyəri ola bilər (yanaşmalar cədvəli). said: istifadəçinin sualı və imzalanmış
+    yorumlar; onların öz rəqəmi ("18-24 yaş", "40 saatlıq həftə") iddia deyil, sualın hissəsidir."""
+    raw = str(text or "")
+    if not raw.strip():
+        return []
+    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     out = []
-    for m in NUM_RE.finditer(txt):
+    if tokens:
+        for m in re.finditer(r"\{\{\s*(fu|f)\s*:\s*([\w.-]+)\s*\}\}", raw):
+            f = by_id.get(m.group(2))
+            if f is None:
+                out.append("{{%s:%s}} tapıntısı yoxdur" % (m.group(1), m.group(2)))
+            elif own and m.group(2) not in own:
+                out.append("{{%s:%s}} bu yorumun findings siyahısında deyil" % (m.group(1), m.group(2)))
+            elif m.group(1) == "fu":
+                u = _str(f.get("unit")) or ""
+                out += ["%s (tapıntı %s, unit)" % (d, m.group(2)) for d in stray_field_digits(u) if not field_digit_ok(d, u, f)]
+        raw = re.sub(r"\{\{\s*fu?\s*:\s*[\w.-]+\s*\}\}", " \u00b7 ", raw)
+    out += ["HTML, link və ya başqa token: %s" % m.group().strip() for m in list(_CELL_MARKUP_RE.finditer(raw))[:3]]
+    flat = lambda x: to_ascii(x).replace("\u2013", "-")
+    t = flat(html.unescape(raw))
+    said_a = flat(str(said or ""))
+    quotes = flat(" ".join(" ".join(str(f.get(k) or "") for k in ("quote", "context", "indicator", "period")) for f in by_id.values()))
+    low = lambda x: re.sub(r"\s+", " ", x).lower()
+    for m in SPELLED_Q.finditer(t):
+        g = low(m.group().strip())
+        if not re.fullmatch(r"(?:bir|one|один)\s+\w+", g) and g not in low(quotes) and g not in low(said_a):
+            out.append(m.group().strip())
+    said_n = {norm_num(r) for r in raw_numbers(said_a)}
+    cz = lambda r: {c.rstrip("0").rstrip(".") if "." in c else c for c in canon(r)}   # 1 100,0 = 1 100
+    known = set() if tokens else {c for f in by_id.values() for r in raw_numbers(str(f.get("value") or "")) for c in cz(r)}
+    qty = lambda s, a, b: bool(QUANTITY_AFTER.match(s, b) or QUANTITY_BEFORE.search(s[:a]))
+    mask = " \u00b7 "
+    t = _CELL_DATE_RE.sub(mask, t)
+    t = N_NAME_OK.sub(lambda m: m.group() if m.group()[0].islower() or qty(m.string, *m.span()) or (m.start() and m.string[m.start() - 1].isalnum()) else mask, t)
+    t = _CELL_CODE_RE.sub(mask, t)
+    t = _CELL_YEAR_RE.sub(lambda m: m.group() if qty(m.string, *m.span()) or YEAR_COUNT_BEFORE.search(m.string[:m.start()]) else mask, t)
+    t = _AGE_RE.sub(lambda m: mask if low(m.group()) in low(quotes) else m.group(), t)   # "15 yaşdan yuxarı": mənbənin tərifi
+    keep, pos = [], 0
+    for m in NUM_RE.finditer(t):
         r, n = m.group(), norm_num(m.group())
-        if n in norm or (canon(r) and canon(r) <= known) or splits_into(r, norm) or CODE_BEFORE.search(txt[:m.start()]) \
-                or (trivial(n) and not QUANTITY_AFTER.match(txt, m.end())):
+        q = qty(t, *m.span())
+        glued = (m.start() and (t[m.start() - 1].isalpha() or t[m.start() - 1] in "^_")) or (m.end() < len(t) and t[m.end()].isalpha())
+        if not glued and (n in said_n or (cz(r) & known) or (trivial(n) and len(n) == 1 and not q)
+                          or (CODE_BEFORE.search(t[:m.start()]) and not q)):
             continue
-        out.append(r.strip())
-    return out
+        a, b = m.span()
+        while a and (t[a - 1].isalnum() or t[a - 1] in "^_"):
+            a -= 1
+        while b < len(t) and t[b].isalnum():
+            b += 1
+        out.append(t[a:b].strip())
+    return list(dict.fromkeys(out))
 
 
 def check_angles(R, stem, findings, md, src, token_mode):
@@ -4058,6 +4112,7 @@ def check_angles(R, stem, findings, md, src, token_mode):
         return info
     if len(angles) < 3:
         R.bad("YANAŞMA AZDIR: ən azı 3 yanaşma lazımdır (indiki: %d)" % len(angles))
+    said = RD.signed_text(RD.read(stem))
     orig_q = str(data.get("question") or "").strip()
     orig_n = norm_text(orig_q) if orig_q else ""
     if not orig_n:
@@ -4106,10 +4161,11 @@ def check_angles(R, stem, findings, md, src, token_mode):
         if status == "answered" and len(str(a.get("answer") or "").split()) < 2:
             R.bad("YANAŞMA CAVABI YOXDUR: %s (\"answered\" yanaşma üçün ən azı 2 sözdən ibarət answer yaz)" % label)
         # Cavab xanası {{angles}} ilə hesabata köçür: mətn skanı yalnız src.md-yə baxır, ona görə mənbəsiz rəqəm buradan keçirdi
-        loose = _unsourced_numbers(a.get("answer"), findings)
-        if loose:
-            R.bad("YANAŞMA CAVABINDA MƏNBƏSİZ RƏQƏM: %s (%s) heç bir tapıntının dəyəri deyil; tapıntıdakı yazılışla yaz və ya çıxar"
-                  % (label, ", ".join(loose)))
+        for fld in ("answer", "question"):
+            loose = cell_problems(a.get(fld), findings, tokens=False, said=said if fld == "question" else "")
+            if loose:
+                R.bad("YANAŞMA CAVABINDA MƏNBƏSİZ RƏQƏM: %s, %s (%s). Rəqəm bir tapıntının dəyəri olmalıdır (tapıntıdakı yazılışla); "
+                      "HTML, link və token yazma" % (label, fld, ", ".join(loose)))
         fl = a.get("findings")
         fset = set()
         if isinstance(fl, list):
@@ -4561,6 +4617,14 @@ def _indicator_tokens(indicator):
     return {t for t in re.findall(r"[^\W\d_]+", s, re.UNICODE) if t not in _CONFLICT_STOPWORDS}
 
 
+def _indicator_bins(indicator):
+    """Göstəricidəki aralıqlar ("400-500 manat", "25-34 yaş"). Bir bölgünün iki ayrı aralığı ziddiyyət deyil (real sınaq, 0.13.0:
+    maaş bölgüsünün sətirləri "213% fərqlənir" deyə rədd olunurdu). İl aralığı sayılmır: dövr onsuz da ayrıca müqayisə olunur."""
+    t = to_ascii(str(indicator or "")).replace("\u2013", "-")
+    return {(norm_num(a), norm_num(b)) for a, b in re.findall(r"(?<![\d.,])(\d[\d ]*(?:[.,]\d+)?)\s*-\s*(\d[\d ]*(?:[.,]\d+)?)", t)
+            if not re.fullmatch(r"(?:19|20)\d{2}", norm_num(a))}
+
+
 def _conflict_discriminators(toks):
     """Mənanı dəyişən token kateqoriyaları: tək tərəfində olması göstəricini fərqli edir
     (re-export, per capita, nominal/real, gross/net, proqnoz)."""
@@ -4701,7 +4765,7 @@ def _conflict_groups(findings):
             continue
         cands.append({"f": f, "value": float(val), "country": _conflict_country(f),
                       "period": _conflict_period_key(f), "unit_key": _unit_key_scale(f.get("unit"))[0],
-                      "toks": _indicator_tokens(f.get("indicator"))})
+                      "toks": _indicator_tokens(f.get("indicator")), "bins": _indicator_bins(f.get("indicator"))})
     n = len(cands)
     parent = list(range(n))
 
@@ -4721,6 +4785,8 @@ def _conflict_groups(findings):
             if _corr_linked(a["f"], b["f"]):
                 continue
             if not _indicator_similar(a["toks"], b["toks"]):
+                continue
+            if a["bins"] and b["bins"] and a["bins"] != b["bins"]:
                 continue
             ri, rj = find(i), find(j)
             if ri != rj:
@@ -6278,10 +6344,11 @@ def verify(report_path, delay=1.0, out=sys.stdout):
              if (cov["partial"] + cov["not_found"]) > cov["found"] else ""),
          "- Tənqid: %d etiraz; %d qəbul, %d qismən, %d rədd" % (crit["n"], crit["accepted"], crit["partially"], crit["rejected"]), ""]
     if read_info is not None:
-        q.insert(len(q) - 1, "- Sualın yorumları: %d yorum, %d araşdırılıb%s" % (
+        q.insert(len(q) - 1, "- Yorumlanan sual: \"%s\"\n- Sualın yorumları: %d yorum, %d araşdırılıb%s" % (
+            read_info["question"],
             read_info["n"], read_info["researched"],
             "; birmənalı sual sayılıb" if read_info["single"] else
-            {True: "; cavab yorumdan asılıdır", False: "; cavab yorumdan asılı deyil"}.get(read_info["changes"], "")))
+            {True: "; cavab yorumdan asılıdır", False: "; cavab yorumdan asılı deyil"}.get(read_info["changes"], "; cavabın yorumdan asılı olub-olmadığı bilinmir")))
     if angle_info is not None:
         _aps = ", ".join(angle_info.get("approaches") or []) or "yoxdur"
         if angle_info.get("mixed_units"):
@@ -6339,6 +6406,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                        ("Cavabsız kritik məchullar və onları bağlamaq üçün ilkin araşdırma planı", cov.get("plans", [])),
                        ("Sualdakı yanlış fərziyyələr", (read_info or {}).get("false_premises") or []),
                        ("İnsan baxmalıdır: sualın araşdırılmamış yorumları", (read_info or {}).get("open") or []),
+                       ("İnsan baxmalıdır: sorğuları axtarış jurnalında tapılmayan yorumlar", (read_info or {}).get("unlogged") or []),
                        ("İnsan baxmalıdır: təxminlərdəki mənbəsiz fərziyyələr", st["assumptions"]),
                        ("İnsan baxmalıdır: tək (rəsmi) mənbəyə söykənən, ikinci mənbə ilə təsdiqlənməmiş əsas rəqəmlər", st["key_single"][:40]),
                        ("İnsan baxmalıdır: {{n:}} ilə kəmiyyət olmayan kimi işarələnmiş rəqəmlər", nonq[:60]),

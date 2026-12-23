@@ -9,10 +9,11 @@ Rəqəm yoxlaması yanlış yorumu tuta bilmir: hesabatdakı hər rəqəm təsdi
 Ona görə yorumları əsas agent yox, question-interpreter subagenti yazır (hook imzalayır), əsas agent isə hər yoruma
 qərar verir: `primary` (bir), `also` (ən çox iki), `dropped` (səbəbi ilə). Araşdırılmayan yorum hesabatda görünür.
 
-Fayl (yorumçunun hissəsi: author, question, single_reason, readings[].id/reading/axis/likelihood/changes_answer/terms, premises[].id/text):
+Fayl (yorumçunun hissəsi: author, question, single_reason, readings[].id/reading/axis/likelihood/changes_answer, premises[].id/text; terms imzasızdır):
   readings[]: + decision, reason, why, queries [{"q", "lang", "kind"}], findings, answer, answer_id, status, note, searched_refs
   premises[]: + verdict (holds / false / unverified), findings, note
-  effect: {"answer_changes": true|false, "explanation": "..."}   (2 və daha çox yorum araşdırılanda)
+  effect: {"answer_changes": true|false|null, "explanation": "..."}   (2 və daha çox yorum araşdırılanda; null = bir yorumun
+          cavabı tapılmadığı üçün bilinmir)
 
 Bu modul həm CLI, həm verify_report.py-nin yoxlamasıdır (check, table). Çıxış kodu: 0 plan hazırdır, 1 qərar çatışmır, 2 fayl xətası.
 """
@@ -33,6 +34,7 @@ QUERY_KINDS = ("original", "term", "local", "official", "opposite")
 VERDICTS = ("holds", "false", "unverified")
 MAX_RESEARCHED = 3      # ədəbiyyat: bütün cavabların üstünlüyü yalnız 3 yoruma qədər yekdil idi (CAmbigNQ)
 MIN_QUERIES = 2
+MAX_GAP = 0.10          # bu qədər fərq "eyni cavab" sayılır
 # atılma səbəbləri; hansının oxucuya "araşdırılmayıb" kimi göstəriləcəyi ayrıca
 REASONS = {
     "same_answer": "cavab eynidir (mənbə ilə göstərilib)",
@@ -42,34 +44,47 @@ REASONS = {
     "out_of_scope": "istifadəçinin yazdığı çərçivəni dəyişir",
     "low_value": "ehtimalı azdır, araşdırılmadı",
     "far_fetched": "uzaq yorum",
+    "user_said": "istifadəçi başqa mənanı dəqiqləşdirib",
 }
-HIDDEN_REASONS = ("same_answer", "far_fetched", "out_of_scope")
+RANK = {"likely": 2, "possible": 1, "far_fetched": 0}
+WEAK_REASONS = ("low_value", "far_fetched", "out_of_scope")   # yorumçunun ehtimallı saydığı yorum bunlarla atıla bilməz
+# hesabatda gizli yer: yorumlar cədvəli oxucuya görünməlidir
+HIDDEN_HTML = re.compile(r"(?i)<[a-z][^>]*(?:\bhidden\b|display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0)")
+OPEN_HTML = re.compile(r"(?i)<(/?)(details|template|script|style|textarea|title|noscript)\b")
 
 L = {
     "az": {"head": ("Yorum", "Bu yorumla cavab", "Status"), "primary": "əsas", "answered": "cavablandı",
            "partial": "qismən", "not_found": "tapılmadı", "changes": "Cavab yorumdan asılıdır",
-           "same": "Cavab yorumdan asılı deyil", "rest": "Araşdırılmayan yorumlar", "false": "Sualdakı fərziyyə doğru deyil",
+           "same": "Cavab yorumdan asılı deyil", "unknown": "Cavabın yorumdan asılı olub-olmadığı bilinmir", "rest": "Araşdırılmayan yorumlar", "false": "Sualdakı fərziyyə doğru deyil",
            "unverified": "Sualdakı fərziyyə təsdiqlənmədi",
            "why": {"no_source": "mənbə tapılmadı", "needs_user": "yalnız siz bilirsiniz", "over_limit": "araşdırılmadı",
-                   "low_value": "ehtimalı az, araşdırılmadı"}},
+                   "low_value": "ehtimalı az, araşdırılmadı", "same_answer": "cavab əsas yorumla eynidir",
+                   "out_of_scope": "sualın yazılı çərçivəsindən kənar sayıldı", "user_said": "siz başqa mənanı dəqiqləşdirmisiniz",
+                   "far_fetched": "uzaq yorum sayıldı"}},
     "en": {"head": ("Reading", "Answer under this reading", "Status"), "primary": "main", "answered": "answered",
            "partial": "partly", "not_found": "not found", "changes": "The answer depends on the reading",
-           "same": "The answer does not depend on the reading", "rest": "Readings not researched",
+           "same": "The answer does not depend on the reading", "unknown": "It is not known whether the answer depends on the reading", "rest": "Readings not researched",
            "false": "The question assumes something that is not true", "unverified": "The question assumes something that could not be confirmed",
            "why": {"no_source": "no source found", "needs_user": "only you can say", "over_limit": "not researched",
-                   "low_value": "less likely, not researched"}},
+                   "low_value": "less likely, not researched", "same_answer": "same answer as the main reading",
+                   "out_of_scope": "judged outside the question as written", "user_said": "you clarified that you meant something else",
+                   "far_fetched": "judged far-fetched"}},
     "ru": {"head": ("Как понят вопрос", "Ответ при таком понимании", "Статус"), "primary": "основное", "answered": "есть ответ",
            "partial": "частично", "not_found": "не найдено", "changes": "Ответ зависит от понимания вопроса",
-           "same": "Ответ не зависит от понимания вопроса", "rest": "Не исследованные понимания",
+           "same": "Ответ не зависит от понимания вопроса", "unknown": "Неизвестно, зависит ли ответ от понимания вопроса", "rest": "Не исследованные понимания",
            "false": "Вопрос исходит из неверной предпосылки", "unverified": "Предпосылку вопроса подтвердить не удалось",
            "why": {"no_source": "источник не найден", "needs_user": "знаете только вы", "over_limit": "не исследовалось",
-                   "low_value": "менее вероятно, не исследовалось"}},
+                   "low_value": "менее вероятно, не исследовалось", "same_answer": "ответ тот же, что и при основном понимании",
+                   "out_of_scope": "сочтено вне рамок вопроса", "user_said": "вы уточнили, что имели в виду другое",
+                   "far_fetched": "сочтено маловероятным"}},
     "tr": {"head": ("Yorum", "Bu yorumla cevap", "Durum"), "primary": "ana", "answered": "cevaplandı",
            "partial": "kısmen", "not_found": "bulunamadı", "changes": "Cevap yoruma bağlı",
-           "same": "Cevap yoruma bağlı değil", "rest": "Araştırılmayan yorumlar",
+           "same": "Cevap yoruma bağlı değil", "unknown": "Cevabın yoruma bağlı olup olmadığı bilinmiyor", "rest": "Araştırılmayan yorumlar",
            "false": "Sorudaki varsayım doğru değil", "unverified": "Sorudaki varsayım doğrulanamadı",
            "why": {"no_source": "kaynak bulunamadı", "needs_user": "yalnızca siz bilirsiniz", "over_limit": "araştırılmadı",
-                   "low_value": "olasılığı düşük, araştırılmadı"}},
+                   "low_value": "olasılığı düşük, araştırılmadı", "same_answer": "cevap ana yorumla aynı",
+                   "out_of_scope": "sorunun yazılı çerçevesi dışında sayıldı", "user_said": "başka bir anlamı kastettiğinizi belirttiniz",
+                   "far_fetched": "uzak yorum sayıldı"}},
 }
 
 
@@ -85,12 +100,21 @@ def ids(x):
     return [s(i) for i in x if s(i)] if isinstance(x, list) else []
 
 
+def _clean(raw):
+    r"""Tək qalmış surroqat ("\\ud83d") sonra yazıda və imzada çökdürürdü: U+FFFD ilə əvəz olunur."""
+    raw = raw.lstrip("\ufeff")
+    if "\\u" not in raw:
+        return raw
+    raw = re.sub(r"(?i)(?<!\\)((?:\\\\)*)\\ud[89ab][0-9a-f]{2}(?!\\ud[c-f][0-9a-f]{2})", r"\1\\ufffd", raw)
+    return re.sub(r"(?i)(\\ud[89ab][0-9a-f]{2}\\ud[c-f][0-9a-f]{2})|\\ud[c-f][0-9a-f]{2}", lambda m: m.group(1) or "\\ufffd", raw)
+
+
 def read(stem):
     """reports/<ad>.readings.json -> dict və ya None (fayl yoxdur və ya pozuqdur)."""
     try:
-        d = json.loads(Path(str(stem) + ".readings.json").read_text(encoding="utf-8"))
+        d = json.loads(_clean(Path(str(stem) + ".readings.json").read_text(encoding="utf-8")))
         return d if isinstance(d, dict) else None
-    except (OSError, ValueError):
+    except (OSError, ValueError, RecursionError):
         return None
 
 
@@ -98,8 +122,8 @@ def payload(path):
     """Yorumçunun imzalanan hissəsi. Əsas agentin əlavə etdiyi sahələr və `"added_by": "main"` yorumları daxil deyil:
     əlavə etmək olar, yorumu silmək, mətnini və ya ehtimalını dəyişmək olmaz."""
     try:
-        d = json.loads(Path(path).read_text(encoding="utf-8"))
-    except (OSError, ValueError):
+        d = json.loads(_clean(Path(path).read_text(encoding="utf-8")))
+    except (OSError, ValueError, RecursionError):
         return b""
     if not isinstance(d, dict):
         return b""
@@ -110,6 +134,18 @@ def payload(path):
                      for r in dicts(d.get("readings")) if r.get("added_by") != "main"],
         "premises": [pick(p, ("id", "text")) for p in dicts(d.get("premises")) if p.get("added_by") != "main"],
     }, ensure_ascii=False, sort_keys=True).encode("utf-8")
+
+
+def signed_text(doc):
+    """İstifadəçinin sualı və yorumçunun imzaladığı mətnlər: buradakı rəqəm iddia deyil, sualın hissəsidir."""
+    d = doc if isinstance(doc, dict) else {}
+    own = lambda x: [i for i in dicts(x) if i.get("added_by") != "main"]
+    return " \n ".join([s(d.get("question"))] + [s(r.get("reading")) for r in own(d.get("readings"))] + [s(p.get("text")) for p in own(d.get("premises"))])
+
+
+def hidden(r):
+    """Oxucuya göstərilməyən yorum: yalnız yorumçunun özü uzaq saydığı."""
+    return r.get("likelihood") == "far_fetched" and s(r.get("reason")) == "far_fetched"
 
 
 def researched(doc):
@@ -141,7 +177,8 @@ def table(doc, findings, lang="az"):
     t = L.get(lang, L["en"])
     by_id = {str(f.get("id")): f for f in dicts(findings) if f.get("id") not in (None, "")}
     unit = lambda u: "" if not u else ("%" if u == "%" else " " + u)
-    cell = lambda x: fill(x, by_id, unit).replace("|", "/")
+    # imzalı mətndə işarələmə olsa belə cədvəli və ya hesabatın qalanını gizlədə bilməsin
+    cell = lambda x: fill(x, by_id, unit).replace("|", "/").replace("<", "‹").replace("{{", "{ {").replace("](", "] (")
     out = []
     for p in dicts((doc or {}).get("premises")):
         if p.get("verdict") in ("false", "unverified"):
@@ -154,14 +191,16 @@ def table(doc, findings, lang="az"):
         for r in rs:
             tag = " (%s)" % t["primary"] if r.get("decision") == "primary" else ""
             st = s(r.get("status"))
+            parts = [cell(r.get(k)) for k in (("note",) if st == "not_found" else ("answer", "note") if st == "partial" else ("answer",))]
             out.append("| **%s**%s %s | %s | %s |" % (cell(r.get("id")), tag, cell(r.get("reading")),
-                                                      cell(r.get("answer")) or cell(r.get("note")) or "—", t.get(st, st or "—")))
+                                                      " ".join(x for x in parts if x) or "—", t[st] if st in STATUSES else "—"))
         eff = doc.get("effect") if isinstance(doc.get("effect"), dict) else {}
-        if len(rs) > 1 and isinstance(eff.get("answer_changes"), bool):
-            out += ["", "**%s.** %s" % (t["changes" if eff["answer_changes"] else "same"], cell(eff.get("explanation")))]
-    rest = [r for r in dicts((doc or {}).get("readings")) if r.get("decision") == "dropped" and r.get("reason") not in HIDDEN_REASONS]
+        flag = eff.get("answer_changes")
+        if len(rs) > 1 and (flag is None or isinstance(flag, bool)) and s(eff.get("explanation")):
+            out += ["", "**%s.** %s" % (t["unknown" if flag is None else "changes" if flag else "same"], cell(eff.get("explanation")))]
+    rest = [r for r in dicts((doc or {}).get("readings")) if r.get("decision") == "dropped" and not hidden(r)]
     if rest:
-        out += ["", "%s:" % t["rest"]] + ["- %s (%s)" % (cell(r.get("reading")), t["why"].get(r.get("reason"), s(r.get("reason")))) for r in rest]
+        out += ["", "%s:" % t["rest"]] + ["- %s (%s)" % (cell(r.get("reading")), t["why"].get(s(r.get("reason")), "—")) for r in rest]
     return "\n".join(out).strip()
 
 
@@ -199,25 +238,31 @@ def check(R, stem, findings, md, src, report_path, V):
             if fid not in by_id:
                 R.bad("YORUM TAPINTISI TAPILMADI: %s, findings \"%s\" findings.json-da yoxdur" % (label, fid))
 
-    def bad_digits(label, field, text):
-        """Cədvəl hesabata yoxlanmadan köçür: rəqəm yalnız {{f:id}} ilə gələ bilər."""
-        raw = re.sub(r"\{\{\s*fu?\s*:\s*[\w.-]+\s*\}\}", " ", s(text))
-        for m in re.finditer(r"\{\{\s*fu?\s*:\s*([\w.-]+)\s*\}\}", s(text)):
-            if m.group(1) not in by_id:
-                R.bad("YORUM TOKENİNİN TAPINTISI YOXDUR: %s, %s-də {{f:%s}}" % (label, field, m.group(1)))
-        d = [x for x in V.stray_field_digits(raw) if not V.field_digit_ok(x, raw, {})]
+    said = signed_text(doc)
+
+    def check_cell(label, field, text, own=()):
+        """Cədvəl hesabata src.md skanından yan keçib köçür: rəqəm yalnız {{f:id}}/{{fu:id}} ilə gələ bilər."""
+        d = V.cell_problems(s(text), findings, own=own, said=said)
         if d:
-            R.bad("YORUM MƏTNİNDƏ MƏNBƏSİZ RƏQƏM: %s, %s (%s). Rəqəmi {{f:<id>}} ilə tapıntıdan götür" % (label, field, ", ".join(d)))
+            R.bad("YORUM MƏTNİNDƏ MƏNBƏSİZ RƏQƏM VƏ YA İŞARƏ: %s, %s (%s). Rəqəmi yalnız öz tapıntından {{fu:<id>}} ilə götür; "
+                  "yazı ilə rəqəm, HTML, link və başqa token yazma" % (label, field, ", ".join(d)))
 
     seen_ids, seen_txt = set(), {}
+    def gap(pair):
+        """(nisbi fərq | None, müqayisə olunurmu): araşdırılan yorumların cavab rəqəmləri arasında ən böyük fərq."""
+        items, mixed, _ = V._angle_answer_items([{"id": r.get("id"), "answer_id": s(r.get("answer_id"))} for r in pair], findings)
+        vals = [it["value"] for it in (items or [])]
+        top = max((abs(v) for v in vals), default=0)
+        return ((max(vals) - min(vals)) / top if len(vals) > 1 and top else None), not mixed
+
     for i, r in enumerate(rs, 1):
         rid = s(r.get("id"))
         lab = rid or "#%d" % i
-        if not rid or rid in seen_ids:
-            R.bad("YORUM ID-Sİ YOXDUR VƏ YA TƏKRARLANIR: %s" % lab)
+        if not re.fullmatch(r"R\d{1,2}", rid) or rid in seen_ids:
+            R.bad("YORUM ID-Sİ YANLIŞDIR VƏ YA TƏKRARLANIR: %s (R1, R2, ... olmalıdır)" % lab)
         seen_ids.add(rid)
         txt = V.norm_text(s(r.get("reading")))
-        if len(txt.split()) < 4:
+        if len(txt.split()) < 3:
             R.bad("YORUM MƏTNİ QISADIR: %s (nə, harada, nə vaxt, hansı təriflə: bir cümlə)" % lab)
         elif txt in seen_txt:
             R.bad("YORUM TƏKRARLANIR: %s və %s eyni mətndir" % (seen_txt[txt], lab))
@@ -225,7 +270,8 @@ def check(R, stem, findings, md, src, report_path, V):
         for k, allowed in (("axis", AXES), ("likelihood", LIKELIHOODS), ("changes_answer", EFFECTS), ("decision", ("primary", "also", "dropped"))):
             if r.get(k) not in allowed:
                 R.bad("YORUM SAHƏSİ YANLIŞDIR: %s, %s = %s (%s olmalıdır)" % (lab, k, json.dumps(r.get(k), ensure_ascii=False), " / ".join(allowed)))
-        bad_digits(lab, "reading", r.get("reading"))
+        if r.get("added_by") == "main":   # imzalı yorumun rəqəmi sualın hissəsidir, əsas agent onu onsuz da dəyişə bilməz
+            check_cell(lab, "reading", r.get("reading"))
     chosen = researched(doc)
     prim = [r for r in chosen if r.get("decision") == "primary"]
     if len(prim) != 1:
@@ -234,11 +280,25 @@ def check(R, stem, findings, md, src, report_path, V):
         R.bad("YORUM ÇOXDUR: ən çox %d yorum araşdırılır (indiki: %d); qalanını \"dropped\", reason \"over_limit\" et və ya "
               "istifadəçidən soruş" % (MAX_RESEARCHED, len(chosen)))
 
+    if len(prim) == 1:
+        # əsas agent datası asan olan zəif yorumu "əsas" edib ehtimallısını ata bilməz
+        top = [r for r in rs if r.get("decision") == "dropped" and r.get("added_by") != "main"
+               and s(r.get("reason")) not in ("no_source", "same_answer", "user_said")
+               and RANK.get(s(r.get("likelihood")), 0) > RANK.get(s(prim[0].get("likelihood")), 0)]
+        if top:
+            R.bad("ƏSAS YORUM ZƏİFDİR: primary %s yorumçunun daha ehtimallı saydığı yorumdan (%s) zəifdir" % (
+                s(prim[0].get("id")), ", ".join(s(r.get("id")) for r in top)))
+        elif prim[0].get("added_by") == "main" and any(r.get("likelihood") == "likely" and r.get("decision") == "dropped"
+                                                       and s(r.get("reason")) not in ("no_source", "same_answer", "user_said") for r in rs):
+            R.bad("ƏSAS YORUM ÖZÜNDƏNDİR: primary %s-i sən əlavə etmisən, yorumçunun ehtimallı saydığı yorum isə atılıb" % s(prim[0].get("id")))
+
+    prim_ids = set(ids(prim[0].get("findings"))) if len(prim) == 1 else set()
+
     for r in rs:
-        lab, reason = s(r.get("id")) or "?", r.get("reason")
+        lab, reason = s(r.get("id")) or "?", s(r.get("reason"))
         if r.get("decision") != "dropped":
             continue
-        if reason not in REASONS:
+        if reason not in REASONS or not isinstance(r.get("reason"), str):
             R.bad("YORUMUN ATILMA SƏBƏBİ YOXDUR: %s (reason: %s)" % (lab, " / ".join(REASONS)))
             continue
         if len(s(r.get("why")).split()) < 4:
@@ -246,16 +306,23 @@ def check(R, stem, findings, md, src, report_path, V):
         if reason == "over_limit" and len(chosen) < MAX_RESEARCHED:
             R.bad("YORUM LİMİTİ DOLMAYIB: %s \"over_limit\" ilə atılıb, amma cəmi %d yorum araşdırılıb" % (lab, len(chosen)))
         if reason == "no_source":
-            V.check_search_refs(R, "yorum %s" % lab, r, report_path)
+            V.check_search_refs(R, "yorum %s" % lab, r, report_path, "readings.json")
         if reason == "same_answer":
-            if not ids(r.get("findings")):
-                R.bad("YORUM EYNİ CAVAB SÜBUTSUZDUR: %s \"same_answer\" ilə atılıb; bunu göstərən tapıntını findings-ə yaz" % lab)
             bad_refs(lab, r)
-        if r.get("likelihood") == "likely" and r.get("changes_answer") == "large" and reason in ("low_value", "far_fetched", "out_of_scope"):
+            aid = s(r.get("answer_id"))
+            if not set(ids(r.get("findings"))) - prim_ids or aid not in ids(r.get("findings")) or aid in prim_ids:
+                R.bad("YORUM EYNİ CAVAB SÜBUTSUZDUR: %s \"same_answer\" ilə atılıb; bu yorumun öz tapıntısını (əsas yorumunkundan "
+                      "başqa) findings və answer_id-də göstər" % lab)
+            elif len(prim) == 1:
+                g, comparable = gap([prim[0], r])
+                if not comparable or (g is not None and g > MAX_GAP):
+                    R.bad("YORUMUN CAVABI EYNİ DEYİL: %s \"same_answer\" ilə atılıb, amma cavabı əsas yorumunkundan %s; araşdırılan yorum et"
+                          % (lab, "başqa vahiddədir" if not comparable else "%.0f%% fərqlənir" % (g * 100)))
+        if r.get("likelihood") == "likely" and (r.get("changes_answer") == "large" or r.get("axis") == "base") and reason in WEAK_REASONS:
             R.bad("VACİB YORUM ATILIB: %s ehtimalı yüksəkdir və cavabı ciddi dəyişir; araşdır, istifadəçidən soruş (needs_user) və ya "
                   "axtarıb tapmadığını göstər (no_source). \"%s\" kifayət deyil" % (lab, reason))
         if reason == "far_fetched" and r.get("likelihood") == "possible" and r.get("changes_answer") == "large":
-            R.bad("YORUM GİZLƏDİLİR: %s yorumçunun hökmü ilə mümkündür və cavabı dəyişir; \"far_fetched\" oxucuya göstərilmir, "
+            R.bad("YORUM GİZLƏDİLİR: %s yorumçunun hökmü ilə mümkündür və cavabı dəyişir; \"far_fetched\" yox, "
                   "\"low_value\" yaz" % lab)
 
     qseen = {}
@@ -263,11 +330,11 @@ def check(R, stem, findings, md, src, report_path, V):
         lab = s(r.get("id")) or "?"
         qs = [q for q in dicts(r.get("queries")) if s(q.get("q"))]
         uniq = {V.norm_text(s(q.get("q"))) for q in qs}
-        if len(uniq) < MIN_QUERIES or len({q.get("kind") for q in qs}) < 2:
+        if len(uniq) < MIN_QUERIES or len({s(q.get("kind")) for q in qs}) < 2:
             R.bad("YORUM SORĞUSU AZDIR: %s üçün ən azı %d fərqli sorğu və 2 fərqli növ lazımdır (kind: %s). "
                   "Eyni sorğunun başqa sözlərlə təkrarı yeni mənbə vermir" % (lab, MIN_QUERIES, " / ".join(QUERY_KINDS)))
         for q in qs:
-            if q.get("kind") not in QUERY_KINDS:
+            if s(q.get("kind")) not in QUERY_KINDS:
                 R.bad("YORUM SORĞUSUNUN NÖVÜ YANLIŞDIR: %s, \"%s\" (kind: %s)" % (lab, s(q.get("q"))[:60], " / ".join(QUERY_KINDS)))
         own = {u for u in uniq if qseen.setdefault(u, lab) == lab}
         if uniq and not own:
@@ -284,33 +351,53 @@ def check(R, stem, findings, md, src, report_path, V):
         if st in ("partial", "not_found") and len(s(r.get("note")).split()) < 3:
             R.bad("YORUM QEYDİ YOXDUR: %s (note: nə çatışmır)" % lab)
         if st == "not_found":
-            V.check_search_refs(R, "yorum %s" % lab, r, report_path)
+            V.check_search_refs(R, "yorum %s" % lab, r, report_path, "readings.json")
         aid = s(r.get("answer_id"))
         if aid and aid not in ids(r.get("findings")):
             R.bad("YORUM CAVABI ÖZ TAPINTISI DEYİL: %s, answer_id \"%s\" bu yorumun findings siyahısında yoxdur" % (lab, aid))
+        toks = re.findall(r"\{\{\s*fu?\s*:\s*([\w.-]+)\s*\}\}", s(r.get("answer")))
+        if st != "not_found" and (toks or aid) and (not aid or aid not in toks):
+            R.bad("YORUMUN CAVAB RƏQƏMİ GÖSTƏRİLMƏYİB: %s; answer-dəki əsas rəqəm {{fu:<id>}} olmalı və eyni id answer_id-də yazılmalıdır" % lab)
+        if st == "not_found" and s(r.get("answer")):
+            R.bad("YORUM TAPILMAYIB, AMMA CAVAB YAZILIB: %s (answer-i boş saxla, nə çatışmadığını note-da yaz)" % lab)
         for k in ("answer", "note"):
-            bad_digits(lab, k, r.get(k))
-    # Hər cavablanmış yorumun öz sübutu olmalıdır, yoxsa eyni araşdırma iki ad altında göstərilir
-    ans = [r for r in chosen if r.get("status") == "answered" and ids(r.get("findings"))]
-    for r in ans if not single else []:
-        others = {x for o in ans if o is not r for x in ids(o.get("findings"))}
-        if len(ans) > 1 and not set(ids(r.get("findings"))) - others:
-            R.bad("YORUM MÜSTƏQİL ARAŞDIRILMAYIB: %s-in öz tapıntısı yoxdur, hamısı başqa yorumundur. Cavab həqiqətən eynidirsə, "
-                  "yorumu \"dropped\", reason \"same_answer\" et" % s(r.get("id")))
+            check_cell(lab, k, r.get(k), own=ids(r.get("findings")) if k == "answer" else ())
+    # Hər cavablanmış yorumun öz sübutu olmalıdır, yoxsa eyni araşdırma iki ad altında göstərilir. Cavabı rəqəmlə verilən iki
+    # yorum answer_id (və onun mənbə sitatı) ilə müqayisə olunur: xalis maaş gross tapıntısına da istinad edə bilər.
+    def proof(fid):
+        f = by_id.get(fid) or {}
+        if f.get("type") == "estimate":
+            return ("est", re.sub(r"\s", "", s(f.get("calc"))) or fid)
+        dq = f.get("data_query")
+        return (s(f.get("source_url")), V.norm_text(s(f.get("quote"))) or (json.dumps(dq, sort_keys=True, ensure_ascii=False) if dq else fid),
+                V.norm_num(s(f.get("value"))))
+
+    ans = [r for r in chosen if r.get("status") in ("answered", "partial") and ids(r.get("findings"))] if not single else []
+    for i, r in enumerate(ans):
+        for o in ans[:i]:
+            a, b = s(r.get("answer_id")), s(o.get("answer_id"))
+            fa, fb = set(ids(r.get("findings"))), set(ids(o.get("findings")))
+            weak = r if o.get("decision") == "primary" else o if r.get("decision") == "primary" else None
+            shared = (a == b or proof(a) == proof(b)) if a and b else (
+                {proof(x) for x in fa} == {proof(x) for x in fb} or (weak is not None and not {proof(x) for x in ids(weak.get("findings"))}
+                                                                    - {proof(x) for x in ids((o if weak is r else r).get("findings"))}))
+            if shared:
+                R.bad("YORUM MÜSTƏQİL ARAŞDIRILMAYIB: %s və %s eyni sübutla cavablanıb. Cavab həqiqətən eynidirsə, əsas olmayanı "
+                      "\"dropped\", reason \"same_answer\" et" % (s(o.get("id")), s(r.get("id"))))
 
     if not single and len(chosen) > 1:
         eff = doc.get("effect") if isinstance(doc.get("effect"), dict) else {}
         flag, expl = eff.get("answer_changes"), s(eff.get("explanation"))
-        if not isinstance(flag, bool) or len(expl.split()) < 5:
-            R.bad("YORUMLARIN TƏSİRİ YAZILMAYIB: effect.answer_changes (true/false) və effect.explanation (ən azı 5 söz): "
-                  "cavab yoruma görə dəyişirmi və necə")
-        bad_digits("effect", "explanation", expl)
-        items, mixed, _ = V._angle_answer_items([{"id": r.get("id"), "answer_id": r.get("answer_id")} for r in chosen], findings)
-        vals = [it["value"] for it in (items or [])] if not mixed else []
-        if len(vals) > 1 and flag is False and max(abs(v) for v in vals) > 0:
-            gap = (max(vals) - min(vals)) / max(abs(v) for v in vals)
-            if gap > 0.10:
-                R.bad("YORUM TƏSİRİ RƏQƏMLƏ ZİDDİYYƏTDƏDİR: answer_changes false yazılıb, amma yorumların cavabları %.0f%% fərqlənir" % (gap * 100))
+        missing = any(r.get("status") == "not_found" for r in chosen)
+        if not (isinstance(flag, bool) or (flag is None and "answer_changes" in eff and missing)) or len(expl.split()) < 5:
+            R.bad("YORUMLARIN TƏSİRİ YAZILMAYIB: effect.answer_changes (true/false; null yalnız bir yorumun cavabı tapılmayanda) və "
+                  "effect.explanation (ən azı 5 söz): cavab yoruma görə dəyişirmi və necə")
+        elif flag is False and missing:
+            R.bad("YORUM TƏSİRİ BİLİNMİR: bir yorumun cavabı tapılmayıb, ona görə \"dəyişmir\" demək olmaz (answer_changes: null)")
+        check_cell("effect", "explanation", expl)
+        g, _ = gap(chosen)
+        if flag is False and g is not None and g > MAX_GAP:
+            R.bad("YORUM TƏSİRİ RƏQƏMLƏ ZİDDİYYƏTDƏDİR: answer_changes false yazılıb, amma yorumların cavabları %.0f%% fərqlənir" % (g * 100))
 
     for i, pr in enumerate(dicts(doc.get("premises")), 1):
         lab = s(pr.get("id")) or "P%d" % i
@@ -321,28 +408,41 @@ def check(R, stem, findings, md, src, report_path, V):
         if v != "unverified" and not ids(pr.get("findings")):
             R.bad("FƏRZİYYƏ HÖKMÜ SÜBUTSUZDUR: %s \"%s\" deyilir, amma tapıntı yoxdur. Yaddaşdan hökm vermə: tapıntı göstər və ya unverified yaz" % (lab, v))
         if v == "unverified":
-            V.check_search_refs(R, "fərziyyə %s" % lab, pr, report_path)
+            V.check_search_refs(R, "fərziyyə %s" % lab, pr, report_path, "readings.json")
         if v in ("false", "unverified") and len(s(pr.get("note")).split()) < 3:
             R.bad("FƏRZİYYƏ QEYDİ YOXDUR: %s (note: mənbə nə göstərir)" % lab)
         bad_refs(lab, pr)
         for k in ("text", "note"):
-            bad_digits(lab, k, pr.get(k))
+            if k == "note" or pr.get("added_by") == "main":
+                check_cell(lab, k, pr.get(k))
 
     if needs_section(doc):
-        m = re.search(r"(?m)^\s*\{\{\s*readings(?:\s*:\s*\w+)?\s*\}\}\s*$", src)
+        vis = V.drop_comments(src)
+        m = re.search("(?m)" + V.heading_re(HEADINGS, MARK) + r"\s*^[ \t]*\{\{\s*readings(?:\s*:\s*\w+)?\s*\}\}[ \t]*$", vis)
         if not m:
-            R.bad("YORUM TOKENİ YOXDUR: src.md-də xülasədən sonra ayrıca sətirdə {{readings}} yaz (cədvəl readings.json-dan yaranır)")
+            R.bad("YORUM TOKENİ YOXDUR: src.md-də xülasədən sonra \"## %s\" başlığı və dərhal altında ayrıca sətirdə {{readings}} yaz "
+                  "(şərh içində olmaz; cədvəl readings.json-dan yaranır)" % HEADINGS[0])
         else:
-            k = V.KT_TOKEN.search(src)
+            before = vis[:m.start()]
+            depth = {}
+            for o in OPEN_HTML.finditer(before):
+                depth[o.group(2).lower()] = depth.get(o.group(2).lower(), 0) + (-1 if o.group(1) else 1)
+            if HIDDEN_HTML.search(vis) or any(n > 0 for n in depth.values()) or len(re.findall(r"(?m)^\s*(?:```|~~~)", before)) % 2:
+                R.bad("YORUM BÖLMƏSİ GİZLƏDİLİB: {{readings}} gizli HTML elementinin və ya kod blokunun içindədir")
+            k = V.KT_TOKEN.search(vis)
             if k and k.start() < m.start():
                 R.bad("YORUM BÖLMƏSİ GECDİR: {{readings}} əsas rəqəmlərdən ƏVVƏL olmalıdır; oxucu hansı suala cavab aldığını rəqəmdən əvvəl bilməlidir")
         if not re.search("(?m)" + V.heading_re(HEADINGS, MARK), md):
             R.bad("YORUM BÖLMƏSİ YOXDUR: başlıq bunlardan biri olmalıdır: %s" % ", ".join("## " + h for h in HEADINGS))
-    info = {"n": len(rs), "researched": len(chosen), "single": single,
-            "changes": (doc.get("effect") or {}).get("answer_changes") if isinstance(doc.get("effect"), dict) else None,
+    logged = {V.norm_text(s(e.get("query"))) for e in V.SL.read_log(V.SL.resolve_log_path(report_path))}
+    changes = doc["effect"].get("answer_changes") if isinstance(doc.get("effect"), dict) else None
+    info = {"n": len(rs), "researched": len(chosen), "single": single, "question": s(doc.get("question")),
+            "changes": changes if isinstance(changes, bool) else None,
             "false_premises": [s(x.get("text")) for x in dicts(doc.get("premises")) if x.get("verdict") == "false"],
-            "open": ["%s: %s (%s)" % (s(r.get("id")), s(r.get("reading")), REASONS.get(r.get("reason"), r.get("reason")))
-                     for r in rs if r.get("decision") == "dropped" and r.get("likelihood") != "far_fetched" and r.get("reason") not in ("same_answer",)]}
+            "unlogged": ["%s: %s" % (s(r.get("id")), s(r.get("reading"))) for r in chosen if not single
+                         and not any(V.norm_text(s(q.get("q"))) in logged for q in dicts(r.get("queries")))],
+            "open": ["%s: %s (%s)" % (s(r.get("id")), s(r.get("reading")), REASONS.get(s(r.get("reason")), s(r.get("reason"))))
+                     for r in rs if r.get("decision") == "dropped" and not hidden(r)]}
     if len(R.problems) == n0:
         R.ok("yorumlar: %d yorum, %d araşdırılıb" % (len(rs), len(chosen)))
     return info

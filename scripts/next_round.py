@@ -571,7 +571,7 @@ def open_readings(doc):
     for r in RD.researched(doc) if isinstance(doc, dict) else []:
         if r.get("status") == "answered":
             continue
-        used = {q.get("kind") for q in RD.dicts(r.get("queries"))}
+        used = {RD.s(q.get("kind")) for q in RD.dicts(r.get("queries"))}
         out.append({"id": RD.s(r.get("id")), "reading": RD.s(r.get("reading")), "status": RD.s(r.get("status")) or "—",
                     "terms": RD.ids(r.get("terms")), "untried_kinds": [k for k in RD.QUERY_KINDS if k not in used]})
     return out

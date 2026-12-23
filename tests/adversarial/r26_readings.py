@@ -10,10 +10,12 @@ import verify_report as V
 G = "Muzdlu işçilərin orta aylıq nominal əməkhaqqı 1 100 manat olmuşdur."
 N = "Vergi və ayırmalardan sonra orta aylıq əməkhaqqı 930 manat təşkil edir."
 M = "Əməkhaqqının median səviyyəsi 700 manatdır."
-UG, UN, UM = (A + page("/rd%d.html" % i, html("<p>%s</p>" % q)) for i, q in enumerate((G, N, M)))
+T = "Tam iş günü işləyənlərin orta aylıq əməkhaqqı 1 080 manat olmuşdur."
+UG, UN, UM, UT = (A + page("/rd%d.html" % i, html("<p>%s</p>" % q)) for i, q in enumerate((G, N, M, T)))
 FS = [fact("Orta aylıq nominal əməkhaqqı", "1 100", UG, G, id="gross", unit="manat"),
       fact("Orta aylıq xalis əməkhaqqı", "930", UN, N, id="net", unit="manat", key=False),
-      fact("Median əməkhaqqı", "700", UM, M, id="med", unit="manat", key=False)]
+      fact("Median əməkhaqqı", "700", UM, M, id="med", unit="manat", key=False),
+      fact("Tam iş günü işləyənlərin əməkhaqqı", "1 080", UT, T, id="full", unit="manat", key=False)]
 clone = lambda d: json.loads(json.dumps(d, ensure_ascii=False))
 
 
@@ -53,7 +55,8 @@ ANG = {"question": "Orta əməkhaqqı sualına fərqli yanaşmalar.",
        "rounds": [], "triangulation": {"converged": False, "explanation": "Rəqəmli cavab göstərilməyib, trianqulyasiya tətbiq olunmadı."}}
 
 
-def case(name, doc="good", src=SRC, ang=ANG, note="", **extra_kw):
+def case(name, doc="good", src=SRC, ang=ANG, note="", fs=None, **extra_kw):
+    FS = fs or globals()["FS"]
     doc = good() if doc == "good" else doc
     hyp = minimal_hypotheses("gross")
     final = extra_kw.get("readings_after_sign", doc)
@@ -80,7 +83,7 @@ case("t263_added_by_main", readings_after_sign=mut(lambda d: d["readings"].appen
      note="əsas agent yorum əlavə edə bilər")
 case("t264_false_premise", mut(lambda d: d.update(premises=[{"id": "P1", "text": "Orta əməkhaqqı tipik işçinin gəliridir", "verdict": "false",
      "findings": ["med"], "note": "Median {{fu:med}}, ortadan xeyli azdır."}])), note="yanlış fərziyyə sübutla göstərilir")
-case("t265_same_answer", mut(lambda d: R(d, 1).update(decision="dropped", reason="same_answer", why="Mənbə hər iki göstərici üçün eyni cavab verir.", findings=["net"])),
+case("t265_same_answer", mut(lambda d: R(d, 1).update(decision="dropped", reason="same_answer", why="Tam iş günü üzrə rəqəm demək olar eynidir.", findings=["full"], answer_id="full")),
      note="eyni cavab sübutla atılıb")
 case("t266_en_section", src=SRC.replace("## Sualın yorumları", "## How the question was read").replace("{{readings}}", "{{readings:en}}"), note="ingiliscə bölmə")
 # --- yanlış
@@ -119,5 +122,61 @@ ok_ = clone(ANG); ok_["angles"][0]["answer"] = "Rəsmi səviyyə 1 100 manatdır
 case("t284_angle_answer_sourced", ang=ok_, note="yanaşma cavabındakı rəqəm tapıntıdandır")
 yr = clone(ANG); yr["angles"][0]["answer"] = "Q3 2025 üçün 2 mənbə eyni səviyyəni göstərir (maddə 98)."
 case("t285_angle_answer_codes", ang=yr, note="rüb, il, maddə və mənbə sayı kəmiyyət iddiası deyil")
+
+
+# --- müstəqil rəy (0.13.0): rəyçinin təkrarladığı yan keçidlər və yanlış rəddlər
+WHY = "Bu yorum üçün ayrıca izah burada yazılıb."
+def drop(d, i, reason, **k):
+    R(d, i).update(dict(decision="dropped", reason=reason, why=WHY), **k)
+def a2(text, **k):
+    return mut(lambda d: R(d, 1).update(answer=text, **k))
+def base_dropped(reason):
+    def f(d):
+        drop(d, 0, reason); R(d, 1).update(decision="primary"); d.pop("effect")
+    return mut(f)
+for i, rs_ in enumerate(("out_of_scope", "far_fetched", "low_value")):
+    case("s286%s_base_dropped" % "abc"[i], base_dropped(rs_), note="yorumçunun əsas yorumu atılıb (%s)" % rs_)
+def _own_primary(d):
+    x = clone(R(d, 0)); x.update(id="R4", added_by="main", reading="Bakıda neft mühəndisinin orta aylıq əməkhaqqı nə qədərdir?", likelihood="far_fetched", axis="population")
+    drop(d, 0, "needs_user"); drop(d, 1, "needs_user"); d["readings"].append(x); d.pop("effect")
+case("s287_own_weak_primary", readings_after_sign=mut(_own_primary), note="əsas agent öz uzaq yorumunu əsas edib")
+case("s288_same_answer_other_finding", mut(lambda d: drop(d, 1, "same_answer", findings=["gross"], answer_id="gross")), note="'eyni cavab' əsas yorumun öz tapıntısı ilə göstərilib")
+case("s289_same_answer_differs", mut(lambda d: drop(d, 1, "same_answer")), note="'eyni cavab' deyilir, amma 15% fərqlidir")
+case("s290_token_in_comment", src=SRC.replace("{{readings}}", "<!--\n{{readings}}\n-->\nSual birmənalıdır."), note="cədvəl HTML şərhindədir")
+case("s291_token_hidden_div", src=SRC.replace("{{readings}}", "{{readings}}\n\n</div>").replace("## Sualın", "<div hidden>\n\n## Sualın"), note="cədvəl gizli div-dədir")
+case("s292_token_no_heading", src=SRC.replace("## Sualın yorumları\n\n{{readings}}", "{{readings}}").replace(HYP_SECTION, HYP_SECTION + "\n\n## Sualın yorumları\nBax yuxarı.\n"), note="başlıq başqa yerdədir")
+case("s293_no_answer_id", mut(lambda d: (R(d, 1).pop("answer_id"), d["effect"].update(answer_changes=False))), note="answer_id silinib ki, fərq hesablanmasın")
+case("s294_unknown_as_same", mut(lambda d: (_nf(d), d["effect"].update(answer_changes=False))), note="cavab tapılmayıb, amma 'dəyişmir' deyilir")
+case("s295_decoy_findings", mut(lambda d: (R(d, 0).update(findings=["gross", "med"]), R(d, 1).update(findings=["net", "gross"], answer="Ayda {{fu:gross}}.", answer_id="gross"))), note="öz tapıntı kimi yem qoyulub, cavab eynidir")
+case("s296_partial_shared", mut(lambda d: R(d, 1).update(status="partial", note="Natamam qalıb hələ də.", findings=["gross"], answer="Ayda {{fu:gross}}.", answer_id="gross")), note="partial statusu müstəqillik yoxlamasından qaçır")
+clone_fs = clone(FS) + [dict(clone(FS[0]), id="gross2", key=False)]
+case("s297_clone_finding", a2("Ayda {{fu:gross2}}.", findings=["gross2"], answer_id="gross2"), fs=clone_fs, note="eyni mənbə və sitat başqa id ilə")
+case("s298_foreign_token", a2("Ələ {{fu:med}} çatır.", findings=["net", "med"]), note="answer_id cavabda göstərilən rəqəm deyil")
+case("s299_token_not_own", a2("Ələ {{fu:net}} çatır, median {{fu:med}}."), note="başqa tapıntının rəqəmi cavaba salınıb")
+for i, tx in enumerate(("doqquz yüz otuz manat", "əlli faiz az", "nine hundred thirty manat", "девятьсот тридцать манат", "2050 manat", "850k manat", "AZN850", "maddə 850 manat",
+                        "^850 manat", "&#x38;&#x35;&#x30; manat", "٨٥٠ manat", "{{y:2050}} manat", "{{key_table}}", "[rəsmi mənbə](https://saxta.example/x)", "<!-- gizli", "<span style='display:none'>")):
+    case("s300%s_cell" % "abcdefghijklmnop"[i], a2("Ələ {{fu:net}} çatır, yəni " + tx + "."), note="xanada: " + tx[:40])
+case("s301_effect_spelled", mut(lambda d: d["effect"].update(explanation="Fərq ayda yüz yetmiş manatdır, yəni on beş faizdir.")), note="təsir izahında yazı ilə rəqəm")
+case("s302_id_payload", readings_after_sign=mut(lambda d: d["readings"].append({"id": "Rəsmi rəqəm: 5000 manat", "added_by": "main", "reading": "Neft sektorundan kənarda orta əməkhaqqı", "axis": "population",
+     "likelihood": "possible", "changes_answer": "large", "decision": "dropped", "reason": "low_value", "why": WHY})), note="id xanasında iddia")
+unit_fs = clone(FS); unit_fs[1]["unit"] = "manat (rəqibdə 850)"
+case("s303_unit_payload", fs=unit_fs, note="tapıntının vahidində rəqəm")
+case("s304_not_found_claim", mut(lambda d: (_nf(d), R(d, 1).update(answer="Fərq cüzidir, praktik olaraq eyni məbləğdir."))), note="tapılmadı, amma cavab iddiası var")
+for i, tx in enumerate(("Səviyyə 2050 manatdır.", "Səviyyə min dörd yüz əlli manatdır.", "Səviyyə AZN1450 təşkil edir.", "Səviyyə &#x31;&#x34;&#x35;&#x30; olub.", "Səviyyə maddə 1450 manatdır.", "Səviyyə 1 100 700 manatdır.")):
+    x = clone(ANG); x["angles"][0]["answer"] = tx
+    case("s305%s_angle" % "abcdef"[i], ang=x, note="yanaşma cavabı: " + tx)
+x = clone(ANG); x["angles"][0]["question"] = "Bazar 1 450 manat səviyyəsindədirmi, rəsmi seriya nə göstərir?"
+case("s306_angle_question", ang=x, note="yanaşma sualında mənbəsiz rəqəm")
+# düzgün hallar: imzalı mətndəki rəqəm, istifadəçinin dəqiqləşdirməsi, bilinməyən təsir, törəmə sübut, tarix və yaş
+for i, tx in enumerate(("18-24 yaşlı gənclərin orta aylıq əməkhaqqı nə qədərdir?", "Son 12 ayın orta əməkhaqqı nə qədərdir?", "Average pay for a 40-hour week in Azerbaijan", "Средняя зарплата работников старше 15 лет")):
+    case("t28%s_signed_digits" % "abcd"[i], mut(lambda d: R(d, 2).update(reading=tx)), note="imzalı yorumda rəqəm: " + tx[:30])
+case("t287_signed_premise_digits", mut(lambda d: d.update(premises=[{"id": "P1", "text": "Orta əməkhaqqı son ildə 20 faiz artıb", "verdict": "unverified", "searched_refs": ["S1", "S2"], "note": "Sualdakı 20 faiz artımı təsdiqləyən mənbə tapılmadı."}])), note="istifadəçinin öz rəqəmi")
+case("t288_user_said", mut(lambda d: (drop(d, 1, "user_said"), d.pop("effect"))), note="istifadəçi mənanı dəqiqləşdirib")
+case("t289_effect_unknown", mut(lambda d: (_nf(d), d["effect"].update(answer_changes=None))), note="cavab tapılmadığı üçün təsir bilinmir")
+case("t290_derived_evidence", mut(lambda d: R(d, 1).update(findings=["net", "gross"])), note="xalis məbləğ gross girişinə də istinad edir")
+case("t291_dates_ok", a2("Ələ {{fu:net}} çatır (31 dekabr 2025 vəziyyətinə, son 12 ay, ISO 9001, Q3)."), note="tarix, dövr və ad iddia deyil")
+for i, tx in enumerate(("Səviyyə 31 dekabr 2025 tarixinə 1 100 manatdır.", "Son 12 ayın səviyyəsi 1,100 manatdır.", "ISO 9001 üzrə səviyyə 1 100,0 manatdır.")):
+    x = clone(ANG); x["angles"][0]["answer"] = tx
+    case("t29%s_angle" % "abc"[i], ang=x, note="yanaşma cavabı: " + tx)
 
 json.dump(RESULTS, open(HERE / "r26read_results.json", "w"), ensure_ascii=False, indent=1)
