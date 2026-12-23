@@ -2372,9 +2372,29 @@ _NW = (r"(?:bir|iki|üç|dörd|beş|altı|yeddi|səkkiz|doqquz|on|iyirmi|otuz|q�
        r"|dört|yedi|sekiz|dokuz|yirmi|kırk|elli|seksen|doksan|bin"
        r"|one|two|three|four|five|six|seven|eight|nine|ten|eleven|twelve|thirteen|fourteen|fifteen|sixteen|seventeen|eighteen|nineteen"
        r"|twenty|thirty|forty|fifty|sixty|seventy|eighty|ninety|hundred|thousand"
-       r"|два|две|три|четыре|пять|шесть|семь|восемь|девять|двенадцать|пятнадцать|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяч\w*|десять|двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)")
-SPELLED_Q = re.compile(r"(?i)(?<![\w-])%s(?:[\s-]+(?:and\s+)?%s)*\s+(?:faiz\w*|percent|per cent|процент\w*|yüzde|milyon\w*|milyard\w*|million\w*|billion\w*|trillion\w*|mln|mlrd"
-                       r"|миллион\w*|миллиард\w*|manat\w*|манат\w*|доллар\w*|рубл\w*|dollar\w*|lari|tenge|euro|avro|rubl\w*|lira)(?![\w])" % (_NW, _NW))
+       r"|два|две|три|четыре|пять|шесть|семь|восемь|девять|одиннадцать|двенадцать|тринадцать|четырнадцать|пятнадцать|шестнадцать|семнадцать|восемнадцать|девятнадцать|двести|триста|четыреста|пятьсот|шестьсот|семьсот|восемьсот|девятьсот|тысяч\w*|десять|двадцать|тридцать|сорок|пятьдесят|шестьдесят|семьдесят|восемьдесят|девяносто|сто)")
+SPELLED_Q = re.compile(r"(?i)(?<![\w-])(%s(?:[\s-]+(?:and\s+)?%s)*)\s+((?:faiz\w*|percent\w*|per cent|процент\w*|yüzde|milyon\w*|milyard\w*|million\w*|billion\w*|trillion\w*|mln|mlrd"
+                       r"|миллион\w*|миллиард\w*|manat\w*|манат\w*|доллар\w*|рубл\w*|евро|(?:(?:ABŞ|US)\s+)?dollar\w*|%%|azn|usd|eur|lari|ten[gq]e|euros?|pounds|avro|rubl\w*|lir[aə]\w*))(?![\w])"
+                       r"|(?<![\w-])(?:yüzdə|yüzde)\s+%s(?:\s+%s)*(?![\w])" % (_NW, _NW, _NW, _NW))
+_ENGLISH_RE = re.compile(r"(?i)\b(?:the|of|is|are|and|based|depends?|relies|rely|to|for)\b")
+
+
+def spelled_quantities(t):
+    """Sözlə yazılmış kəmiyyətlər ("altmış iki faiz"). Kəmiyyət olmayanlar: "bir manat = ..." (məzənnə vahidi), vahidin miqyası
+    ("min manatla", "в тысячах рублей"), ingiliscə "on" ("based on dollar quotes")."""
+    out = []
+    for m in SPELLED_Q.finditer(t):
+        g, n, u = m.group().strip(), (m.group(1) or "").lower(), (m.group(2) or "").lower()
+        if n in ("bir", "one", "один") and not _SCALE_RE.match(" " + u):
+            continue
+        if n.startswith("тысяч") and " " not in n or (n in ("min", "bin", "thousand") and re.search(r"(?:l[aəe]|s)$", u)):
+            continue
+        if re.fullmatch(r"min|bin|thousand", n) and re.search(r"\x00\s*$", t[:m.start()]):
+            continue   # "{{f:x}} min manat": miqyas tapıntı dəyərinin davamıdır
+        if n == "on" and re.fullmatch(r"euros?|dollars?|percent\w*|per cent|[mbt]r?illions?|pounds", u) and _ENGLISH_RE.search(t[max(0, m.start() - 60):m.end() + 40]):
+            continue
+        out.append(g)
+    return out
 
 
 FC_CHECKS = ("indicator", "period", "unit", "country")
@@ -3990,7 +4010,8 @@ def _tri_line(tri, mixed=False):
 
 
 def angles_table(angles, findings, lang="az"):
-    cell = lambda x: re.sub(r"\s+", " ", str(x or "")).replace("|", "/").strip()
+    by_id = {str(f.get("id")): f for f in _lst(findings) if isinstance(f, dict) and f.get("id") not in (None, "")}
+    cell = lambda x: RD.fill(str(x or ""), by_id).replace("|", "/").strip()
     arr = angles.get("angles") if isinstance(angles, dict) and isinstance(angles.get("angles"), list) else []
     rows = ["| %s |" % " | ".join(ANGLE_HEAD), "|---|---|---|---|---|"]
     for a in arr:
@@ -4013,75 +4034,146 @@ def _angle_sentences(text):
     return len([x for x in re.split(r"[.!?…]+", str(text or "")) if re.search(r"[^\W\d_]", x)])
 
 
-# Cədvəl xanaları (yorum, yanaşma) hesabata src.md skanından yan keçib köçür; ona görə hər xana burada ciddi yoxlanılır:
-# icazəli olan (tarix, il, ad, kod) çıxarılır, qalan hər rəqəm tapıntıdan gəlməlidir.
-_CELL_MARKUP_RE = re.compile(r"\{\{|\}\}|<[/!a-zA-Z]|&#|&[a-zA-Z]+;|\]\(|https?://|www\.", re.I)
+# Cədvəl xanaları (yorum, yanaşma) hesabata src.md skanından yan keçib köçür. Xana src.md ilə EYNİ token qaydasına tabedir
+# (check_text): {{f:}}/{{fu:}} kəmiyyət, {{y:}} il/tarix, {{n:}} ad. Aşkar tarix, ad, tərif və sitatdakı kontekstli rəqəm
+# avtomatik tokenləşir ki, düzgün mətn boş yerə rədd olunmasın; qalan hər rəqəm rədd edilir.
+_CELL_HTML_RE = re.compile(r"<[/!a-zA-Z]|\]\(|https?://|www\.", re.I)
 _CELL_DATE_RE = re.compile(
-    r"(?i)(?<![\d.,])\d{1,2}[./]\d{1,2}[./](?:19|20)?\d{2}(?!\d)|(?<!\d)(?:19|20)\d{2}-\d{2}-\d{2}(?!\d)"
-    r"|(?<![\d.,])\d{1,2}(?:\s*-\s*\d{1,2})?\.?\s+(?:%s)(?![^\W\d_])|(?<![^\W\d_])(?:%s)\s+\d{1,2},(?=\s*(?:19|20)\d{2})"
-    r"|(?<![^\W\d_])(?:son|last|past|əvvəlki|previous|последн\w+)\s+\d{1,2}\s+(?:ay|il|month|year|quarter|rüb|месяц|лет|год|yıl)\w*" % (_MON, _MON))
-_CELL_CODE_RE = re.compile(r"(?<![^\W_])(?:CO2|PM2\.5|PM10|H2O|COVID-19|G7|G8|G20|B2B|B2C|[RAHP]\d{1,2}|Q[1-4]|H[12]|U-[1-6]|COP\d{2})(?![^\W_])"
-                           r"|(?<=[^\W\d_])\^[23](?!\d)")
-_CELL_YEAR_RE = re.compile(r"(?<![\d.,])(?<![^\W_])(?:19|20)\d{2}(?:\s*[/-]\s*(?:19|20)?\d{2})?(?![\d]|[.,]\d)")
-_AGE_RE = re.compile(r"(?i)(?<![\d.,])\d{1,3}(?:\s*-\s*\d{1,3})?\+?\s*(?:yaş|ay|il|gün|həftə|saat|year|month|week|day|hour|лет|год|месяц|недел|час|yıl|hafta)\w*")
+    r"(?i)(?<![\d.,])(?:\d{1,2}[./]\d{1,2}[./](?:19|20)\d{2}|(?:19|20)\d{2}-\d{2}-\d{2}|(?:19|20)\d{2}\s*[/-]\s*(?:19|20)?\d{2}"
+    r"|\d{1,2}\s+(?:%s)[^\W\d_]*\s+(?:19|20)\d{2}|(?:%s)\s+\d{1,2},?\s+(?:19|20)\d{2}|(?:19|20)\d{2})(?!\d|[.,]\d)" % (_MON, _MON))
+_CELL_DEF_RE = re.compile(   # dövrün və əhali qrupunun tərifi: kəmiyyət iddiası deyil
+    r"(?i)(?<![\d.,])(?:\d{1,2}(?:\s*-\s*\d{1,2})?\.?\s+(?:%s)(?![^\W\d_])"
+    r"|\d{1,2}(?:-month|-ay\b|\s?-?\s?aylıq|\s?-?\s?aylık|-месячн)\w*|(?<=ilin )\d{1,2}\s+ay\w*"
+    r"|(?:\d{1,2}\s*-\s*\d{1,2}|\d{1,2}\+)\s*(?:yaş|лет|years?\s+old|-?year-old)\w*)"
+    r"|(?<![^\W\d_])(?:son|last|past|əvvəlki|previous|последн\w+|за)\s+\d{1,2}\s+(?:ay|il|month|year|quarter|rüb|месяц|лет|год|yıl)\w*"
+    r"|(?<![^\W\d_])(?:%s)[^\W\d_]*\s+\d{1,2}(?:\s*-\s*\d{1,2})?(?!\d|[.,]\d)"
+    r"|(?<![^\W\d_])(?:aged|ages|в возрасте)\s+\d{1,2}(?:\s*-\s*\d{1,2}|\+)?(?!\d|[.,]\d)" % (_MON, _MON))
+_CELL_ID_RE = re.compile(r"(?<![^\W_])(?:[RAHP]\d{1,2}|Q[1-4]|[1-4]Q|COP\d{2}|U-[1-6]|PM10)(?![^\W_])|(?<=[^\W\d_])\^[23](?!\d)")
+_CELL_LAW_RE = re.compile(   # qanun və maddə nömrəsi, "hər 100 000 nəfərə" bazası, tanınmış ad: heç biri kəmiyyət iddiası deyil
+    r"(?i)(?<![\w.,/])\d+(?:\.\d+)*(?:\s*-?\s*c[iıuü])?\s+(?:madd[əe]\w*|bənd(?:in|i|inə)\b|hissəsi\w*|sayılı|nömrəli|numaralı)(?!\w)"
+    r"|(?<!\w)(?:стать\w*|sections?|articles?|directive|regulation(?:\s+\(\w+\))?|form|qanun\s+№|закон\w*\s+№)\s+\d+(?:[./-]\d+)*(?:\s+(?:and|və|и)\s+\d+)?(?![\w%]|[.,]\d)"
+    r"|(?<!\w)(?:hər|per|на|her)\s+(?:100|1[ ,.]?000|10[ ,.]?000|100[ ,.]?000)(?=\s+[^\W\d_])|(?<![\w.,])(?:100|1[ ,.]?000|10[ ,.]?000|100[ ,.]?000)\s+nəfərə(?!\w)"
+    r"|S&P 500|FTSE 100|(?<![\w/])24/7(?![\w/])")
+_CELL_NUM_RE = re.compile(r"(?:%s)(?:\s*-\s*(?:%s))?" % (NUM_RE.pattern, NUM_RE.pattern))
+_UNIT_SYN = (("%", "faiz", "percent", "per cent", "процент", "yüzde"), ("manat", "azn", "₼", "манат"), ("dollar", "usd", "$", "доллар"),
+             ("euro", "eur", "avro", "€", "евро"), ("lari", "gel", "₾"), ("rubl", "rub", "₽", "рубл"), ("lira", "try", "₺", "lirə"), ("tenge", "kzt", "₸", "tenqe"),
+             ("milyard", "mlrd", "billion", "bn", "миллиард", "млрд", "milyar"), ("milyon", "mln", "million", "mn", "миллион", "млн"),
+             ("min", "bin", "thousand", "тыс", "k"), ("nəfər", "people", "persons", "человек", "kişi"))
 
 
-def cell_problems(text, findings, tokens=True, own=(), said=""):
+def _unit_follows(f, after):
+    """Tapıntının dəyərindən sonra yazılan vahid sözü onun öz vahididirmi ("930 dəfə", "1 100 mln manat" manat tapıntısından deyil)."""
+    m = re.match(r"[ \u00a0-]*(%|‰|[$€₼₽₺₾₸]|[^\W\d_]+)", after)
+    if not m or not (QUANTITY_AFTER.match(after) or _SCALE_RE.match(after) or re.match(r"(?i)[ \u00a0]*(?:usd|eur|azn|gel|euro|avro|lir[aə]|ten[gq]e)", after)):
+        return True
+    w = m.group(1).lower()
+    u = ((_str(f.get("unit")) or "") + " " + (_str(f.get("value")) or "")).lower()
+    has = lambda x, s: x in s if not x.isalpha() or len(x) > 3 else re.search(r"(?<![^\W\d_])%s(?![^\W\d_])" % re.escape(x), s)
+    for syn in _UNIT_SYN:
+        if any(w == x or (len(x) > 3 and w.startswith(x)) for x in syn) or (syn[0] == "min" and w == "min"):
+            return any(has(x, u) for x in syn)
+    return w[:4] in u
+
+
+def _num_context(text):
+    """{(rəqəm, qonşu sözün kökü)}: rəqəm yalnız sitatdakı və ya sualdakı öz konteksti ilə işlənə bilər."""
+    out = set()
+    for m in _CELL_NUM_RE.finditer(text):
+        for w in _num_neighbours(text, *m.span()):
+            out.add((re.sub(r"\s", "", norm_num(m.group())), w))
+    return out
+
+
+def _num_neighbours(t, a, b):
+    after = re.match(r"(?:[\s-]*(?:c[iıuü]|nci|ıncı|uncu|üncü|й|й|го|ой|th|st|nd|rd)(?![^\W\d_]))?[\s\-.:)«\"]*(%|[^\W\d_]+)", t[b:])
+    before = re.search(r"([^\W\d_]+)[\s\-.:(«\"]*$", t[:a])
+    return [w.group(1).lower()[:4] for w in (after, before) if w and (w.group(1) == "%" or len(w.group(1)) > 2)]
+
+
+class _Bad:
+    def __init__(self):
+        self.problems = []
+
+    def bad(self, msg):
+        self.problems.append(msg)
+
+
+def cell_problems(text, findings, tokens=True, own=(), said="", echo=True):
     """Cədvəl xanasındakı mənbəsiz və ya gizlədici məzmun (siyahı; boş = təmiz).
 
-    tokens=True: rəqəm yalnız {{f:id}}/{{fu:id}} ilə; own verilibsə, token həmin id-lərdən olmalıdır.
-    tokens=False: rəqəm bir tapıntının dəyəri ola bilər (yanaşmalar cədvəli). said: istifadəçinin sualı və imzalanmış
-    yorumlar; onların öz rəqəmi ("18-24 yaş", "40 saatlıq həftə") iddia deyil, sualın hissəsidir."""
+    tokens=False: tapıntının dəyəri öz vahidi ilə hərfi də yazıla bilər (yanaşmalar cədvəli). own: token yalnız bu id-lərdən ola bilər.
+    said: istifadəçinin sualı və imzalanmış yorumlar; oradakı rəqəm öz konteksti ilə təkrarlana bilər ("40 saatlıq həftə").
+    echo=False (cavab xanası): sualdakı kəmiyyət cavab kimi təkrarlana bilməz ("20 faiz artıb" — bəli, 20 faiz)."""
     raw = str(text or "")
     if not raw.strip():
         return []
-    by_id = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
-    out = []
-    if tokens:
-        for m in re.finditer(r"\{\{\s*(fu|f)\s*:\s*([\w.-]+)\s*\}\}", raw):
-            f = by_id.get(m.group(2))
-            if f is None:
-                out.append("{{%s:%s}} tapıntısı yoxdur" % (m.group(1), m.group(2)))
-            elif own and m.group(2) not in own:
-                out.append("{{%s:%s}} bu yorumun findings siyahısında deyil" % (m.group(1), m.group(2)))
-            elif m.group(1) == "fu":
-                u = _str(f.get("unit")) or ""
-                out += ["%s (tapıntı %s, unit)" % (d, m.group(2)) for d in stray_field_digits(u) if not field_digit_ok(d, u, f)]
-        raw = re.sub(r"\{\{\s*fu?\s*:\s*[\w.-]+\s*\}\}", " \u00b7 ", raw)
-    out += ["HTML, link və ya başqa token: %s" % m.group().strip() for m in list(_CELL_MARKUP_RE.finditer(raw))[:3]]
+    fs = [f for f in findings if isinstance(f, dict)]
+    by_id = {str(f.get("id")): f for f in fs if f.get("id") not in (None, "")}
     flat = lambda x: to_ascii(x).replace("\u2013", "-")
-    t = flat(html.unescape(raw))
-    said_a = flat(str(said or ""))
-    quotes = flat(" ".join(" ".join(str(f.get(k) or "") for k in ("quote", "context", "indicator", "period")) for f in by_id.values()))
-    low = lambda x: re.sub(r"\s+", " ", x).lower()
-    for m in SPELLED_Q.finditer(t):
-        g = low(m.group().strip())
-        if not re.fullmatch(r"(?:bir|one|один)\s+\w+", g) and g not in low(quotes) and g not in low(said_a):
-            out.append(m.group().strip())
-    said_n = {norm_num(r) for r in raw_numbers(said_a)}
-    cz = lambda r: {c.rstrip("0").rstrip(".") if "." in c else c for c in canon(r)}   # 1 100,0 = 1 100
-    known = set() if tokens else {c for f in by_id.values() for r in raw_numbers(str(f.get("value") or "")) for c in cz(r)}
-    qty = lambda s, a, b: bool(QUANTITY_AFTER.match(s, b) or QUANTITY_BEFORE.search(s[:a]))
-    mask = " \u00b7 "
-    t = _CELL_DATE_RE.sub(mask, t)
-    t = N_NAME_OK.sub(lambda m: m.group() if m.group()[0].islower() or qty(m.string, *m.span()) or (m.start() and m.string[m.start() - 1].isalnum()) else mask, t)
-    t = _CELL_CODE_RE.sub(mask, t)
-    t = _CELL_YEAR_RE.sub(lambda m: m.group() if qty(m.string, *m.span()) or YEAR_COUNT_BEFORE.search(m.string[:m.start()]) else mask, t)
-    t = _AGE_RE.sub(lambda m: mask if low(m.group()) in low(quotes) else m.group(), t)   # "15 yaşdan yuxarı": mənbənin tərifi
-    keep, pos = [], 0
-    for m in NUM_RE.finditer(t):
-        r, n = m.group(), norm_num(m.group())
-        q = qty(t, *m.span())
-        glued = (m.start() and (t[m.start() - 1].isalpha() or t[m.start() - 1] in "^_")) or (m.end() < len(t) and t[m.end()].isalpha())
-        if not glued and (n in said_n or (cz(r) & known) or (trivial(n) and len(n) == 1 and not q)
-                          or (CODE_BEFORE.search(t[:m.start()]) and not q)):
+    out = ["HTML və ya link: %s" % m.group() for m in list(_CELL_HTML_RE.finditer(raw))[:2]]
+    out += ["HTML kodu: %s" % m.group() for m in re.finditer(r"&#?\w+;?", raw) if html.unescape(m.group()) != m.group()][:2]
+    out += ["başqa token: %s" % m.group() for m in re.finditer(r"\{\{[^{}]*\}\}?", raw)
+            if not re.fullmatch(r"\{\{\s*(?:(?:f|fu)\s*:\s*[\w.-]+|[yn]\s*:\s*[^{}\n]{1,80}?)\s*\}\}", m.group())][:2]
+    for m in ANY_F_TOKEN_RE.finditer(raw):
+        kind, fid = m.group(1), m.group(2)
+        f, tok = by_id.get(fid), "{{%s:%s}}" % (kind, fid)
+        before, after = flat(raw[:m.start()]), flat(raw[m.end():])
+        if f is None:
+            out.append("%s tapıntısı yoxdur" % tok)
             continue
-        a, b = m.span()
-        while a and (t[a - 1].isalnum() or t[a - 1] in "^_"):
-            a -= 1
-        while b < len(t) and t[b].isalnum():
-            b += 1
-        out.append(t[a:b].strip())
+        if own and fid not in own:
+            out.append("%s bu yorumun findings siyahısında deyil" % tok)
+        if kind == "fu":
+            u = _str(f.get("unit")) or ""
+            out += ["%s (tapıntı %s, unit)" % (d, fid) for d in stray_field_digits(u) if not field_digit_ok(d, u, f)]
+        if re.search(r"(?:\d[\s.,]*|\}\}\s*|(?:^|[\s(])-)$", before) or re.match(r"\s*\{\{|[.,]?\d", after):
+            out.append("%s başqa rəqəmə, tokenə və ya mənfi işarəyə yapışıqdır" % tok)
+        elif kind == "fu" and (_SCALE_RE.match(after) or re.match(r"(?i)\s*(?:%|(?:dəfə|times|раза?|kat)\b)", after)) or (kind == "f" and not _unit_follows(f, after)):
+            out.append("%s arxasındakı vahid tapıntının vahidi deyil ({{fu:}} işlət)" % tok)
+    # tokenləri qoru, qalan mətndəki aşkar tarix/ad/tərifi tokenləşdir
+    parts = re.split(r"(\{\{[^{}]*\}\})", html.unescape(raw))
+    said_c = _num_context(flat(str(said or "")))
+    quote_c = _num_context(flat(" . ".join(str(f.get(k) or "") for f in fs for k in ("quote", "context", "indicator", "period"))))
+    cz = lambda r: {c.rstrip("0").rstrip(".") if "." in c else c for c in canon(r)}
+    vals = [(cz(r), f) for f in fs for r in raw_numbers(str(f.get("value") or ""))] if not tokens else []
+
+    def num(m):
+        s, (a, b) = m.string, m.span()
+        glued = (a and (s[a - 1].isalnum() or s[a - 1] in "^_")) or (b < len(s) and s[b].isalpha())
+        if glued:
+            return m.group()
+        n, nb = re.sub(r"\s", "", norm_num(m.group())), _num_neighbours(s, a, b)
+        qty = bool(QUANTITY_AFTER.match(s, b) or QUANTITY_BEFORE.search(s[:a]) or _SCALE_RE.match(s, b) or re.match(r"\s*%", s[b:]))
+        if vals and not re.search(r"[$€£]\s*$", s[:a]):
+            nums = [cz(r) for r in raw_numbers(m.group())]
+            if nums and all(any(k & c and _unit_follows(f, s[b:]) for k, f in vals) for c in nums):
+                return " "
+        if any((n, w) in said_c for w in nb) and (echo or not qty):
+            return " "
+        if any((n, w) in quote_c for w in nb) and (not qty or n in ("100", "1000", "10000", "100000")):
+            return " "   # "Maddə 120", "15 yaşdan yuxarı", "hər 1 000 diri doğulana"
+        if CODE_BEFORE.search(s[:a]) and not qty:
+            return " "
+        return " " if re.fullmatch(r"\d", n) and not qty else m.group()
+
+    for i in range(0, len(parts), 2):
+        t = flat(parts[i])
+        t = _CELL_ID_RE.sub(" ", _CELL_DEF_RE.sub(" ", _CELL_LAW_RE.sub(" ", t)))
+        t = N_NAME_OK.sub(lambda m: m.group() if m.group()[0].islower() or (m.start() and m.string[m.start() - 1].isalnum())
+                          or (m.end() < len(m.string) and m.string[m.end()].isalnum()) else "{{n:%s}}" % m.group(), t)
+        segs = re.split(r"(\{\{[^{}]*\}\})", t)
+        for k in range(0, len(segs), 2):
+            segs[k] = _CELL_DATE_RE.sub(lambda m: "{{y:%s}}" % m.group() if DATE_OK.fullmatch(m.group()) or "-" in m.group() else m.group(), segs[k])
+            sub = re.split(r"(\{\{[^{}]*\}\})", segs[k])
+            for q in range(0, len(sub), 2):
+                sub[q] = _CELL_NUM_RE.sub(num, sub[q])
+            segs[k] = "".join(sub)
+        parts[i] = "".join(segs)
+    c = _Bad()
+    check_text(c, "".join(parts), findings, said=str(said or "") if echo else "")
+    for msg in c.problems:
+        m = re.search(r"\"([^\"]+)\"|: ([^ ].*?)\. K", msg)
+        out.append(((m.group(1) or m.group(2)) if m else msg)[:60])
     return list(dict.fromkeys(out))
 
 
@@ -4162,10 +4254,10 @@ def check_angles(R, stem, findings, md, src, token_mode):
             R.bad("YANAŞMA CAVABI YOXDUR: %s (\"answered\" yanaşma üçün ən azı 2 sözdən ibarət answer yaz)" % label)
         # Cavab xanası {{angles}} ilə hesabata köçür: mətn skanı yalnız src.md-yə baxır, ona görə mənbəsiz rəqəm buradan keçirdi
         for fld in ("answer", "question"):
-            loose = cell_problems(a.get(fld), findings, tokens=False, said=said if fld == "question" else "")
+            loose = cell_problems(a.get(fld), findings, tokens=False, said=said, echo=fld == "question")
             if loose:
-                R.bad("YANAŞMA CAVABINDA MƏNBƏSİZ RƏQƏM: %s, %s (%s). Rəqəm bir tapıntının dəyəri olmalıdır (tapıntıdakı yazılışla); "
-                      "HTML, link və token yazma" % (label, fld, ", ".join(loose)))
+                R.bad("YANAŞMA CAVABINDA MƏNBƏSİZ RƏQƏM: %s, %s (%s). Kəmiyyəti {{fu:<id>}}, ili {{y:...}}, ad və maddəni {{n:...}} ilə yaz; "
+                      "HTML və link yazma" % (label, fld, ", ".join(loose)))
         fl = a.get("findings")
         fset = set()
         if isinstance(fl, list):
@@ -4618,11 +4710,17 @@ def _indicator_tokens(indicator):
 
 
 def _indicator_bins(indicator):
-    """Göstəricidəki aralıqlar ("400-500 manat", "25-34 yaş"). Bir bölgünün iki ayrı aralığı ziddiyyət deyil (real sınaq, 0.13.0:
-    maaş bölgüsünün sətirləri "213% fərqlənir" deyə rədd olunurdu). İl aralığı sayılmır: dövr onsuz da ayrıca müqayisə olunur."""
+    """Göstəricidəki sərhədlər ("400-500 manat", "$400 to $500", "500 manatdan çox", "65+ yaş"). Bir bölgünün iki ayrı sətri ziddiyyət
+    deyil (real sınaq, 0.13.0: maaş bölgüsü "213% fərqlənir" deyə rədd olunurdu). İl sayılmır; vahidi olan "2000 manat" il deyil."""
     t = to_ascii(str(indicator or "")).replace("\u2013", "-")
-    return {(norm_num(a), norm_num(b)) for a, b in re.findall(r"(?<![\d.,])(\d[\d ]*(?:[.,]\d+)?)\s*-\s*(\d[\d ]*(?:[.,]\d+)?)", t)
-            if not re.fullmatch(r"(?:19|20)\d{2}", norm_num(a))}
+    out = set()
+    for m in _CELL_NUM_RE.finditer(t):
+        qty = bool(QUANTITY_AFTER.match(t, m.end()) or QUANTITY_BEFORE.search(t[:m.start()]))
+        ns = [norm_num(x) for x in NUM_RE.findall(m.group())]
+        if all(re.fullmatch(r"(?:19|20)\d{2}", n) for n in ns) and not qty or (len(ns) == 1 and len(ns[0]) == 1 and not qty):
+            continue
+        out |= set(ns)
+    return out
 
 
 def _conflict_discriminators(toks):
@@ -5056,7 +5154,7 @@ def render_src(src, findings, coverage=None, hypotheses=None, angles=None, log_p
 # {{n:}} içində sitatsız işlənə bilən rəqəmli adlar: standart kodları və bir neçə ümumi ad
 N_NAME_OK = re.compile(r"(?i)(?:ISO(?:/IEC)?|IEC|EN|RFC|IEEE|ASTM|DIN|GOST|ГОСТ|NACE|ISIC|HS|ICD|COICOP|IFRS|IAS|PCI DSS|AZS|TS|GB|UN|EC|EU)"
                        r"[\s-]?(?:Rev\.?\s?)?[A-Z]?\d+(?:[.:/-]\d+)*(?:[.:-][A-Z]\d*)?"
-                       r"|G7|G8|G20|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]"
+                       r"|G7|G8|G20|EA-?(?:19|20|21)|EU-?(?:27|28)|S&P 500|FTSE 100|M[0-3]|FY ?(?:19|20)\d{2}|[1-4]Q|CO2|H2O|PM2\.5|COVID-19|SARS-CoV-2|[2-6]G|B2B|B2C|C2C|D2C|P2P|Web\s?[23](?:\.0)?|Industry 4\.0|Sənaye 4\.0|Q[1-4]|H[12]"
                        r"|(?:19|20)\d{2}\s*=\s*100(?!\d)")   # indeks bazası etiketi: "2010=100"
 
 
@@ -5065,7 +5163,7 @@ YEAR_SUFFIX = re.compile(r"(?i)\s*(?:-?(?:c[iıuü]|ci|cı|cu|cü)\b|-?(?:ildə|
 # {{y:}}-dən əvvəl/sonra say mənası verən sözlər (Fable #8: "has {{y:2025}} outlets", "AZN {{y:1999}}", "{{y:2030}} tona")
 Y_BAD_BEFORE = re.compile(r"(?i)(?:[$€£₼₽₺]|\b(?:AZN|USD|EUR|GEL|RUB|TRY|manat|lari|has|have|had|reached|reach|totall?(?:ed|s)?|count|number(?: of)?|"
                           r"sayı|çatıb|çatdı|çatır|qiyməti?|price[sd]?|stood at|amounted to|equals?|составил[аио]?|достиг\w*)|[:=])\s*$")
-Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro|bal\b|xal\b|points?\b|баллов|балла?\b|puan)")   # "In 2025 customers..." il ola bilər
+Y_BAD_AFTER = re.compile(r"(?i)[\s-]*(?:(?:dır|dir|dur|dür|tır|tir|tur|tür)\b|təşkil\b|tona?\b|tons?\b|branches|outlets|nəfər|filial|ədəd|dollar|manat|lari|euro|bal\b|xal\b|points?\b|баллов|балла?\b|puan)")   # "In 2025 customers..." il ola bilər
 
 
 YEAR_TOKEN_RE = re.compile(r"\{\{\s*y\s*:\s*([^{}\n]{1,40}?)\s*\}\}")
@@ -5574,6 +5672,11 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
     if normalize_report(rendered).strip() != md.strip():
         R.bad("HESABAT MƏNBƏDƏN YARADILMAYIB: <ad>.md <ad>.src.md-nin render nəticəsi ilə eyni deyil. "
               "Hesabatı əl ilə dəyişmə; src.md-ni düzəlt və render_report.py-ni işə sal")
+    return check_text(R, src, findings)
+
+
+def check_text(R, src, findings, said=""):
+    """Tokenli mətnin rəqəm qaydaları: src.md və cədvəl xanaları (cell_problems) eyni yoxlamadan keçir. Qaytarır: {{n:}} adları."""
     nonq = []
     plain = FU_TOKEN.sub("\x00", F_TOKEN.sub("\x00", src))   # {{f:}} yerinə işarə: {{n:}}/{{y:}}-in qonşusu tokendirsə görünsün
     # {{y:}}: yalnız il/dövr/tarix; arxasında vahid, qabağında say sözü və ya başqa rəqəmə yapışıq ola bilməz
@@ -5614,7 +5717,8 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
             if QUANTITY_AFTER.match(body, k.end()) or _SCALE_RE.match(body, k.end()) or QUANTITY_BEFORE.search(body[:k.start()]):
                 why = "İÇİNDƏ KƏMİYYƏT"
         # müstəqil tənqid (Fable, token dövrəsi): vahid tokendən kənarda ola bilər ("{{n:62}} faiz", "${{n:300}}")
-        if why is None and re.search(r"\d$", body) and (QUANTITY_AFTER.match(after) or _SCALE_RE.match(after)):
+        group = re.fullmatch(r"G7|G8|G20|E[AU]-?\d{2}", body.strip()) and re.match(r"(?i)\s+(?:ölkə|countr|econom|стран|ülke|member)", after)   # "G20 ölkələri": addır, 20 ölkə deyil
+        if why is None and not group and re.search(r"\d$", body) and (QUANTITY_AFTER.match(after) or _SCALE_RE.match(after)):
             why = "ARXASINDA VAHİD"
         if why is None and re.match(r"\d", body) and QUANTITY_BEFORE.search(before[-4:]):
             why = "QABAĞINDA VAHİD"
@@ -5646,7 +5750,7 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
             R.bad("VAHİD UYĞUN DEYİL: {{f:%s}} vahidi \"%s\", hesabatda faiz kimi yazılıb" % (m.group(1), unit))
     t = normalize_report(src)
     t = drop_comments(t)
-    t = SEARCH_TOKEN.sub(" ", CAV_TOKEN.sub(" ", ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" ", F_TOKEN.sub(" ", t))))))))
+    t = SEARCH_TOKEN.sub(" ", CAV_TOKEN.sub(" ", ANGLE_TOKEN.sub(" ", HYP_TOKEN.sub(" ", GAPS_TOKEN.sub(" ", KT_TOKEN.sub(" ", FU_TOKEN.sub(" \x00 ", F_TOKEN.sub(" \x00 ", t))))))))   # \x00 = tapıntı dəyərinin yeri
     t = N_TOKEN.sub(lambda m: re.sub(r"\d", " ", m.group(1)), t)
     t = re.sub(r"(\{\{\s*y\s*:[^{}]*\}\})\s*=\s*100(?!\d)", r"\1", t)   # indeks bazası "(2010=100)": 100 tokensiz say deyil
     t = Y_TOKEN.sub(" ", t)
@@ -5676,10 +5780,8 @@ def check_src(R, src, findings, md, coverage=None, hypotheses=None, angles=None,
         bad.append(m.group().strip())
     # yazı ilə rəqəm + faiz/miqyas/valyuta: "altmış iki faiz", "sixty-two percent", "on beş milyon manat"
     quotes = " ".join((_str(f.get("quote")) or "").lower() for f in findings if isinstance(f, dict))
-    for m in SPELLED_Q.finditer(t):
-        g = m.group().strip()
-        if re.fullmatch(r"(?i)(?:bir|one|один)\s+\w+", g) and not _SCALE_RE.match(" " + g.split()[-1]):
-            continue   # "bir manat = ... lari": məzənnə vahidi
+    quotes += " " + str(said).lower()
+    for g in spelled_quantities(t):
         if g.lower() in quotes:
             continue   # mənbənin öz sözləri ("eight to nine million tenge")
         R.bad("YAZI İLƏ RƏQƏM src.md-də: \"%s\". Kəmiyyəti sözlə təkrarlama; yalnız {{f:id}} işlət" % g)

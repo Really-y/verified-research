@@ -1,6 +1,6 @@
 """Sualın yorumları (readings.json): imza, qərar, atılma səbəbi, ayrıca axtarış və sübut, təsir, fərziyyə, cədvəl.
 t* düzgün (PASS), s* yanlış (REJECT)."""
-import sys, os, json
+import re, sys, os, json
 sys.dont_write_bytecode = True
 sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
 from lib import *
@@ -178,5 +178,34 @@ case("t291_dates_ok", a2("Ələ {{fu:net}} çatır (31 dekabr 2025 vəziyyətin�
 for i, tx in enumerate(("Səviyyə 31 dekabr 2025 tarixinə 1 100 manatdır.", "Son 12 ayın səviyyəsi 1,100 manatdır.", "ISO 9001 üzrə səviyyə 1 100,0 manatdır.")):
     x = clone(ANG); x["angles"][0]["answer"] = tx
     case("t29%s_angle" % "abc"[i], ang=x, note="yanaşma cavabı: " + tx)
+
+# --- ikinci müstəqil rəyin halları (0.13.0)
+for i, tx in enumerate(("Ələ 1{{f:net}} manat çatır.", "Ələ 5 {{f:net}} manat çatır.", "{{f:net}}{{f:net}} manat çatır.", "Ələ {{fu:net}} min çatır.", "Ələ {{f:net}} mln manat çatır.", "Fərq -{{fu:net}} olur.")):
+    case("s31%d_glued_token" % i, a2(tx), note="tokenin yanı dəyəri dəyişir: " + tx)
+g2 = dict(clone(FS[0]), id="gross2", key=False, indicator="Əldə qalan əməkhaqqı", source_url=FS[0]["source_url"] + "#x")
+case("s316_cloned_evidence", a2("Ayda {{fu:gross2}}.", findings=["gross2"], answer_id="gross2"), fs=clone(FS) + [g2], note="eyni sübut URL-də #x ilə yeni kimi verilib")
+for i, w in enumerate(('<dialog>', '<div style="color:#fff">', '<svg>')):
+    c = re.match(r"<(\w+)", w).group(1)
+    case("s317%s_wrapper" % "abc"[i], src=SRC.replace("## Sualın yorumları", w + "\n\n## Sualın yorumları").replace("{{readings}}", "{{readings}}\n\n</%s>" % c), note="yorum bölməsi HTML bükümündə: " + w)
+def _unrelated(d):
+    for i in (0, 1):
+        drop(d, i, "no_source", searched_refs=["S1", "S2"])
+    R(d, 2).update(decision="primary", queries=[q("median əməkhaqqı", "az", "term"), q("median wage", "en", "official")], findings=["med"], answer="Median {{fu:med}}.", answer_id="med", status="answered")
+    for k in ("reason", "why"):
+        R(d, 2).pop(k, None)
+    d.pop("effect")
+case("s318_unrelated_search", mut(_unrelated), note="no_source sübutu başqa mövzunun axtarışıdır")
+case("s319_question_number", mut(lambda d: d["effect"].update(explanation="Xalis məbləğ nominaldan 24 faiz azdır, cavab dəyişir.")), note="mənbəsiz faiz izahda")
+case("t310_reordered", readings_after_sign=mut(lambda d: d["readings"].reverse()), note="əsas agent yorumların sırasını dəyişir")
+m2 = clone(FS); m2[3]["unit"] = "manat/ay"
+case("t311_same_unit_spelling", mut(lambda d: (drop(d, 1, "same_answer", findings=["full"], answer_id="full"), d.pop("effect"))), fs=m2, note="manat və manat/ay eyni vahiddir")
+L1 = fact("Məzuniyyət hüququ", "21", A + page("/r26/l1.html", html("<p>Maddə 120. İşçinin illik məzuniyyəti 21 gündür.</p>")), "Maddə 120. İşçinin illik məzuniyyəti 21 gündür.", id="l1", unit="gün", key=False)
+L2 = fact("Sınaq müddəti", "3", A + page("/r26/l2.html", html("<p>Maddə 52. Sınaq müddəti 3 aydan artıq ola bilməz.</p>")), "Maddə 52. Sınaq müddəti 3 aydan artıq ola bilməz.", id="l2", unit="ay", key=False)
+def _legal(d):
+    R(d, 0).update(findings=["l1", "l2"], answer="Bəli, Əmək Məcəlləsinin 120-ci maddəsinə görə hüququ var."); R(d, 0).pop("answer_id", None)
+    R(d, 1).update(findings=["l2"], answer="Xeyr, sınaq müddətində bu hüquq hələ yaranmır."); R(d, 1).pop("answer_id", None)
+case("t312_legal_text", mut(_legal), fs=clone(FS) + [L1, L2], note="mətn cavabı: ortaq maddə, əks nəticə")
+for i, tx in enumerate(("R1 is the headline 12-month figure and R2 the annual average.", "R1 100 000 nəfərə düşən haldır, R2 isə mütləq saydır.", "R1 {{y:2025}} üzrədir, R2 isə {{n:G20}} ölkələrini əhatə edir.", "Данные R1 приведены в тысячах рублей, поэтому ответ меняется.")):
+    case("t313%s_effect" % "abcd"[i], mut(lambda d: d["effect"].update(explanation=tx)), note="izah: " + tx[:40])
 
 json.dump(RESULTS, open(HERE / "r26read_results.json", "w"), ensure_ascii=False, indent=1)

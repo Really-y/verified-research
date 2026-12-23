@@ -25,7 +25,9 @@ Eyni tapşırıqlı agentlər əsasən bir-birini təkrarlayır. Üç fərqli ba
 
 **Müstəqil kod rəyi (0.13.0-ın ilk variantı):** 17 qüsur təkrarlandı, hamısı düzəldildi və `r26_readings.py`-yə sınaq kimi əlavə olundu. Ən ciddiləri: əsas yorumu səssiz atmaq olurdu; cədvəl HTML şərhində gizlədilə bilirdi; yazı ilə və hərfə yapışıq rəqəm (`AZN850`) xanadan keçirdi; imzalı fayl başqa hesabata köçürülə bilirdi; "18–24 yaş" yazan düzgün yorum isə rədd olunurdu.
 
-**Yol boyu tapılan köhnə qüsurlar:** (1) `{{angles}}` cədvəlinin cavab və sual xanası mənbəsiz rəqəmi təsdiqlənmiş hesabata keçirirdi ("1 450 manat" heç bir mənbədə yox idi, yoxlama keçirdi); (2) bir bölgünün ayrı aralıqları ("400–500 manat", "501–550 manat") bir-birinə ziddiyyət sayılırdı.
+**İkinci müstəqil rəy (düzəlişlərdən sonra):** əsasən həddindən sərt yoxlama tapdı: "120-ci maddə", "12 aylıq", "15-64 yaş", "hər 100 000 nəfərə" yazan düzgün cədvəl rədd olunurdu; mətn cavablarında ortaq maddə "eyni sübut" sayılırdı. Əks istiqamətdə: `1{{f:net}}` oxucuya "1930 manat" kimi çıxırdı, sualdakı "24 yaş" isə "24 faiz"ə icazə verirdi. İndi cədvəl xanaları `src.md` ilə eyni token yoxlamasından keçir (`check_text`). Rəyin halları r26-da (108 hal) və `test_caveats.py`-dədir. Bilinən qalıq: sözlə müqayisə ("iki dəfə", "üçdə biri") və il kimi görünən vahidsiz rəqəm ("səviyyə 1950/2000") tutulmur.
+
+**Yol boyu tapılan köhnə qüsurlar:** (0) `src.md`-də "{{n:G20}} ölkələri" kəmiyyət sayılıb rədd olunurdu; (1) `{{angles}}` cədvəlinin cavab və sual xanası mənbəsiz rəqəmi təsdiqlənmiş hesabata keçirirdi ("1 450 manat" heç bir mənbədə yox idi, yoxlama keçirdi); (2) bir bölgünün ayrı aralıqları ("400–500 manat", "501–550 manat") bir-birinə ziddiyyət sayılırdı.
 
 **Yoxlanmayıb:** tam `claude -p` sessiyası işlədilməyib (pulludur). Orta maaş sınağında yorum mərhələsi canlı mənbələrlə yoxlandı, amma tam hesabat (hipotez, yanaşma, tənqid, fact-checker) yığılmadı, ona görə hesabatın ümumi yoxlaması keçməyib. Hook-un imzası həmin sınaqda skriptlə çağırılıb, Claude Code-un öz hadisəsi ilə yox. 0.13.0-dan əvvəlki tam hesabatlarda `readings.json` olmadığı üçün yenidən yoxlama rədd edəcək.
 

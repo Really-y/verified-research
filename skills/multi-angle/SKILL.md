@@ -181,7 +181,7 @@ Mənbə faylında (`reports/<ad>.src.md`) ayrıca bölmə aç:
 {{angles}}
 ```
 
-`{{angles}}` tokeni ayrıca sətirdə olmalıdır; `render_report.py` `angles.json`-dan cədvəli yaradır (bucaq id-si, yanaşma, yenidən qurulmuş sual, qısa cavab, status). Cədvəli əl ilə yazma. Bölmənin altında öz sözlərinlə yaz: bucaqlar harada razılaşdı, harada ayrıldı, hansı raundlar keçirildi və nəticəyə hansı bucaq ən çox təsir edir. Rəqəmləri bu bölmədə əl ilə köçürmə — onlar `{{f:<id>}}`/`{{fu:<id>}}` tokenləri ilə tapıntılardan gəlməlidir (`report-template`).
+`{{angles}}` tokeni ayrıca sətirdə olmalıdır; `render_report.py` `angles.json`-dan cədvəli yaradır (bucaq id-si, yanaşma, yenidən qurulmuş sual, qısa cavab, status). Cədvəli əl ilə yazma. `question` və `answer` xanaları da yoxlanır: kəmiyyət `{{fu:<id>}}` ilə (və ya tapıntının dəyəri öz vahidi ilə), il `{{y:...}}`, ad `{{n:...}}`. Bölmənin altında öz sözlərinlə yaz: bucaqlar harada razılaşdı, harada ayrıldı, hansı raundlar keçirildi və nəticəyə hansı bucaq ən çox təsir edir. Rəqəmləri bu bölmədə əl ilə köçürmə — onlar `{{f:<id>}}`/`{{fu:<id>}}` tokenləri ilə tapıntılardan gəlməlidir (`report-template`).
 
 ## Məhdudiyyətlər
 

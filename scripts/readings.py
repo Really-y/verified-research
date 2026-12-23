@@ -50,7 +50,8 @@ RANK = {"likely": 2, "possible": 1, "far_fetched": 0}
 WEAK_REASONS = ("low_value", "far_fetched", "out_of_scope")   # yorumçunun ehtimallı saydığı yorum bunlarla atıla bilməz
 # hesabatda gizli yer: yorumlar cədvəli oxucuya görünməlidir
 HIDDEN_HTML = re.compile(r"(?i)<[a-z][^>]*(?:\bhidden\b|display\s*:\s*none|visibility\s*:\s*hidden|font-size\s*:\s*0|opacity\s*:\s*0)")
-OPEN_HTML = re.compile(r"(?i)<(/?)(details|template|script|style|textarea|title|noscript)\b")
+OPEN_HTML = re.compile(r"(?i)<(/?)([a-z][a-z0-9-]*)(?=[\s/>])[^>]*>")   # <https://…> avtolinkdir, element deyil
+VOID_HTML = ("br", "hr", "img", "input", "meta", "link", "wbr", "source", "col", "area", "embed", "track")
 
 L = {
     "az": {"head": ("Yorum", "Bu yorumla cavab", "Status"), "primary": "əsas", "answered": "cavablandı",
@@ -131,7 +132,7 @@ def payload(path):
     return json.dumps({
         "author": d.get("author"), "question": d.get("question"), "single_reason": d.get("single_reason"),
         "readings": [pick(r, ("id", "reading", "axis", "likelihood", "changes_answer"))
-                     for r in dicts(d.get("readings")) if r.get("added_by") != "main"],
+                     for r in sorted(dicts(d.get("readings")), key=lambda r: s(r.get("id"))) if r.get("added_by") != "main"],
         "premises": [pick(p, ("id", "text")) for p in dicts(d.get("premises")) if p.get("added_by") != "main"],
     }, ensure_ascii=False, sort_keys=True).encode("utf-8")
 
@@ -161,8 +162,9 @@ def needs_section(doc):
 
 # ---------- hesabat cədvəli ----------
 
-def fill(text, by_id, unit_fmt):
-    """{{f:id}} / {{fu:id}} -> tapıntının dəyəri. Cavabdakı rəqəm yalnız belə yazıla bilər."""
+def fill(text, by_id):
+    """{{f:id}} / {{fu:id}} -> tapıntının dəyəri; {{y:...}} / {{n:...}} -> mətn. Yorumlar və yanaşmalar cədvəli üçün."""
+    unit_fmt = lambda u: "" if not u else ("%" if u == "%" else " " + u)
     def sub(m):
         f = by_id.get(m.group(2))
         if f is None:
@@ -170,15 +172,15 @@ def fill(text, by_id, unit_fmt):
         v = s(f.get("value"))
         v += unit_fmt(s(f.get("unit"))) if m.group(1) == "fu" else ""
         return v + (" (TƏXMİN)" if f.get("type") == "estimate" else "")
-    return re.sub(r"\{\{\s*(fu|f)\s*:\s*([\w.-]+)\s*\}\}", sub, s(text))
+    t = re.sub(r"\{\{\s*(fu|f)\s*:\s*([\w.-]+)\s*\}\}", sub, s(text))
+    return re.sub(r"\{\{\s*[yn]\s*:\s*([^{}\n]{1,80}?)\s*\}\}", lambda m: m.group(1), t)
 
 
 def table(doc, findings, lang="az"):
     t = L.get(lang, L["en"])
     by_id = {str(f.get("id")): f for f in dicts(findings) if f.get("id") not in (None, "")}
-    unit = lambda u: "" if not u else ("%" if u == "%" else " " + u)
     # imzalı mətndə işarələmə olsa belə cədvəli və ya hesabatın qalanını gizlədə bilməsin
-    cell = lambda x: fill(x, by_id, unit).replace("|", "/").replace("<", "‹").replace("{{", "{ {").replace("](", "] (")
+    cell = lambda x: fill(x, by_id).replace("|", "/").replace("<", "‹").replace("{{", "{ {").replace("](", "] (")
     out = []
     for p in dicts((doc or {}).get("premises")):
         if p.get("verdict") in ("false", "unverified"):
@@ -239,18 +241,22 @@ def check(R, stem, findings, md, src, report_path, V):
                 R.bad("YORUM TAPINTISI TAPILMADI: %s, findings \"%s\" findings.json-da yoxdur" % (label, fid))
 
     said = signed_text(doc)
+    log = V.SL.read_log(V.SL.resolve_log_path(report_path))
 
     def check_cell(label, field, text, own=()):
         """Cədvəl hesabata src.md skanından yan keçib köçür: rəqəm yalnız {{f:id}}/{{fu:id}} ilə gələ bilər."""
-        d = V.cell_problems(s(text), findings, own=own, said=said)
+        d = V.cell_problems(s(text), findings, own=own, said=said, echo=field != "answer")
         if d:
-            R.bad("YORUM MƏTNİNDƏ MƏNBƏSİZ RƏQƏM VƏ YA İŞARƏ: %s, %s (%s). Rəqəmi yalnız öz tapıntından {{fu:<id>}} ilə götür; "
-                  "yazı ilə rəqəm, HTML, link və başqa token yazma" % (label, field, ", ".join(d)))
+            R.bad("YORUM MƏTNİNDƏ MƏNBƏSİZ RƏQƏM VƏ YA İŞARƏ: %s, %s (%s). Rəqəmi yalnız öz tapıntından {{fu:<id>}} ilə, ili {{y:...}}, "
+                  "ad və maddəni {{n:...}} ilə yaz; yazı ilə rəqəm, HTML və link yazma" % (label, field, ", ".join(d)))
 
     seen_ids, seen_txt = set(), {}
     def gap(pair):
         """(nisbi fərq | None, müqayisə olunurmu): araşdırılan yorumların cavab rəqəmləri arasında ən böyük fərq."""
-        items, mixed, _ = V._angle_answer_items([{"id": r.get("id"), "answer_id": s(r.get("answer_id"))} for r in pair], findings)
+        # "manat" və "manat/ay" eyni vahiddir; "manat/ay" və "manat/il" deyil
+        month = r"(?i)\s*(?:/\s*(?:ay|month|mo|мес\w*)|\((?:aylıq|monthly|aylık)\)|per month|ayda|aylıq|в месяц)\s*$"
+        fs = [dict(f, unit=re.sub(month, "", f["unit"])) if isinstance(f.get("unit"), str) else f for f in dicts(findings)]
+        items, mixed, _ = V._angle_answer_items([{"id": r.get("id"), "answer_id": s(r.get("answer_id"))} for r in pair], fs)
         vals = [it["value"] for it in (items or [])]
         top = max((abs(v) for v in vals), default=0)
         return ((max(vals) - min(vals)) / top if len(vals) > 1 and top else None), not mixed
@@ -307,6 +313,10 @@ def check(R, stem, findings, md, src, report_path, V):
             R.bad("YORUM LİMİTİ DOLMAYIB: %s \"over_limit\" ilə atılıb, amma cəmi %d yorum araşdırılıb" % (lab, len(chosen)))
         if reason == "no_source":
             V.check_search_refs(R, "yorum %s" % lab, r, report_path, "readings.json")
+            asked = {V.norm_text(s(q.get("q"))) for q in dicts(r.get("queries"))}
+            if ids(r.get("searched_refs")) and not any(V.norm_text(s(e.get("query"))) in asked for e in log if s(e.get("sid")) in ids(r.get("searched_refs"))):
+                R.bad("YORUM ÜÇÜN AXTARIŞ BAŞQA MÖVZUDADIR: %s \"no_source\" ilə atılıb, amma istinad edilən axtarışlar bu yorumun queries "
+                      "siyahısında deyil; bu yorum üçün işlətdiyin sorğuları olduğu kimi queries-ə yaz" % lab)
         if reason == "same_answer":
             bad_refs(lab, r)
             aid = s(r.get("answer_id"))
@@ -369,8 +379,10 @@ def check(R, stem, findings, md, src, report_path, V):
         if f.get("type") == "estimate":
             return ("est", re.sub(r"\s", "", s(f.get("calc"))) or fid)
         dq = f.get("data_query")
-        return (s(f.get("source_url")), V.norm_text(s(f.get("quote"))) or (json.dumps(dq, sort_keys=True, ensure_ascii=False) if dq else fid),
-                V.norm_num(s(f.get("value"))))
+        # sitatı qısaltmaq və ya URL-ə #fragment əlavə etmək eyni sübutu yeni etmir
+        num = V.canon(s(f.get("value"))) if re.search(r"\d", s(f.get("value"))) else V.norm_text(s(f.get("quote"))) or fid
+        return (s(f.get("source_url")).split("#")[0], json.dumps(dq, sort_keys=True, ensure_ascii=False) if dq else "",
+                "|".join(sorted(num)) if isinstance(num, set) else num)
 
     ans = [r for r in chosen if r.get("status") in ("answered", "partial") and ids(r.get("findings"))] if not single else []
     for i, r in enumerate(ans):
@@ -379,7 +391,7 @@ def check(R, stem, findings, md, src, report_path, V):
             fa, fb = set(ids(r.get("findings"))), set(ids(o.get("findings")))
             weak = r if o.get("decision") == "primary" else o if r.get("decision") == "primary" else None
             shared = (a == b or proof(a) == proof(b)) if a and b else (
-                {proof(x) for x in fa} == {proof(x) for x in fb} or (weak is not None and not {proof(x) for x in ids(weak.get("findings"))}
+                {proof(x) for x in fa} == {proof(x) for x in fb} or (weak is not None and (a or b or V.norm_text(s(r.get("answer"))) == V.norm_text(s(o.get("answer")))) and not {proof(x) for x in ids(weak.get("findings"))}
                                                                     - {proof(x) for x in ids((o if weak is r else r).get("findings"))}))
             if shared:
                 R.bad("YORUM MÜSTƏQİL ARAŞDIRILMAYIB: %s və %s eyni sübutla cavablanıb. Cavab həqiqətən eynidirsə, əsas olmayanı "
@@ -426,6 +438,8 @@ def check(R, stem, findings, md, src, report_path, V):
             before = vis[:m.start()]
             depth = {}
             for o in OPEN_HTML.finditer(before):
+                if o.group(2).lower() in VOID_HTML or o.group().endswith("/>"):
+                    continue
                 depth[o.group(2).lower()] = depth.get(o.group(2).lower(), 0) + (-1 if o.group(1) else 1)
             if HIDDEN_HTML.search(vis) or any(n > 0 for n in depth.values()) or len(re.findall(r"(?m)^\s*(?:```|~~~)", before)) % 2:
                 R.bad("YORUM BÖLMƏSİ GİZLƏDİLİB: {{readings}} gizli HTML elementinin və ya kod blokunun içindədir")
@@ -434,7 +448,7 @@ def check(R, stem, findings, md, src, report_path, V):
                 R.bad("YORUM BÖLMƏSİ GECDİR: {{readings}} əsas rəqəmlərdən ƏVVƏL olmalıdır; oxucu hansı suala cavab aldığını rəqəmdən əvvəl bilməlidir")
         if not re.search("(?m)" + V.heading_re(HEADINGS, MARK), md):
             R.bad("YORUM BÖLMƏSİ YOXDUR: başlıq bunlardan biri olmalıdır: %s" % ", ".join("## " + h for h in HEADINGS))
-    logged = {V.norm_text(s(e.get("query"))) for e in V.SL.read_log(V.SL.resolve_log_path(report_path))}
+    logged = {V.norm_text(s(e.get("query"))) for e in log}
     changes = doc["effect"].get("answer_changes") if isinstance(doc.get("effect"), dict) else None
     info = {"n": len(rs), "researched": len(chosen), "single": single, "question": s(doc.get("question")),
             "changes": changes if isinstance(changes, bool) else None,

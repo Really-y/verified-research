@@ -116,5 +116,36 @@ for txt, bad in (("Səviyyə 1 100 manatdır (2026)", 0), ("57.4 mlrd", 0), ("t�
     got = V.cell_problems(txt, C, tokens=False)
     assert bool(got) == bool(bad), (txt, got)
 assert not V.cell_problems("{{fu:x}} olur", C) and V.cell_problems("1 100 manat", C) and V.cell_problems("{{f:x}}", C, own=["y"]) and V.cell_problems("{{f:z}}", C)
-assert not V.cell_problems("18–24 yaş üzrə", C, said="18-24 yaşlı gənclər") and V.cell_problems("18–25 yaş üzrə", C, said="18-24 yaşlı gənclər")
+assert not V.cell_problems("18–24 yaş üzrə", C, said="18-24 yaşlı gənclər") and V.cell_problems("18–25 manat", C, said="18-24 yaşlı gənclər")
 print("ziddiyyət aralıqları və cədvəl xanası: OK")
+
+# ikinci müstəqil rəyin halları (0.13.0): düzgün mətn rədd olunmur, tokenə yapışdırılan rəqəm keçmir
+N = [F("net", val="930", unit="manat", quote="Maddə 120. İllik məzuniyyət. Hər 1 000 diri doğulana 7 ölüm", ind="Xalis əmək haqqı"), F("p", val="12,5", unit="%"),
+     F("g", val="1 100", unit="manat", quote="orta 1 100 manat")]
+OK_ = ["Bəli, Əmək Məcəlləsinin 120-ci maddəsinə görə hüququ var.", "{{n:Maddə 120}}-yə əsasən var", "R1 is the headline 12-month figure and R2 the annual average.",
+       "R1 12 aylıq dəyişmədir", "Инфляция за 12 месяцев", "2025-ci ilin 11 ayı", "FY2024", "3Q 2025", "people aged 15-64", "15-64 yaşlı əhali", "Hər 1 000 diri doğulana {{f:p}} düşür",
+       "EA20 və S&P 500", "M2 pul kütləsi", "R&D; M&A; xərci", "The answer depends on euro-area versus EU-wide coverage", "based on dollar quotes", "Данные приведены в тысячах рублей.",
+       "Məbləğlər min manatla göstərilib.", "Ələ {{f:net}} manat çatır.", "{{f:net}} AZN", "{{fu:net}}, yəni {{fu:p}} az", "{{fu:p}} ({{y:2025}}-ci il)", "{{fu:net}} (2025)", "{{f:net}}–{{f:g}} manat arası",
+       "{{f:p}} faiz", "{{f:p}}%", "2024-cü ildə {{fu:net}}", "Dekabrın 31-də, 31.12.2025 tarixinə", "Свыше {{fu:net}} в месяц", "Net pay is {{fu:net}} per month", "R2: {{fu:net}}", "{{n:G20}} ölkələri", "G20 countries", "4857 sayılı Kanun bunu düzenler", "согласно статье 12 закона",
+       "Yes, under Articles 13 and 14 and Regulation (EU) 2016/679.", "S&P 500 firms only", "R1 100 000 nəfərə düşən haldır", "per 100,000 population"]
+NO_ = ["Ələ 1{{f:net}} manat çatır.", "Ələ 5 {{f:net}} manat çatır.", "{{f:net}}{{f:net}} manat", "{{fu:net}} min", "1,{{f:net}} manat", "{{f:net}} mln manat", "{{f:net}} dollar", "-{{fu:net}}",
+       "AZN 1950", "Səviyyə 1950 təşkil edir", "doqquz yüz AZN", "семнадцать процентов", "nine hundred euros", "yüzdə on beş", "iki yüz lirə", "doqquz yüz əlli ABŞ dolları", "шестнадцать процентов",
+       "120 manat", "G20 manat", "{{n:62}} faiz", "{{y:2050}} manat", "hər 7 nəfərdən 850 nəfəri", "maddə 850 manat", "10 000 nəfər", "100 000 nəfər işləyir", "fifteen % higher", "nine hundred US dollars", "{{fu:net}} dəfə", "850-ci manat", "15-64 manat"]
+for x in OK_:
+    assert not V.cell_problems(x, N), (x, V.cell_problems(x, N))
+for x in NO_:
+    assert V.cell_problems(x, N), x
+for x, bad in (("1 100 manatdır", 0), ("1 100 AZN", 0), ("1 100 mln manatdır", 1), ("1 100 dollardır", 1), ("930 dəfədir", 1), ("12,5 faiz", 0), ("12,5 manat", 1)):
+    assert bool(V.cell_problems(x, N, tokens=False)) == bool(bad), (x, V.cell_problems(x, N, tokens=False))
+S = "2026-cı ildə 18-24 yaşlı gənclər 20 faiz artım aldı? 40 saatlıq həftə"
+for x, echo, bad in (("Xalis məbləğ nominaldan 24 faiz azdır", True, 1), ("gənclərdə isə 2026 manat", False, 1), ("40% azdır", True, 1), ("İddia olunan 20 faiz artım təsdiqlənmədi", True, 0),
+                     ("Bəli, 20 faiz artıb", False, 1), ("40 saatlıq həftə üzrə", False, 0), ("18-24 yaşlı gənclər", False, 0)):
+    assert bool(V.cell_problems(x, N, said=S, echo=echo)) == bool(bad), (x, V.cell_problems(x, N, said=S, echo=echo))
+for a, b in (("1500-2000 manat alanlar", "2000-2500 manat alanlar"), ("500 manatdan çox alanlar", "1000 manatdan çox alanlar"), ("Aged 65+", "Aged 80+"), ("$400-$500 payı", "$500-$600 payı"),
+             ("400 to 500 share", "500 to 600 share"), ("от 400 до 500", "от 500 до 600")):
+    assert not bins(a, b), (a, b)
+assert bins("İşçilərin payı 2024", "İşçilərin payı 2025") and bins("CO2 payı", "CO2 payı")
+for x, bad in (("{{f:net}} thousand USD", 0), ("{{f:net}} min manat", 0), ("bu, min manat edir", 1), ("{{fu:net}} və on beş faiz", 1), ("{{n:G20}} ölkələri", 0), ("{{n:G20}} manat", 1)):
+    c = V._Bad(); V.check_text(c, x, N)
+    assert bool(c.problems) == bool(bad), (x, c.problems)
+print("ikinci rəyin xana və aralıq halları: OK")
