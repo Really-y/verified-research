@@ -4338,6 +4338,7 @@ BRAIN_KINDS = {"subquestion", "hypothesis", "angle", "risk", "data_source",
                "stakeholder", "counter", "assumption"}
 BRAIN_TECHNIQUES = {"5w1h", "five_whys", "premortem", "inversion", "first_principles",
                     "analogy", "stakeholder_map", "assumption_check"}
+BRAIN_LENSES = {"asker", "skeptic", "insider", "outsider", "after_findings"}   # agents/questioner.md baxışları
 BRAIN_COUNTER_KINDS = {"counter", "risk", "assumption"}
 BRAIN_MIN_IDEAS, BRAIN_MIN_KINDS, BRAIN_MIN_TECHNIQUES, BRAIN_MIN_SELECTED = 15, 4, 4, 5
 BRAIN_MIN_WORDS, BRAIN_MIN_WHY_WORDS = 5, 4
@@ -4398,6 +4399,7 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     seen_ids, seen_texts, kinds, techniques = set(), set(), set(), []
     seen_wordsets = []   # [(id, hərfli söz dəsti)] yaxın-təkrar (Jaccard) yoxlaması üçün
     selected_n, has_counter = 0, False
+    lenses, lenses_used = set(), set()
     for i, idea in enumerate(ideas, 1):
         if not isinstance(idea, dict):
             R.bad("BEYİN FIRTINASI İDEYASI OBYEKT DEYİL: #%d" % i)
@@ -4456,6 +4458,11 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
         _ui = idea.get("used_in")
         used_list = [str(x).strip() for x in (_ui if isinstance(_ui, list) else re.split(r"[,;]", str(_ui or ""))) if str(x).strip()]
         used_in = ", ".join(used_list)
+        by = str(idea.get("by") or "").strip()
+        if by in BRAIN_LENSES:
+            lenses.add(by)
+            if sel:
+                lenses_used.add(by)
         if sel:
             selected_n += 1
             if kind in BRAIN_COUNTER_KINDS:
@@ -4479,6 +4486,14 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
                       "ibarət `why` yaz: nəyə görə atıldı; indiki: %d söz)"
                       % (iid, BRAIN_MIN_WHY_WORDS, len(_brain_word_list(why))))
     info["selected"], info["techniques"] = selected_n, techniques
+    # shortcut: "by" əsas agentin öz bəyanıdır, questioner-in işlədiyini sübut etmir; saxtalaşdırma görünsə, hook qəbzi lazımdır
+    if len(lenses - {"after_findings"}) < 3 or len(lenses_used) < 3:
+        R.bad("SUAL BAXIŞLARI AZDIR: ideyalar ən azı 3 fərqli baxışdan gəlməli və ən azı 3 baxışdan sual seçilməlidir "
+              "(\"by\" sahəsi; indiki: %s; seçilən: %s). verified-research:questioner-i asker, skeptic, insider, outsider "
+              "baxışları ilə paralel çağır" % (", ".join(sorted(lenses)) or "yoxdur", ", ".join(sorted(lenses_used)) or "yoxdur"))
+    if "after_findings" not in lenses:
+        R.bad("TAPINTILARDAN DOĞAN SUAL YOXDUR: ilk tapıntılardan sonra verified-research:questioner-i after_findings baxışı ilə "
+              "çağır və suallarını brainstorm.json-a əlavə et")
     if len(kinds) < BRAIN_MIN_KINDS:
         R.bad("BEYİN FIRTINASI NÖVLƏRİ AZDIR: ən azı %d fərqli kind lazımdır (indiki: %d: %s)"
               % (BRAIN_MIN_KINDS, len(kinds), ", ".join(sorted(kinds)) or "yoxdur"))

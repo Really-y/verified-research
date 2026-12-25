@@ -138,6 +138,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `researcher` (one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
+- `questioner` (invents the questions you did not ask: four independent lenses before the search, one more after the first findings)
 - `report-editor`
 - `attribution-judge` (sentence ↔ quote check; sees only the claims file)
 

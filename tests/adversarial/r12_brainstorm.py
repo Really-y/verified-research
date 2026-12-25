@@ -104,4 +104,15 @@ for idea in b["ideas"]:
     idea["used_in"] = "H1"
 case("s151_all_selected", b, note="all 15 ideas selected (100% > 60% cap)")
 
+b = valid()
+for idea in b["ideas"]:
+    idea["by"] = "asker"
+case("s152_one_lens", b, note="all questions come from a single lens")
+
+b = valid()
+for idea in b["ideas"]:
+    if idea["by"] == "after_findings":
+        idea["by"] = "asker"
+case("s153_no_after_findings", b, note="no question raised by the first findings")
+
 json.dump(RESULTS, open(HERE / "r12brain_results.json", "w"), ensure_ascii=False, indent=1)

@@ -1,5 +1,14 @@
 # Sınaq nəticələri
 
+## 2026-12-25, v0.13.0: öz suallarını müstəqil baxışlarla yaradan `questioner`
+
+Əvvəl bütün ideyaları bir agent, bir dəfə, axtarışdan əvvəl yazırdı. İndi 4 müstəqil baxış axtarışdan əvvəl, 1 baxış ilk tapıntılardan sonra sual verir; seçilən suallar araşdırılır və hesabatda ayrıca bölmədə cavablanır.
+
+- **Kor sınaq:** agentə yalnız istifadəçinin ilk sualı ("əlyazısı ilə iq") verildi. `asker` baxışı istifadəçinin sonradan əl ilə verdiyi iki sualı da ("pis yazanların IQ-su yüksəkdirmi", "beyin əldən sürətlidir") özü yaratdı. Məhdudiyyət: baxışın təsviri məhz bu iki hadisəyə baxılaraq yazılıb (konkret mövzu göstərilmədən), bir dəfə sınanıb.
+- `after_findings` baxışının ilk variantı həmin iki sualı tapmamışdı; "adi oxucunun etirazı" tələbi sonra əlavə olundu və yenidən sınanmayıb.
+- **Bir agent və 4 baxış (2 sual):** baxışlar bir agentin siyahısında olmayan suallar verdi (seçim yanlılığı, satışın qəhvədən kənar payı, oxşar şəhərlərdə bağlanma payı), amma bir-birini də təkrarladı. 9 və 20 sual müqayisə olunub, qiymətləndirmə mənimdir, kor deyil.
+- **Yoxlanmayıb:** real sessiyada nəticəyə təsiri. `by` sahəsi əsas agentin öz bəyanıdır, saxtalaşdırıla bilər.
+
 ## 2026-12-22, v0.12.6: xərcin azaldılması (köhnə sessiya qeydlərindən ölçülüb)
 
 Kognitiv profil sessiyasında (18,63 USD) pul təxminən bərabər bölünür: çıxış 6,8, keşə yazma 6,4, keşdən oxuma 5,3 USD. İki israf tapıldı və düzəldildi:

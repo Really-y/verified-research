@@ -17,6 +17,13 @@ Hesabatdan sonra istifadəçinin yeni sualı, fərziyyəsi ("məncə X, çünki 
 ## Ədəbiyyat və akademik suallar
 Ədəbiyyat icmalı, "elm bu barədə nə deyir" və ya mövzu üzrə tədqiqatları toplamaq kimi suallarda `--science` axtarışı ilə yanaşı istinad zəncirindən istifadə et: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snowball.py" <DOI|OpenAlex ID|başlıq> --mode both --max 20` (istinad etdikləri üçün `--mode back`, sitat gətirənlər üçün `--mode forward`; dərinlik `--depth`, il `--since`). Nəticələri sıralama və siyahı kimi bax, sonra hər məqaləni mənbə kimi ayrıca yoxla: **sitat sayı keyfiyyət ölçüsü deyil** (köhnə və çox sitatlı iş səhv ola bilər), `GERİ ÇƏKİLİB`/`is_retracted` işarəli məqaləni istifadə etmə, `PREPRINT`-i resenziyalı nəşr kimi təqdim etmə və rəqəm götürməzdən əvvəl `paper_check.py <DOI>` ilə geri çağırma vəziyyətini yoxla.
 
+## Suallar bir ağıldan çıxmasın
+İstifadəçinin sualı başlanğıcdır, çərçivə deyil. Sualları iki dəfə müstəqil agentlərə verdir (`verified-research:questioner`, axtarış etmir, ucuzdur):
+- **Axtarışdan əvvəl (2-ci addımın əvvəli):** bir mesajda paralel 4 çağırış, hər birinə istifadəçinin sualını **sözbəsöz** və bir baxış ver: `asker`, `skeptic`, `insider`, `outsider`. Öz ideyalarını, fərziyyəni və ya plan qaralamasını onlara göstərmə, yoxsa hamısı sənin kimi düşünər.
+- **İlk tapıntılardan sonra (4-cü addımdan sonra, hesabatdan əvvəl):** bir çağırış, baxış `after_findings`, tapşırıqda istifadəçinin sualı və ilk nəticələrin 10–15 sətirlik xülasəsi.
+
+Qaytardıqları sualları `by` sahəsi ilə `brainstorm.json`-a sal, eyni mənalıları birləşdir (bir neçə baxışın müstəqil tapdığı sual çox vaxt vacibdir), cavabı ən çox dəyişənləri seç və digər ideyalar kimi əhatəyə, hipotezə və ya yanaşmaya bağla. **Seçilən sual araşdırılır:** öz axtarışı və tapıntısı olur, tapılmasa boşluq kimi yazılır. Hesabatda bunları ayrıca göstər (`report-template`: "Soruşmadığın, amma cavabı dəyişən suallar").
+
 ## Addımlar
 0. **Qərar çərçivəsi (`reports/<ad>.brief.json`), qərar yönümlü növlərdə məcburidir** (`market`, `global_market`, `business`, `marketing`, `target_markets`, `company`, `due_diligence`, `tech_recommendation`). Araşdırmadan əvvəl yaz:
    ```json
