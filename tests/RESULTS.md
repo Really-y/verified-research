@@ -7,7 +7,10 @@
 - **Kor sınaq:** agentə yalnız istifadəçinin ilk sualı ("əlyazısı ilə iq") verildi. `asker` baxışı istifadəçinin sonradan əl ilə verdiyi iki sualı da ("pis yazanların IQ-su yüksəkdirmi", "beyin əldən sürətlidir") özü yaratdı. Məhdudiyyət: baxışın təsviri məhz bu iki hadisəyə baxılaraq yazılıb (konkret mövzu göstərilmədən), bir dəfə sınanıb.
 - `after_findings` baxışının ilk variantı həmin iki sualı tapmamışdı; "adi oxucunun etirazı" tələbi sonra əlavə olundu və yenidən sınanmayıb.
 - **Bir agent və 4 baxış (2 sual):** baxışlar bir agentin siyahısında olmayan suallar verdi (seçim yanlılığı, satışın qəhvədən kənar payı, oxşar şəhərlərdə bağlanma payı), amma bir-birini də təkrarladı. 9 və 20 sual müqayisə olunub, qiymətləndirmə mənimdir, kor deyil.
-- **Yoxlanmayıb:** real sessiyada nəticəyə təsiri. `by` sahəsi əsas agentin öz bəyanıdır, saxtalaşdırıla bilər.
+- **Real sessiya, 1-ci cəhd (2,49 USD, 3 dəq):** "bu layihəni necə yaxşılaşdırmaq olar" sualında agent tam metodu bahalı sayıb qısa yol seçdi və `questioner` heç çağırılmadı. Addım metodun əvvəlinə keçirildi və qısa yolda da məcburi edildi.
+- **2-ci cəhd (4,05 USD, 3 dəq):** 4 baxış paralel, sonra `after_findings` işlədi; cavabda ayrıca bölmədə 4 öz sualı cavablandı. Birinci cəhddə olmayan yeni nəticələr: düzəliş zamanı itən faktlar və "yoxlanıb" işarəsinin yaratdığı etimad riski. Hər iki cəhd qısa yol idi: `verify_report.py`, fact-checker və critic işləməyib; 5 əsas mənbə iddiası sonradan əl ilə yoxlandı, 5-i düzdür.
+- **Üzə çıxan xətalar (düzəldilməyib):** `paper_check.py` arXiv DOI-lərində 404 verir (yalnız Crossref); README araşdırmaçının fayl yaza bilmədiyini deyir, halbuki yazır.
+- **Yoxlanmayıb:** tam hesabat rejimində yeni yoxlama qaydaları; keyfiyyətə təsir (hər variantdan bir sessiya). `by` sahəsi əsas agentin öz bəyanıdır, saxtalaşdırıla bilər.
 
 ## 2026-12-22, v0.12.6: xərcin azaldılması (köhnə sessiya qeydlərindən ölçülüb)
 
