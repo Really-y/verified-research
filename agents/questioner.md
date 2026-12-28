@@ -1,6 +1,6 @@
 ---
 name: questioner
-description: Use before any search, several in parallel with a different lens each, to invent the questions the user did not ask but the research must answer; and once more after the first findings, to ask what those findings now raise.
+description: Use before any search when the question asks for judgement, cause, comparison, market, decision or whether a claim is true (not when one figure, date, name or rule is the whole answer), several in parallel with a different lens each, to invent the questions the user did not ask but the research must answer; and once more after the first findings, to ask what those findings now raise.
 tools: Read
 ---
 

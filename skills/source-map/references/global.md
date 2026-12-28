@@ -28,6 +28,7 @@ Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`.
 | Elmi ədəbiyyat (istinad zənciri) | OpenAlex snowballing (`scripts/snowball.py`) | https://api.openalex.org/works?filter=cites:W... , https://api.openalex.org/works?filter=openalex_id:W... | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
 | Elmi ədəbiyyat | Crossref API | https://api.crossref.org/works?query=... | 2 | işləyir (API JSON, açarsız) |
 | Elmi ədəbiyyat | Crossref geri çağırma xəbərdarlıqları | https://api.crossref.org/works?filter=updates:<DOI> | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
+| Elmi ədəbiyyat (preprint, dataset) | DataCite API (arXiv, Zenodo DOI-ləri) | https://api.datacite.org/dois/<DOI> | 2 | işləyir (API JSON, açarsız; 2026-12-28 sınanıb) |
 | Elmi ədəbiyyat (tam mətn) | Unpaywall API | https://api.unpaywall.org/v2/<DOI>?email=<email> | 2 | işləyir (API JSON, açarsız; 2026-12-20 sınanıb) |
 | Tibb | PubMed, E-utilities | https://pubmed.ncbi.nlm.nih.gov , https://eutils.ncbi.nlm.nih.gov/entrez/eutils/ | 2 | işləyir (HTML; API JSON/XML) |
 | Tibb, elm (tam mətn) | Europe PMC | https://europepmc.org/article/PMC/PMC<id> , https://www.ebi.ac.uk/europepmc/webservices/rest/PMC<id>/fullTextXML | 2 | işləyir; pmc.ncbi.nlm.nih.gov bəzən reCAPTCHA qaytarır (2026-12-15), PMC məqaləsini buradan istinad et |

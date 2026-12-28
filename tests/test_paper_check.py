@@ -142,6 +142,101 @@ with tempfile.TemporaryDirectory() as d:
     assert data[0]["status_code"] == "clean" and len(data[0]["warnings"]) == 2
 print("təmiz + xəbərdarlıqlar: OK")
 
+# arXiv: link, versiya, köhnə ID və alt bölmə eyni DOI-yə gəlir (DataCite DOI-si versiyasızdır).
+assert P.extract_dois([
+    "https://arxiv.org/abs/2601.13217v2", "https://arxiv.org/pdf/2601.13217.pdf", "https://www.arxiv.org/html/2601.13217v1",
+    "https://doi.org/10.48550/arXiv.2601.13217", "10.48550/arxiv.2601.13217v2",
+    "http://arxiv.org/abs/hep-th/9901001v3", "10.48550/arXiv.hep-th/9901001", "https://arxiv.org/abs/math.GT/0309136",
+    "https://arxiv.org/abs/cond-mat.mes-hall/0102536",
+]) == ["10.48550/arXiv.2601.13217", "10.48550/arXiv.hep-th/9901001", "10.48550/arXiv.math/0309136",
+       "10.48550/arXiv.cond-mat/0102536"]
+
+r = run(["https://arxiv.org/abs/2601.13217v2", "--json"])
+assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+p = json.loads(r.stdout)[0]
+assert (p["registry"], p["type"], p["year"], p["status_code"]) == ("DataCite", "preprint", 2026, "clean")
+assert p["title"].startswith("Beyond Single-shot Writing") and p["warnings"] == []
+assert [(j["doi"], j["registry"], j["status_code"]) for j in p["published"]] == \
+    [("10.18653/v1/2026.acl-long.609", "Crossref", "clean")]
+r = run(["10.48550/arXiv.2601.13217"])
+assert r.returncode == 0 and "PREPRINT: " in r.stdout and "Reyestr: DataCite (arXiv)" in r.stdout
+assert "Jurnal versiyası: 10.18653/v1/2026.acl-long.609" in r.stdout
+print("arXiv preprinti + jurnal versiyası: OK")
+
+# DataCite Zenodo nüsxəsini də IsVersionOf kimi verir: o, jurnal versiyası deyil və rəqəm üçün tövsiyə olunmur.
+r = run(["https://arxiv.org/abs/2612.40526"])
+assert r.returncode == 0 and "Başqa nüsxə" in r.stdout and "10.5281/zenodo.25580230" in r.stdout, r.stdout
+assert "Jurnal versiyası" not in r.stdout and "jurnal versiyasından götür" not in r.stdout
+for doi, kind, journal, expected in (
+        ("10.1/x", "journal-article", "Nature", True), ("10.4230/lipics.itcs.2023.1", "ConferencePaper", "LIPIcs, Volume 251", True),
+        ("10.5281/zenodo.1", "JournalArticle", "", False), ("10.1101/2025.08.06.668889", "posted-content", "", False),
+        ("10.2139/ssrn.1", "journal-article", "SSRN Electronic Journal", False), ("10.13140/rg.2.2.1", "Text", "", False)):
+    assert P.is_publication({"doi": doi, "type": kind, "journal": journal}) is expected, doi
+
+# Jurnal DOI-si bütöv götürülür ("<" və ">" DOI-nin hissəsidir), yoxsa Crossref yoxlaması 404 ilə buraxılır.
+r = run(["https://arxiv.org/abs/quant-ph/9605034", "--json"])
+assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+p = json.loads(r.stdout)[0]["published"]
+assert [(j["doi"], j["status_code"], j["journal_version"]) for j in p] == \
+    [("10.1002/(sici)1521-3978(199806)46:4/5<493::aid-prop493>3.0.co;2-p", "clean", True)]
+seen = []
+with mock.patch.object(P, "fetch_json", return_value={"data": {"attributes": {"relatedIdentifiers": [
+        {"relationType": "IsVersionOf", "relatedIdentifier": i} for i in ("10.1140/epjh/e2013-40037-6.", "https://doi.org/10.1/y")]}}}), \
+     mock.patch.object(P, "fetch_paper", side_effect=lambda d, e: seen.append(d) or {
+         "doi": d, "type": "journal-article", "journal": "J", "notices": [], "warnings": []}):
+    P.fetch_datacite("10.48550/arXiv.1311.2763", "test@example.org")
+assert seen == ["10.1140/epjh/e2013-40037-6", "10.1/y"], seen
+print("nəşr və başqa nüsxə ayrılır, DOI bütövdür: OK")
+
+# Çıxarılmış preprint: şərhdə "withdrawn" sözü yoxdur, yalnız DataCite tarixinin növü bunu deyir.
+r = run(["https://arxiv.org/abs/nlin/0505007", "--json"])
+assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+p = json.loads(r.stdout)[0]
+assert p["status_code"] == "retracted" and p["notices"][0]["type"] == "withdrawal", p
+assert "withdrawn" not in p["comment"].lower() and p["oa"]["url_for_pdf"] is None
+
+# Preprint yerindədir, jurnal versiyası geri çağırılıb.
+r = run(["10.48550/arXiv.1901.99999"])
+assert r.returncode == 2 and "GERİ ÇAĞIRILIB" in r.stdout and "10.1177/17588359211061903" in r.stdout, r.stdout
+assert "jurnal versiyasından götür" not in r.stdout
+
+
+def dates(*types):
+    return {"dates": [{"date": "2008-0%d-01" % (i + 1), "dateType": t} for i, t in enumerate(types)]}
+
+
+assert P.datacite_notices("10.1/x", dates("Submitted", "Withdrawn"), [])
+assert P.datacite_notices("10.1/x", dates("Submitted", "Withdrawn", "Submitted"), []) == []   # sonradan bərpa olunub
+# arXiv-dəki real şərhlər
+for text in ("This paper has been withdrawn by the author due to an error in Theorem 1", "Withdrawn", "4 pages,paper withdrawn",
+             "arXiv admin note: This submission has been withdrawn by arXiv administrators due to incorrect authorship"):
+    assert P.datacite_notices("10.1/x", dates("Submitted"), [text]), text
+for text in ("This manuscript supersedes arXiv:2510.26642, which has been withdrawn with the agreement of all its authors",
+             "Accepted for publication in ApJ. Some authors have withdrawn from the author list",
+             "The first version of the paper was withdrawn due to a problem with a scaling argument",
+             "9 pages. This paper was withdrawn from the IJCAI 2025 proceedings", "Withdrawn from peer review due to lack of time",
+             "Revised and corrected version of the paper withdrawn in June 2011", "The main claim of v1-v3 is withdrawn"):
+    assert P.datacite_notices("10.1/x", dates("Submitted"), [text]) == [], text
+# arXiv çıxarılmanı özü qeyd etməyə başlayandan sonra mətn həlledici deyil: şərh köhnə qala bilər, məqalə bərpa olunub.
+recent = {"dates": [{"date": "2010-03-01T00:00:00Z", "dateType": "Submitted"}]}
+assert P.datacite_notices("10.1/x", recent, ["This paper has been withdrawn by the authors"]) == []
+r = run(["https://arxiv.org/abs/1105.2328"])   # "Withdrawn by author ...; Repairs made and Revision posted"
+assert r.returncode == 0 and "Status: TƏMİZ" in r.stdout and "QEYD: müəllifin mətnində" in r.stdout, r.stdout
+assert "arxiv.org/pdf/1105.2328" in r.stdout
+print("çıxarılmış preprint: OK")
+
+# Crossref 404 verəndə DataCite cavab verir (Zenodo); başqa xətada (məs. 500) DataCite-ə keçilmir.
+r = run(["10.5281/zenodo.3233118"])
+assert r.returncode == 0 and "Reyestr: DataCite (Zenodo)" in r.stdout and "PREPRINT" not in r.stdout, r.stdout
+assert "Açıq giriş (OA): bilinmir" in r.stdout and "Jurnal versiyası" not in r.stdout
+with mock.patch.object(P, "fetch_json", side_effect=P.PaperLookupError("HTTP 500", 500)) as fetch_mock:
+    try:
+        P.fetch_paper("10.5281/zenodo.3233118", "test@example.org")
+        assert False
+    except P.PaperLookupError:
+        assert fetch_mock.call_count == 1
+print("DataCite ehtiyat reyestri: OK")
+
 assert P.work_url("10.1038/nature12373", "test@example.org") == \
     "https://api.crossref.org/works/10.1038/nature12373?mailto=test@example.org"
 assert P.notices_url("10.1038/nature12373", "test@example.org") == \
