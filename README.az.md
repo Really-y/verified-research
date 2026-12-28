@@ -23,10 +23,10 @@ Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?
 
 ## Tərkibi
 
-- Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `multi-angle`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`
-- Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `report-editor`
+- Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `multi-angle`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`, `global-regional-research`, `marketing-research`, `tech-recommendation`
+- Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `questioner` (soruşmadığınız sualları tapır; tam cavabı bir rəqəm, tarix, ad və ya qayda olan sualda çağırılmır), `attribution-judge` (cümlə ilə sitatı tutuşdurur), `report-editor`
 - Hook: `reports/*.md` yazılanda `scripts/verify_report.py` işə düşür; uğursuzluq Claude-a qaytarılır
-- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası), `reframe.py` / `triangulate.py` (fərqli yanaşmalar və trianqulyasiya), `brainstorm.py` (beyin fırtınası vərəqi), `api_data.py` (IMF, Dünya Bankı, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL rəqəmləri sorğu ilə yoxlanır; GLEIF LEI axtarışı), `snowball.py` (OpenAlex istinad zənciri, geri çəkilmiş məqalə bayrağı), `paper_check.py` (geri çağırma və açıq PDF), `country_sources.py` (Wikidata-dan ölkə mənbə xəritəsi qaralaması), `next_round.py` (növbəti raund planı: boşluq/tək-domen bölmələri üçün sınanmamış dillər, istifadə olunmamış rəsmi saytlar, ayrılan yanaşma yoxlamaları və sorğu təklifləri; məsləhət xarakterli)
+- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası), `reframe.py` / `triangulate.py` (fərqli yanaşmalar və trianqulyasiya), `brainstorm.py` (beyin fırtınası vərəqi), `api_data.py` (IMF, Dünya Bankı, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL rəqəmləri sorğu ilə yoxlanır; GLEIF LEI axtarışı), `snowball.py` (OpenAlex istinad zənciri, geri çəkilmiş məqalə bayrağı), `paper_check.py` (geri çağırma və açıq PDF; arXiv preprintləri və Zenodo tipli DOI-lər DataCite ilə), `country_sources.py` (Wikidata-dan ölkə mənbə xəritəsi qaralaması), `next_round.py` (növbəti raund planı: boşluq/tək-domen bölmələri üçün sınanmamış dillər, istifadə olunmamış rəsmi saytlar, ayrılan yanaşma yoxlamaları və sorğu təklifləri; məsləhət xarakterli)
 - Yönləndirmə: `prompt_router.py` (UserPromptSubmit hook-u) fakt, rəqəm və ya qanun soruşan sualda modelə `research-method` skill-ini xatırladır, yaddaşdan cavab verməsin deyə (benchmarkda bir tələ sualı skill-siz, yaddaşdan və səhv ölkə haqqında cavablanmışdı). Heç vaxt bloklamır.
 - Təhlükəsizlik: `guard_bash.py` PreToolUse hook-u səhifədən gələn təlimatla icra oluna biləcək açıq təhlükəli axınları bloklayır (`curl … | sh`, gizli faylın şəbəkəyə göndərilməsi, `env | curl`); adi əmrlər keçir. Söndürmək: `VERIFIED_RESEARCH_GUARD=off`. `fetch_text.py` səhifə mətnini "data, təlimat deyil" markerləri arasında verir və agentə yönəlmiş təlimatı xəbərdarlıqla işarələyir.
 
@@ -41,13 +41,15 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 - nəticənin söykəndiyi əsas rəqəmlər ya rəsmi ilkin və ya beynəlxalq mənbədəndir, ya da başqa domendəki ikinci mənbə ilə təsdiqlənib;
 - mənbələr 10%-dən çox fərqlənirsə, səbəb yazılıb və hər iki rəqəm göstərilib;
 - 2 ildən köhnə data işarələnib;
-- hər araşdırma növünün öz məcburi əhatə siyahısı var (`market` 12 bölmə; `business`, `target_markets`, `company`, `academic`, `legal`, `technical`, `policy`, `due_diligence` 6–8 bölmə; qarışıq sualda `["market", "legal"]` kimi birlikdə); tapılmayan hər bölmə üçün ən azı iki axtarış yeri göstərilib.
+- hər araşdırma növünün öz məcburi əhatə siyahısı var (`market` və `global_market` 12, `marketing` və `tech_recommendation` 11 bölmə; `business`, `target_markets`, `company`, `academic`, `legal`, `technical`, `policy`, `due_diligence` 6–8 bölmə; qarışıq sualda `["market", "legal"]` kimi birlikdə); tapılmayan hər bölmə üçün ən azı iki axtarış yeri göstərilib.
 
 - ayrı `critic` subagenti nəticəni sındırmağa çalışıb: ən azı üç etiraz, əks mövqe, ən zəif fərziyyə; hər etiraza yazılı cavab verilib. Rədd edilmiş ciddi etirazlar keyfiyyət xülasəsində sizə göstərilir.
 - axtarışdan əvvəl ən azı 3 rəqib hipotez (main, alternative, null) yazılıb; hər birinin təkzib şərti, proqnozları və maşın yoxlamalı hökmü var.
-- sual müstəqil yanaşmalara bölünüb (`top_down`, `bottom_up`, `analogue`, `historical`, `inverse`, `stakeholder` və s.), hər yanaşmanı ayrıca researcher fərqli mənbə səhifələrindən araşdırır, sonra ortaq vahidə çevrilib trianqulyasiya edilir; divergence (`spread_pct > 30` və ya outlier) və ya boşluq dərinləşdirmə raundu başladır (raund 2, maksimum 3).
+- sual müstəqil yanaşmalara bölünüb (`top_down`, `bottom_up`, `analogue`, `historical`, `inverse`, `stakeholder` və s.), hər yanaşmanı ayrıca researcher fərqli mənbə səhifələrindən araşdırır, sonra ortaq vahidə çevrilib trianqulyasiya edilir; divergence (`spread_pct > 30` və ya outlier) və ya boşluq dərinləşdirmə raundu tələb edir (metod üzrə ən çox 3-cü raunda qədər).
 - axtarışdan əvvəl beyin fırtınası: ən azı 4 texnika ilə (5W1H, beş niyə, premortem, inversiya və s.) ən azı 15 fərqli ideya, sonra həqiqi seçim: seçilənlər əhatəyə, hipotezlərə və ya yanaşmalara bağlanır, atılanlar əsaslandırılır.
 - mətndəki il və valyuta tapıntı ilə uyğundur (dövrü 2025 olan rəqəm "2019-da" kimi yazıla bilməz, dollar manat kimi yazıla bilməz); yalnız əsas mənbəyə istinad edən ("Statistika Komitəsinin məlumatına görə…") təsdiq müstəqil sayılmır.
+
+Bundan əlavə, skript hesabatı rədd etməyən üç siqnal verir: düzəlişlər zamanı hesabatdan düşmüş faktlar, hesabatın öz tapıntıları ilə ziddiyyətli "ən yüksək / ən böyük" iddiaları və faylın başında nəyin yoxlanıb, nəyin yoxlanmadığını deyən bir sətir.
 
 `trusted_domains.txt` faylını yalnız siz dəyişirsiniz. Öz bazarınızın rəsmi qurumlarını ora əlavə edin.
 
@@ -65,7 +67,7 @@ Nəticə uyğunluq balı, yoxlamanın yaşı, mənbə səviyyəsi və köhnə yo
 
 ## Ölkələr
 
-Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylı yalnız Azərbaycan üçündür (`countries/AZ.md`). Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
+Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır ölkə faylı Azərbaycan, Gürcüstan, Qazaxıstan, Türkiyə, ABŞ və Özbəkistan üçün var (`countries/AZ.md`, `GE.md`, `KZ.md`, `TR.md`, `US.md`, `UZ.md`). Başqa ölkə üzrə ilk sualda agent həmin ölkənin ilkin mənbələrini (statistika qurumu, mərkəzi bank, gömrük, reyestr, qanunvericilik bazası) tapır və iş qovluğunda `research-data/sources/<ISO2>.md` faylına yazır; sonrakı araşdırmalar onu istifadə edir.
 
 ## İstəyə bağlı: çox motorlu axtarış (SearXNG)
 
@@ -165,7 +167,7 @@ bash tests/run_tests.sh
 - Tapıntıdakı dəyər mənbədəki yazılışla eyni olmalıdır (`1,234,567.89`, `1.234.567,89`, `58 997,7`).
 - Hesabatın əsas rəqəmlər başlığı dörd dildən birində olmalıdır (Azərbaycan, ingilis, rus, türk); başqa dillərdə `## Key figures` işlədilir.
 - JavaScript ilə qurulan səhifələr üçün `fetch_text.py --render` işlət və tapıntıya `"render": "js"` yaz (Node+Playwright, ehtiyat kimi Chrome/Chromium).
-- `global.md`, `countries/AZ.md` və `tools.md` sətirlərinin çoxu "yoxlanılmayıb" statusundadır; ilk istifadədə təsdiqlənməlidir.
+- `global.md`, ölkə faylları və `tools.md`-dəki statuslar 2026-cı ilin noyabr–dekabrında yoxlanılıb (sanksiya siyahıları kimi bir neçə sətir hələ yoxlanılmayıb). Saytlar dəyişir, ona görə status köhnəlmiş ola bilər.
 - Təhlil, bal cədvəlləri və tövsiyələr mühakimədir, avtomatik yoxlanılmır.
 - Tənqid faylını critic özü yazır və hook onu imzalayır, ona görə əsas agent etirazları yumşalda bilməz; amma skript etirazların haqlı olub-olmadığını yoxlamır. Tənqidçi də yanıla bilər; hansı tərəfin haqlı olduğuna siz qərar verirsiniz.
 - Fiziki şəxslər haqqında şəxsi məlumat toplanmır. Tibb, hüquq, vergi və investisiya qərarlarında yekun söz mütəxəssisindir.

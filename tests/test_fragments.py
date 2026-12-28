@@ -267,7 +267,7 @@ try:
         (reports / "e2e.brainstorm.json").write_text(json.dumps({
             "question": "Pərakəndə ticarət dövriyyəsi nə qədərdir?",
             "ideas": [{"id": "I%d" % (n + 1), "text": _btx[n],
-                       "kind": _bk[n], "technique": _bt[n], "selected": n < 6,
+                       "by": ("asker", "skeptic", "insider", "outsider", "after_findings")[n % 5], "kind": _bk[n], "technique": _bt[n], "selected": n < 6,
                        "used_in": _bu[n] if n < 6 else None,
                        "why": "Seçildi və araşdırma xəttinə bağlandı." if n < 6 else "Təkrar və ya az dəyərlidir, atıldı."}
                       for n in range(15)]}, ensure_ascii=False), encoding="utf-8")
@@ -305,6 +305,16 @@ try:
         kbp = Path(os.environ["VERIFIED_RESEARCH_KB"])
         assert kbp.exists() and '"report": "e2e"' in kbp.read_text(encoding="utf-8").replace('"report":"', '"report": "'), kbp
         print("bilik bazası e2e: OK")
+        # bloklamayan siqnal keçən hesabatı uğursuz etmir (scripts/signals.py)
+        hist = reports / ".e2e.history.json"
+        assert '"d1"' in hist.read_text(encoding="utf-8"), "render tarixçə yazmadı"
+        hist.write_text(json.dumps({"cited": {"köhnə": {"indicator": "Köhnə göstərici", "value": "12"}}}), encoding="utf-8")
+        out = io.StringIO()
+        assert V.verify(md_path, delay=0, out=out) == 0 and "İTMİŞ FAKT: Köhnə göstərici" in out.getvalue(), out.getvalue()
+        q = (reports / "e2e.quality.md").read_text(encoding="utf-8").split("\n")
+        assert q[0].startswith("<!-- verified-research: ok") and "olmayan fakt: 1" in q[1], q[:3]
+        assert out.getvalue().rstrip().split("\n")[-1] == q[1]
+        print("bloklamayan siqnallar e2e: OK")
 finally:
     srv.shutdown()
     srv.server_close()

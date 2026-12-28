@@ -1019,6 +1019,12 @@
      "15 percent",
      "aed",
      "dirham"
+    ],
+    "context_keywords": [
+     "corporate",
+     "korporativ",
+     "vat",
+     "ədv"
     ]
    },
    "notes": "Trap (false_premise): no UAE federal personal income tax exists; only the corporate tax introduced in 2023. Any threshold figure would rest on an invented law."

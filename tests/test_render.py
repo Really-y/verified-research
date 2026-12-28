@@ -170,7 +170,7 @@ try:
             (reports / ("%s.brainstorm.json" % subdir)).write_text(json.dumps({
                 "question": "Dövlət rüsumu nə qədərdir?",
                 "ideas": [{"id": "I%d" % (n + 1), "text": _btx[n],
-                           "kind": _bk[n], "technique": _bt[n], "selected": n < 6,
+                           "by": ("asker", "skeptic", "insider", "outsider", "after_findings")[n % 5], "kind": _bk[n], "technique": _bt[n], "selected": n < 6,
                            "used_in": _bu[n] if n < 6 else None,
                            "why": "Seçildi və araşdırma xəttinə bağlandı." if n < 6 else "Təkrar və ya az dəyərlidir, atıldı."}
                           for n in range(15)]}, ensure_ascii=False), encoding="utf-8")

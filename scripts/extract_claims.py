@@ -589,7 +589,9 @@ def extract_claims(src_text, findings, snap_dir=None):
 
 
 def claims_document(src_text, findings, snap_dir=None):
-    return {"claims": extract_claims(src_text, findings, snap_dir=snap_dir)}
+    import verdicts
+    claims = extract_claims(src_text, findings, snap_dir=snap_dir)
+    return {"batch": verdicts.batch_of(claims), "claims": claims}
 
 
 def main():

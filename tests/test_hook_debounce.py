@@ -27,7 +27,7 @@ def fake_verify(p, delay=1.0, out=None):
         out.write("✘ SİTAT TAPILMADI: sınaq xətası\nNəticə: 0/1 fakt təsdiqləndi, 1 problem. YOXLAMA UĞURSUZ\n")
         return 1
     V.LAST_PROBLEMS[:] = []
-    out.write("Nəticə: 1/1 fakt təsdiqləndi, 0 problem.\nYOXLAMA KEÇDİ\n")
+    out.write("  ✔ TƏSDİQLƏNDİ\n%sNəticə: 1/1 fakt təsdiqləndi, 0 problem.\nYOXLAMA KEÇDİ\nNƏ YOXLANIB: 1/1\n" % FAIL.get("warn", ""))
     return 0
 
 
@@ -142,6 +142,16 @@ with tempfile.TemporaryDirectory() as td:
     (rep / ".verify.factcheck.json.receipt").write_text("x", encoding="utf-8")
     run_hook(write_event(other))
     assert len(CALLS) == before + 2, ("qəbz dəyişikliyi keşi yeniləmədi", CALLS)
+
+    # 8) keçən hesabatın bloklamayan siqnalı ilk yoxlamada agentə çatır; siqnal yoxdursa hook susur
+    before = len(CALLS)
+    other.write_text("# Verify hesabatı 2\n", encoding="utf-8")
+    assert run_hook(write_event(other)) == (0, "", "") and len(CALLS) == before + 1
+    FAIL["warn"] = "  ⚠ İTMİŞ FAKT: X\n"
+    other.write_text("# Verify hesabatı 3\n", encoding="utf-8")
+    rc, out, err = run_hook(write_event(other))
+    ctx = json.loads(out)["hookSpecificOutput"]["additionalContext"]
+    assert rc == 0 and len(CALLS) == before + 2 and "İTMİŞ FAKT" in ctx and "NƏ YOXLANIB" in ctx and "✔" not in ctx, (rc, out, err)
 
 H.verify = ORIG_VERIFY
 print("hook debounce: OK")

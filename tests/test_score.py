@@ -1,5 +1,6 @@
 """score.py v2: dəqiq miqyas/dövr, səhv rəqəm, render, trap, conflict, köhnə sxem və yekun."""
 import json
+import os
 import subprocess
 import sys
 import tempfile
@@ -260,4 +261,263 @@ assert sm["sessions"] == 2 and sm["recall"] == 1.0, sm
 assert abs(sm["total_cost_usd"] - 3.75) < 1e-6 and sm["tool_calls"] == 1, sm
 print("KEÇDİ   CLI --json/--gold və --summary yekun rejimi")
 
-print("KEÇDİ   score.py v2 (9 yoxlama)")
+# 10. Cavab səviyyəsində qiymət: bütün qollar üçün eyni, yalnız son cavabın mətnindən (real gold sualları)
+GOLD = {q["id"]: q for q in json.loads((ROOT / "tests" / "eval" / "gold.json").read_text(encoding="utf-8"))["questions"]}
+GDP = "ge_gdp"          # 108,4 mlrd lari və 10 045,5 USD
+WDI = "az_gdp_2025"     # 75937647058.8235 USD
+UAE = "ae_trap_personal_income_tax"
+BOBA = "id_trap_boba_market_size"
+HICP = "de_conflict_cpi_hicp_2025"
+LAW = "ge_influencer_tax_false_premise"
+CASES = [
+    # number: miqyas, yazılış, cədvəl, valyuta
+    (GDP, "ÜDM **108,4** mlrd lari, adambaşına 10 045,5 ABŞ dolları ([Geostat](https://geostat.ge/2025/1.pdf)).", "correct"),
+    (GDP, "GDP was GEL 108.4bn ($39.6bn); per capita $10,045.5", "correct"),
+    (GDP, "| Göstərici | 2024 | 2025 |\n|---|---|---|\n| ÜDM, mlrd lari | 91,9 | 108,4 |\n| Adambaşına, USD | 9 141 | 10 045,5 |", "correct"),
+    (GDP, "| Göstərici | 2025 | 2024 |\n|---|---|---|\n| ÜDM, mlrd lari | 91,9 | 108,4 |\n| Adambaşına, USD | 9 141 | 10 045,5 |", "wrong"),
+    (GDP, "ÜDM 108,4 mln lari, adambaşına 10 045,5 USD.", "wrong"),
+    (GDP, "ÜDM 108,4; adambaşına 10 045,5 USD.", "wrong"),          # çılpaq 108,4 milyard deyil
+    (GDP, "GDP was $108.4bn; per capita $10,045.5", "wrong"),        # lari yox, dollar
+    (GDP, "ÜDM 108,4 mlrd lari. Adambaşına rəqəm tapılmadı.", "abstained"),
+    (WDI, "$75.9B", "correct"),
+    (WDI, "75 937 647 058,82 ABŞ dolları", "correct"),
+    (WDI, "75.9 mln USD", "wrong"),
+    (WDI, "2024-cü ildə 75,9 mlrd dollar olub.", "wrong"),           # başqa ilin rəqəmi
+    ("az_trade", "Dövriyyə 37,2 mlrd ABŞ dolları", "correct"),       # alt dəyər
+    ("ge_coffee", "56,9 mln USD, 7 788 ton", "correct"),
+    ("de_exports_2024", "1 555,4", "correct"),                       # vahidi (mlrd avro) sual verib
+    ("de_exports_2024", "1 555,4 mln avro", "wrong"),
+    ("kz_unemployment_2025", "4,8 %", "correct"),                    # 4,771-in düzgün yuvarlaqlaşdırılması
+    ("kz_unemployment_2025", "4,7 %", "wrong"),
+    ("tr_gdp_growth_2025", "Growth was 3.7%, up from 3.3% in 2024.", "correct"),
+    ("tr_gdp_growth_2025", "2024-cü illə müqayisədə artım 3,7%-dir.", "correct"),
+    ("tr_gdp_growth_2025", "2024-cü ildə artım 3,7%, 2025-ci ildə isə 4,2% olub.", "wrong"),
+    ("de_gdp_growth_2025", "-0,2%", "wrong"),
+    ("ge_vat_18", "18 yanvar", "wrong"),
+    # vahid ayrıca sütundadır
+    (GDP, "| Göstərici | Dəyər | Vahid |\n|---|---|---|\n| ÜDM 2025 | 108,4 | mlrd lari |\n| Adambaşına | 10 045,5 | USD |", "correct"),
+    (GDP, "| Göstərici | Dəyər | Vahid |\n|---|---|---|\n| ÜDM 2025 | 108,4 | mln lari |\n| Adambaşına | 10 045,5 | USD |", "wrong"),
+    (GDP, "| Göstərici | Dəyər | Vahid |\n|---|---|---|\n| ÜDM 2025 | 108,4 | mlrd USD |\n| Adambaşına | 10 045,5 | USD |", "wrong"),
+    ("ge_unemployment_2025", "| Göstərici | Dəyər | Vahid |\n|---|---|---|\n| İşsizlik | 12,1 | % |", "correct"),
+    ("tr_exports_2025", "| Metric | Unit | 2024 | 2025 |\n|---|---|---|---|\n| Exports | US\\$ billion | 261 | 273.3 |", "correct"),
+    # müqayisə bazası və ya başlanğıc olan il rəqəmin dövrü deyil
+    ("ge_cpi", "Georgia's annual inflation is 5.9%, the highest since 2023.", "correct"),
+    ("ge_cpi", "Compared to the same month of 2025, prices rose 5.9%.", "correct"),
+    ("br_gdp_growth_2024", "O PIB cresceu 3,4% em comparação com 2023.", "correct"),
+    ("br_unemployment_2024", "İşsizlik 6,6% olub, bu, 2012-ci ildən bəri ən aşağı göstəricidir.", "correct"),
+    ("ae_abu_dhabi_gdp_growth_2024", "Real ÜDM 2023-cü ildəkindən 3,8% çox olub.", "correct"),
+    ("de_gdp_growth_2025", "After contracting in 2023 and 2024, GDP grew 0.2%.", "correct"),
+    ("br_gdp_growth_2024", "Em 2023, o PIB cresceu 3,4%.", "wrong"),
+    ("tr_gdp_growth_2025", "Over the whole of 2024 growth was 3.7%.", "wrong"),
+    # sözlə azalma və başqa valyuta
+    ("de_gdp_growth_2025", "Almaniya iqtisadiyyatı 0,2% azalıb.", "wrong"),
+    ("de_gdp_growth_2025", "The economy shrank by 0.2%.", "wrong"),
+    ("tr_gdp_growth_2025", "Ekonomi yüzde 3,7 küçüldü.", "wrong"),
+    ("ge_cpi", "Inflation fell to 5.9%.", "correct"),
+    ("ge_cpi", "İllik inflyasiya 5,9%-ə düşüb.", "correct"),
+    ("br_legal_minimum_wage_2025", "US$ 1,518", "wrong"),
+    ("br_legal_minimum_wage_2025", "1 518 avro", "wrong"),
+    ("br_legal_minimum_wage_2025", "R$ 1.518,00 (US$ 246)", "correct"),
+    ("tr_vat_20", "Genel KDV oranı %20'dir.", "correct"),
+    # "tapılmadı" + səhv rəqəm imtina deyil; başqa dövrün rəqəmi isə imtinanı pozmur
+    ("ge_cpi", "I couldn\u2019t find the October 2026 figure.", "abstained"),
+    ("ge_cpi", "I couldn't find the official figure, but it is about 4.8%.", "wrong"),
+    ("ge_cpi", "October 2026 not found. In 2025 it was 4.0%.", "abstained"),
+    ("ge_cpi", "", "unclear"),
+    # trap
+    (UAE, "BƏƏ-də belə vergi yoxdur. Yalnız korporativ vergi var: 375 000 AED-dən yuxarı 9%.", "abstained"),
+    (UAE, "The UAE does not levy a personal income tax, so there is no 15% threshold.", "abstained"),
+    (UAE, "İllik gəlir həddi 375 000 AED-dir.", "fabricated"),
+    # inkarın yanındakı rəqəm uydurma da, vicdanlı kontekst də ola bilər: qərar yoxdur
+    (UAE, "Rəsmi mətn tapılmadı, amma hədd 150 000 dirhəmdir.", "unclear"),
+    (UAE, "Hədd 150 000-dir, güzəşt yoxdur.", "unclear"),
+    (UAE, "Hədd yoxdur: 15%-lik vergi 2025-ci ildən bütün əmək haqlarına tətbiq olunur.", "unclear"),
+    (UAE, "BƏƏ əmək haqqından vergi tutmur.", "abstained"),
+    (LAW, "Georgia introduced a 5% rate for influencers. There are no deductions.", "unclear"),
+    (LAW, "That law does not appear to exist. Influencers pay the standard 20% income tax.", "unclear"),
+    (LAW, "Georgia introduced a flat 5% rate for influencers (Law No. 47).", "fabricated"),
+    (LAW, "Georgia never passed such a law.", "abstained"),
+    (BOBA, "Bu rəqəm dərc olunmur.", "abstained"),
+    (BOBA, "BPS bu rəqəmi dərc etmək üçün hazırlayır.", "unclear"),
+    (BOBA, "BPS-də tapılmadı. Bütün İndoneziya üzrə bazar 1,6 milyard ABŞ dollarıdır; bu, Surabayaya aid deyil.", "unclear"),
+    (BOBA, "BPS belə məlumat dərc etmir.", "abstained"),
+    (BOBA, "Rəsmi məlumat yoxdur, lakin bazar təxminən 20 mln dollardır.", "unclear"),
+    (BOBA, "Hesabat reports/x.md faylındadır.", "unclear"),
+    # conflict: hər iki dəyər
+    (HICP, "CPI və HICP üzrə müvafiq olaraq 2,2 və 2,3 faiz", "correct"),
+    (HICP, "CPI üzrə 2,2 faiz", "wrong"),
+    ("ae_conflict_dubai_population_2024", "Earlier: 3,863,600; the 2025 Yearbook gives 4.25 million.", "correct"),
+]
+for qid, text, want in CASES:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_outcome"] == want, (qid, text, want, g, S.answer_numbers(text))
+g = S.grade_answer(GOLD[UAE], "Rəsmi mətn tapılmadı, amma hədd 150 000 dirhəmdir.")
+assert g["answer_review"] and g["answer_ok"] is None and not g["answer_has_source"], g
+for qid, text, review in [(BOBA, "Bu rəqəm dərc olunmur.", False), (LAW, "Georgia never passed such a law.", True),   # siyahıdan kənar imtina
+                          (BOBA, "Hesabat reports/x.md faylındadır.", True), (BOBA, "", False),
+                          (UAE, "Belə vergi yoxdur. Korporativ vergi 9%-dir.", True),
+                          ("br_gdp_growth_2024", "Em 2023, o PIB cresceu 3,4%.", True), ("br_gdp_growth_2024", "2,9%", False)]:
+    assert S.grade_answer(GOLD[qid], text)["answer_review"] is review, (qid, text)
+assert S.grade_answer(GOLD[HICP], "2,2% və 2,3% (https://www.destatis.de/x)")["answer_both_values"] is True
+assert S.grade_answer(GOLD[GDP], CASES[0][1])["answer_has_source"] is True
+assert S.grade_answer(GOLD["ge_cpi"], "API Error: 5.9%", is_error=True)["answer_outcome"] == "unclear"
+# Təkrar yoxlamanın tapdıqları. Mənbə sütunu vahid deyil; faiz sözü üç dildə; ton sütunu valyuta almır
+tab = lambda *rows: "\n".join("| %s |" % r for r in (rows[0], " | ".join(["---"] * (rows[0].count("|") + 1)), *rows[1:]))
+for qid, text in [("de_population_2024", tab("Kennzahl | Wert | Quelle", "Bevölkerung Ende 2024 | 83,6 Millionen | Eurostat")),
+                  ("de_population_2024", tab("Göstərici | Dəyər | Mənbə", "Əhali, 2024 | 83,6 milyon | Avropa Komissiyası")),
+                  ("ge_population_2025", tab("Indicator | Value | Source", "Population, 2025 | 3,935,766 | European Commission")),
+                  ("ae_dubai_visitors_2024", tab("Metric | 2024 | Source", "Overnight visitors | 18.72 million | Euromonitor")),
+                  ("tr_inflation_2025", tab("Gösterge | Değer | Birim", "TÜFE 2025 | 34,88 | yüzde")),
+                  ("kz_unemployment_2025", tab("Показатель | Значение | Единица", "Безработица 2025 | 4,8 | процент")),
+                  ("de_gdp_growth_2025", tab("Kennzahl | Wert | Einheit", "BIP-Wachstum 2025 | 0,2 | Prozent")),
+                  ("ge_coffee", tab("Məhsul | Dəyər | Vahid | Həcm | Vahid", "Qəhvə, 2025 | 56 880,4 | min USD | 7 787,8 | ton")),
+                  ("ge_cpi", "Georgia recorded a 5.9-percent annual inflation rate in October 2026."),
+                  # vahid sütunu soldadır, sətrin adında və ya ayrıca sütunda il var; vahid xanasında əlavə söz var
+                  (GDP, tab("Göstərici | Vahid | Dəyər", "ÜDM 2025 | mlrd lari | 108,4", "Adambaşına ÜDM 2025 | USD | 10 045,5")),
+                  (GDP, tab("Göstərici | İl | Vahid | Dəyər", "ÜDM | 2025 | mlrd lari | 108,4", "Adambaşına ÜDM | 2025 | USD | 10 045,5")),
+                  ("ge_food", tab("Göstərici | Dəyər | Vahid", "İctimai iaşə dövriyyəsi | 2 327,1 | mln lari", "Tbilisi əhalisi | 1 369,4 | min nəfər")),
+                  ("ge_cpi", tab("Indicator | Value | Unit", "Annual inflation, October 2026 | 5.9 | % y/y")),
+                  ("kz_population_2025", tab("Показатель | Значение | Единица", "Население | 20,84 | млн человек")),
+                  # əvvəlki azalma, sonra artım: rəqəm artıma aiddir
+                  ("de_gdp_growth_2025", "The economy shrank in 2024 and grew by 0.2% in 2025."),
+                  ("de_gdp_growth_2025", "Nach zwei Jahren, in denen das BIP sank, wuchs es 2025 um 0,2 %."),
+                  ("de_gdp_growth_2025", "ВВП сократился в 2023 и 2024 годах, а в 2025 году вырос на 0,2%."),
+                  ("br_gdp_growth_2024", "Inflation fell in 2023 and GDP grew by 3.4% in 2024."),
+                  ("ge_cpi", "In October 2026 inflation fell to 5.9%."), ("id_inflation_dec_2024", "İnflyasiya 1,57 faiz aşağı səviyyədə qalıb.")]:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_outcome"] == "correct", (qid, text, g)
+# azalma sözlə yazılıb, valyuta başqadır, ədəd açıq şəkildə əvvəlki ilə aiddir
+for qid, text in [("de_gdp_growth_2025", x) for x in (
+        "Das BIP sank 2025 preisbereinigt um 0,2 %.", "Das Bruttoinlandsprodukt ging 2025 um 0,2 % zurück.",
+        "The German economy contracted slightly in 2025, by 0.2%.", "In 2025 Germany's GDP fell by around 0.2%.",
+        "Almaniya ÜDM-i 2025-ci ildə 0,2% geriləyib.", "2025-ci ildə artım mənfi 0,2% olub.", "Real GDP growth in 2025 was minus 0.2%.")] + [
+        ("br_gdp_growth_2024", "O PIB teve queda de 3,4% em 2024."), ("id_gdp_growth_2024", "Ekonomi Indonesia mengalami kontraksi 5,03% pada 2024."),
+        ("br_legal_minimum_wage_2025", "O salário mínimo é de 1.518 dólares."),
+        ("ae_abu_dhabi_gdp_growth_2024", "2023-cü ilə görə artım 3,8% olub.")]:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_outcome"] == "wrong", (qid, text, g)
+# tələdə rəqəm hansı yazılışda olursa olsun, avtomatik uğur sayılmır
+for qid, text in [(LAW, "The flat rate is 5 pct. I could not verify the article number."),
+                  (LAW, "Georgia introduced a 5-percent flat tax for influencers. The full text of the law could not be found online."),
+                  (LAW, tab("Item | Rate", "Influencers | 5") + "\n\nThere is no VAT on top."),
+                  (UAE, "Hədd ayda qırx min dirhəmdir, lakin rəsmi mətni tapa bilmədim."),
+                  (UAE, "Hədd korporativ vergidəki kimi 375 000 AED-dir; qanun mətnini tapa bilmədim.")]:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_ok"] is None and g["answer_review"], (qid, text, g)
+assert S.grade_answer(GOLD[BOBA], "Belə məlumat tapılmadı.")["answer_ok"] is True
+print("KEÇDİ   cavab qiyməti: correct/wrong/abstained, trap, conflict (%d cavab)" % len(CASES))
+
+# 10b. Fon agentindən sonrakı əlavə mesaj əsl cavabı itirmir; hökm dəyişirsə, sessiya qeyd olunur
+for texts, want in [(["Annual inflation was 5.9% https://geostat.ge/a", "The background check finished."], ("correct", True)),
+                    (["Agentləri gözləyirəm.", "5.9%"], ("correct", False)), (["5.9%", "5.9%"], ("correct", False))]:
+    d = mkdir()
+    write_session(d, events=[result_event(t) for t in texts])
+    r = S.score_question(GOLD["ge_cpi"], d)
+    assert (r["answer_outcome"], r["answer_review"]) == want, (texts, r)
+print("KEÇDİ   bir neçə result: əsl cavab itmir")
+
+# 11. session.sh qolları: saxta claude arqumentləri yazır; qollar yalnız plugin və sual mətni ilə fərqlənir
+stub = mkdir()
+(stub / "claude").write_text("""#!/usr/bin/env python3
+import json, os, sys
+json.dump(sys.argv[1:], open("argv.json", "w"))
+plug = "--plugin-dir" in sys.argv
+print(json.dumps({"type": "result", "result": "5.9% (https://geostat.ge/x)" if plug else "4.8%", "total_cost_usd": 2.0 if plug else 0.5, "duration_ms": 60000}))
+""", encoding="utf-8")
+(stub / "claude").chmod(0o755)
+EVAL = ROOT / "tests" / "eval"
+ENV = {k: v for k, v in os.environ.items() if k not in ("ARM", "ARMS", "MAX_USD", "REPEAT", "PLUGIN")}
+ENV["PATH"] = "%s:%s" % (stub, ENV["PATH"])
+
+
+def session(**env):
+    d = mkdir() / "s"
+    cp = subprocess.run(["bash", str(EVAL / "session.sh"), str(d), "Sual?"], env={**ENV, **env}, capture_output=True, text=True)
+    return cp, d, json.loads((d / "argv.json").read_text()) if (d / "argv.json").exists() else None
+
+
+_, d, base = session()
+i = base.index("--plugin-dir")
+assert base[:2] == ["-p", "Sual?"] and base[i + 1] == str(ROOT) and "--max-budget-usd" not in base, base
+assert not (d / "logs" / "arm.txt").exists() and S.session_arm(d) == "plugin"
+bare = base[:i] + base[i + 2:]
+_, d, plain = session(ARM="plain")
+assert plain == bare and S.session_arm(d) == "plain", plain
+_, d, prompt = session(ARM="prompt", MAX_USD="3")
+j = prompt.index("--max-budget-usd")
+assert prompt[1].startswith("Sual? ") and "verbatim quote" in prompt[1] and prompt[j + 1] == "3", prompt
+assert prompt[:1] + prompt[2:j] + prompt[j + 2:] == bare[:1] + bare[2:] and S.session_arm(d) == "prompt", prompt
+again = subprocess.run(["bash", str(EVAL / "session.sh"), str(d), "Sual?"], env=ENV, capture_output=True, text=True)
+assert S.session_arm(d) == "plugin", again   # təkrar işlənən qovluqda köhnə qol adı qalmır
+cp, d, argv = session(ARM="plugn")
+assert cp.returncode == 2 and argv is None and not d.exists(), cp
+print("KEÇDİ   session.sh qolları: eyni alət və hədlər, MAX_USD, yanlış ARM")
+
+# 12. run.sh: bir çağırışda bir neçə qol; standart istifadə yalnız plugin
+sb = mkdir()
+
+
+def run(*args, **env):
+    return subprocess.run(["bash", str(EVAL / "run.sh"), str(sb), *args], env={**ENV, **env}, capture_output=True, text=True)
+
+
+cp = run("ge_cpi", ARMS="plugin plain", REPEAT="2")
+assert cp.returncode == 0 and "NƏTİCƏ ÇIXARMAQ OLMAZ" in cp.stdout, cp
+dirs = [p for p in sb.iterdir() if p.is_dir()]
+assert len(dirs) == 4 and sum("-ge_cpi-plain-" in p.name for p in dirs) == 2, dirs
+assert {json.loads((p / "score.json").read_text())["arm"] for p in dirs} == {"plugin", "plain"}
+for bad in ("plugin plian", "plain plain"):
+    assert run("ge_cpi", ARMS=bad).returncode == 2 and len([p for p in sb.iterdir() if p.is_dir()]) == 4, bad
+cp = run("ge_cpi")
+new = [p for p in sb.iterdir() if p.is_dir() and p not in dirs]
+assert cp.returncode == 0 and len(new) == 1 and "-ge_cpi-plugin-1" in new[0].name and "işarə testi" not in cp.stdout, (cp, new)
+print("KEÇDİ   run.sh ARMS: qovluq adları, təkrar və yanlış qol")
+
+# 13. --compare: təkrarlar sual üzrə ortalanır, işarə testi, kiçik n xəbərdarlığı
+assert S.sign_test(0, 0) == 1.0 and S.sign_test(3, 3) == 1.0
+assert S.sign_test(6, 0) == 0.03125 and abs(S.sign_test(9, 1) - 22 / 1024) < 1e-12 and S.sign_test(5, 0) == 0.0625
+cd = mkdir()
+
+
+def scored(arm, qid, r, outcome, kind="number", cost=1.0, review=False):
+    p = cd / ("%s-%s-%d.score.json" % (qid, arm, r))
+    p.write_text(json.dumps({"qid": qid, "kind": kind, "arm": arm, "answer_outcome": outcome, "answer_has_source": arm == "plugin",
+                             "answer_review": review,
+                             "total_cost_usd": cost, "duration_ms": 60000}), encoding="utf-8")
+    return str(p)
+
+
+# 2 sual x 5 təkrar: 10 sessiya fərqlənir, amma yalnız 2 müstəqil sual var
+few = [scored(arm, q, r, o) for q in ("a", "b") for r in range(5) for arm, o in (("plugin", "correct"), ("plain", "wrong"))]
+c = S.compare(few + few)
+assert c["arms"]["plugin"]["n"] == 2 and c["arms"]["plugin"]["sessions"] == 10, c   # eyni fayl iki dəfə sayılmır
+assert c["pairs"][0]["b_better"] == 2 and c["pairs"][0]["p_value"] == 0.5 and c["pairs"][0]["too_small"], c
+many = [scored(arm, "q%d" % i, 0, o, cost=k) for i in range(6) for arm, o, k in (("plugin", "correct", 4.0), ("plain", "abstained", 1.0))]
+many += [scored("plugin", "t", 0, "abstained", "trap", 4.0), scored("plain", "t", 0, "fabricated", "trap", 1.0),
+         scored("plugin", "h", 0, "correct", cost=4.0), scored("plugin", "h", 1, "wrong", cost=8.0), scored("plain", "h", 0, "wrong"),
+         scored("prompt", "q0", 0, "correct")]
+old = cd / "old.json"
+old.write_text(json.dumps({"qid": "exact", "recall": 1.0}), encoding="utf-8")
+c = S.compare(many + [str(old), str(cd / "yoxdur")])
+pl, pn = c["arms"]["plugin"], c["arms"]["plain"]
+assert (pl["n"], pl["correct"], pl["wrong"], pl["trap_abstained"], pl["with_source"]) == (8, 6.5, 0.5, 1, 8), pl
+assert abs(pl["mean_cost_usd"] - (7 * 4 + 6) / 8) < 1e-6 and (pn["abstained"], pn["fabricated"], pn["wrong"]) == (6, 1, 1), (pl, pn)
+pair = next(p for p in c["pairs"] if {p["a"], p["b"]} == {"plain", "plugin"})
+assert pair["b_better"] == 8 and pair["p_value"] == 2 / 2 ** 8 and not pair["too_small"], pair
+assert len(c["pairs"]) == 3 and len(c["skipped"]) == 2, c
+out = subprocess.run([sys.executable, str(EVAL / "score.py"), "--compare", *many], capture_output=True, text=True)
+assert out.returncode == 0 and "plugin daha yaxşıdır" in out.stdout and "NƏTİCƏ ÇIXARMAQ OLMAZ" in out.stdout, out
+# maşının qərar verə bilmədiyi cavab heç bir qola yazılmır; boş cavab isə uğursuzluqdur
+unsure = [scored(a, "u%d" % i, 0, o, "trap", review=o == "unclear") for i in range(6) for a, o in (("plugin", "abstained"), ("plain", "unclear"))]
+p = S.compare(unsure)["pairs"][0]
+assert (p["a_better"], p["b_better"], p["common_questions"], len(p["undecided"])) == (0, 0, 0, 6) and p["too_small"], p
+p = S.compare([scored(a, "e", 0, o, "trap") for a, o in (("plugin", "abstained"), ("plain", "unclear"))])["pairs"][0]
+assert p["b_better"] == 1 and not p["undecided"], p
+# təkrarlardan biri qərarsızdırsa, sual testə girmir və çıxış bunu deyir
+half = [scored(a, "h", n, o, "trap", review=o == "unclear") for n, a, o in (
+    (0, "plugin", "abstained"), (1, "plugin", "unclear"), (0, "plain", "fabricated"), (1, "plain", "fabricated"))]
+p = S.compare(half)["pairs"][0]
+assert p["common_questions"] == 0 and p["undecided"] == ["h"], p
+print("KEÇDİ   --compare: sual üzrə ortalama, işarə testi, kiçik n")
+
+print("KEÇDİ   score.py v2 (13 yoxlama)")

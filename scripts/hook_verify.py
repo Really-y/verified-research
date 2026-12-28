@@ -12,6 +12,7 @@ import sys
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+import verdicts  # noqa: E402
 import verify_report  # noqa: E402
 from verify_report import verify  # noqa: E402
 
@@ -166,6 +167,9 @@ def guard_factcheck(data):
         if str(data.get("agent_type") or "").split(":")[-1] == "critic":
             verify_report.critique_receipt(Path(fp))
         return 0
+    for suffix, agent in verdicts.PARTS.items():
+        if low.endswith(suffix) and Path(fp).exists():
+            return merge_verdicts(Path(fp), agent, str(data.get("agent_type") or "").split(":")[-1])
     for suffix, agent, receipt_fn in SIGNED_FILES:
         if not low.endswith(suffix) or not Path(fp).exists():
             continue
@@ -176,6 +180,27 @@ def guard_factcheck(data):
         sys.stderr.write("verified-research: %s %s subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
                          "Faylı özün yazma; verified-research:%s-i çağır.\n" % (Path(fp).name, agent, agent))
         return 2
+    return 0
+
+
+def merge_verdicts(part, agent, writer):
+    """Agentin qısa hökm faylını tam fayla birləşdirib imzalayır; başqasının yazdığı hissə silinir, əvvəlki imzalı fayl qalır."""
+    if writer != agent:
+        part.unlink(missing_ok=True)
+        sys.stderr.write("verified-research: %s yalnız %s subagenti yaza bilər; silindi. verified-research:%s-i çağır.\n"
+                         % (part.name, agent, agent))
+        return 2
+    try:
+        full, missing = verdicts.merge_part(part)
+    except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
+        sys.stderr.write("verified-research: %s qəbul edilmədi: %s. Düzəldib yenidən yaz.\n" % (part.name, e))
+        return 2
+    (verify_report.factcheck_receipt if agent == "fact-checker" else verify_report.attribution_receipt)(full)
+    if missing:
+        sys.stderr.write("verified-research: hökmlər %s faylına yazıldı, amma bunların hökmü yoxdur: %s. Faylı onlarla birlikdə "
+                         "yenidən yaz.\n" % (full.name, ", ".join(missing)))
+        return 2
+    part.unlink(missing_ok=True)
     return 0
 
 
@@ -206,8 +231,8 @@ def find_targets(data):
 
 
 def failures_only(out):
-    """Xərc: təsdiqlənən sətirlər hər dəfə kontekstə yenidən yazılırdı (6–13 KB/cəhd). Yalnız problemləri və nəticəni saxla."""
-    keep = [l for l in out.splitlines() if "✘" in l or l.startswith(("Nəticə:", "YOXLAMA"))]
+    """Xərc: təsdiqlənən sətirlər hər dəfə kontekstə yenidən yazılırdı (6–13 KB/cəhd). Yalnız problemləri, xəbərdarlıqları və nəticəni saxla."""
+    keep = [l for l in out.splitlines() if "✘" in l or "⚠" in l or l.startswith(("Nəticə:", "YOXLAMA", "NƏ YOXLANIB"))]
     return "\n".join(keep) if keep else out
 
 
@@ -257,6 +282,14 @@ def save_state(p, ok, summary):
         pass
 
 
+def pass_context(text, skips):
+    """Keçən hesabatın mətnini agentə çatdırır; bir neçə hesabat olanda main() hamısını bir çıxışda verir."""
+    if skips is not None:
+        skips.append(text)
+    else:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}, ensure_ascii=False))
+
+
 def check_one(p, skips=None):
     cached = load_state(p)
     if cached and cached.get("hash") == report_state_hash(p):
@@ -266,11 +299,7 @@ def check_one(p, skips=None):
             sys.stderr.write("verified-research: %s dəyişməyib, əvvəlki yoxlamanın nəticəsi qüvvədədir "
                              "(cəhd sayılmadı):\n%s\n" % (p.name, summary))
             return 2
-        if skips is not None:
-            skips.append(summary)
-        else:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": summary}},
-                             ensure_ascii=False))
+        pass_context(summary, skips)
         return 0
     buf = io.StringIO()
     try:
@@ -282,7 +311,10 @@ def check_one(p, skips=None):
     counter = p.with_name("." + p.stem + ".attempts")
     if rc == 0:
         counter.unlink(missing_ok=True)
-        save_state(p, True, failures_only(buf.getvalue()))
+        msg = failures_only(buf.getvalue())
+        save_state(p, True, msg)
+        if "⚠" in msg:   # keçən hesabatın bloklamayan siqnallarını agent başqa yerdə görmür
+            pass_context(msg, skips)
         return 0
     if verify_report.stage_only(verify_report.LAST_PROBLEMS):
         # Qaralama: rəqəmlər qaydasındadır, yalnız tənqid mərhələsi qalıb. Cəhd sayılmır.

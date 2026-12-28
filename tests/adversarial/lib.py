@@ -333,7 +333,8 @@ def minimal_brainstorm(hyp_ids=("H1", "H2", "H3"), angle_ids=("A1", "A2", "A3"),
         "question": question,
         "ideas": [
             {"id": "I%d" % (n + 1), "text": text, "kind": kind, "technique": technique,
-             "selected": selected, "used_in": used_in, "why": why}
+             "selected": selected, "used_in": used_in, "why": why,
+             "by": ("asker", "skeptic", "insider", "outsider", "after_findings")[n % 5]}
             for n, (kind, technique, selected, used_in, text, why) in enumerate(specs)
         ],
     }

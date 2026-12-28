@@ -2461,6 +2461,21 @@ def receipt_ok(fc):
         return False
 
 
+def fc_problem(f, x):
+    """Əsas tapıntı f üçün x hökmünün problemi: (növ, təfərrüat); hökm qüvvədədirsə None."""
+    if x is None:
+        return "yoxdur", ""
+    norm = lambda k, v: norm_text(str(strip_text_fragment(v or "") if k == "source_url" else v or ""))
+    diff = [k for k in FC_BIND if norm(k, x.get(k)) != norm(k, f.get(k))]
+    if diff:
+        return "köhnə", ", ".join(diff)
+    if _str(x.get("verdict")) != "confirmed":
+        return "hökm", "\"%s\": %s" % (x.get("verdict"), str(x.get("note") or "")[:150])
+    checks = x.get("checks") if isinstance(x.get("checks"), dict) else {}
+    miss = [k for k in FC_CHECKS if checks.get(k) not in ((True,) if k in ("indicator", "period") else (True, "n/a"))]
+    return ("natamam", ", ".join(miss)) if miss else None
+
+
 def check_factcheck(R, stem, findings):
     """Müstəqil Fable tənqidi (memarlıq #1): mənanı (göstərici, dövr, vahid, ölkə) yalnız fact-checker yoxlayır, amma
     o heç bir iz qoymurdu və skript onun işlədiyini bilmirdi. İndi hər əsas fakt üçün <ad>.factcheck.json-da hökm tələb olunur.
@@ -2485,28 +2500,24 @@ def check_factcheck(R, stem, findings):
         return 0, len(keyf)
     items = data.get("checked") if isinstance(data, dict) else data
     by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
-    _bind = lambda k, v: norm_text(str(strip_text_fragment(v or "") if k == "source_url" else v or ""))
     ok = 0
     for f in keyf:
         fid, lab = str(f.get("id") or ""), f.get("indicator", "?")
-        x = by.get(fid) if fid else None
         if not fid:
             R.bad("ƏSAS TAPINTININ id-si YOXDUR: %s (fakt yoxlaması id ilə bağlanır)" % lab)
-        elif x is None:
+            continue
+        kind, why = fc_problem(f, by.get(fid)) or ("", "")
+        if kind == "yoxdur":
             R.bad("FAKT YOXLANMAYIB: %s (id \"%s\" factcheck.json-da yoxdur)" % (lab, fid))
-        elif [k for k in FC_BIND if _bind(k, x.get(k)) != _bind(k, f.get(k))]:
-            diff = [k for k in FC_BIND if _bind(k, x.get(k)) != _bind(k, f.get(k))]
+        elif kind == "köhnə":
             R.bad("FAKT YOXLAMASI KÖHNƏDİR: %s. Yoxlanandan sonra dəyişib və ya hökmdə köçürülməyib: %s; fact-checker-ə yenidən yoxlat"
-                  % (lab, ", ".join(diff)))
-        elif _str(x.get("verdict")) != "confirmed":
-            R.bad("FAKT TƏSDİQLƏNMƏYİB: %s, hökm \"%s\": %s" % (lab, x.get("verdict"), str(x.get("note") or "")[:150]))
+                  % (lab, why))
+        elif kind == "hökm":
+            R.bad("FAKT TƏSDİQLƏNMƏYİB: %s, hökm %s" % (lab, why))
+        elif kind == "natamam":
+            R.bad("FAKT YOXLAMASI NATAMAMDIR: %s, təsdiqlənməyən: %s" % (lab, why))
         else:
-            checks = x.get("checks") if isinstance(x.get("checks"), dict) else {}
-            miss = [k for k in FC_CHECKS if checks.get(k) not in ((True,) if k in ("indicator", "period") else (True, "n/a"))]
-            if miss:
-                R.bad("FAKT YOXLAMASI NATAMAMDIR: %s, təsdiqlənməyən: %s" % (lab, ", ".join(miss)))
-            else:
-                ok += 1
+            ok += 1
     if ok == len(keyf):
         R.ok("%d əsas rəqəmin mənası (göstərici, dövr, vahid, ölkə) fact-checker tərəfindən təsdiqlənib" % ok)
     return ok, len(keyf)
@@ -2585,11 +2596,11 @@ def check_attribution(R, stem, findings, src_text):
     yenidən çıxarılan iddialarla müqayisə olunur (köhnədirsə rədd), attribution.json qəbzli
     olmalıdır və əsas tapıntılı hər cümlə üçün hökm olmalıdır. `unsupported` əsas cümlədə rədd
     səbəbidir, `partial` və əsas olmayan tapıntılardakı `unsupported` keyfiyyət xülasəsinə
-    "insan baxmalıdır" kimi düşür. Qaytarır: {"claims", "key_claims", "supported", "manual"}."""
-    info = {"claims": 0, "key_claims": 0, "supported": 0, "key_ok": 0, "manual": []}
+    "insan baxmalıdır" kimi düşür. Qaytarır: {"claims", "key_claims", "supported", "weak", "unjudged", "manual"}."""
+    info = {"claims": 0, "key_claims": 0, "supported": 0, "key_ok": 0, "weak": 0, "unjudged": 0, "manual": []}
     import extract_claims as _ec
     expected = _ec.extract_claims(src_text, findings, snap_dir=SNAP_DIR)
-    info["claims"] = len(expected)
+    info["claims"] = info["unjudged"] = len(expected)
     by_fid = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     key_ids = {c["cid"] for c in expected if any((by_fid.get(fid) or {}).get("key") for fid in c["findings"])}
     info["key_claims"] = len(key_ids)
@@ -2693,6 +2704,8 @@ def check_attribution(R, stem, findings, src_text):
         if verdict in ("partial", "unsupported") and not reason:
             R.bad("CÜMLƏ-SÜBUT HÖKMÜ SƏBƏBSİZDİR: %s, \"%s\" hökmü üçün bir cümləlik səbəb yazılmalıdır" % (lab, verdict))
             continue
+        info["unjudged"] -= 1
+        info["weak"] += verdict != "supported"
         if verdict == "supported":
             info["supported"] += 1
             if is_key:
@@ -4327,6 +4340,7 @@ BRAIN_KINDS = {"subquestion", "hypothesis", "angle", "risk", "data_source",
                "stakeholder", "counter", "assumption"}
 BRAIN_TECHNIQUES = {"5w1h", "five_whys", "premortem", "inversion", "first_principles",
                     "analogy", "stakeholder_map", "assumption_check"}
+BRAIN_LENSES = {"asker", "skeptic", "insider", "outsider", "after_findings"}   # agents/questioner.md baxışları
 BRAIN_COUNTER_KINDS = {"counter", "risk", "assumption"}
 BRAIN_MIN_IDEAS, BRAIN_MIN_KINDS, BRAIN_MIN_TECHNIQUES, BRAIN_MIN_SELECTED = 15, 4, 4, 5
 BRAIN_MIN_WORDS, BRAIN_MIN_WHY_WORDS = 5, 4
@@ -4387,6 +4401,7 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     seen_ids, seen_texts, kinds, techniques = set(), set(), set(), []
     seen_wordsets = []   # [(id, hərfli söz dəsti)] yaxın-təkrar (Jaccard) yoxlaması üçün
     selected_n, has_counter = 0, False
+    lenses, lenses_used = set(), set()
     for i, idea in enumerate(ideas, 1):
         if not isinstance(idea, dict):
             R.bad("BEYİN FIRTINASI İDEYASI OBYEKT DEYİL: #%d" % i)
@@ -4445,6 +4460,11 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
         _ui = idea.get("used_in")
         used_list = [str(x).strip() for x in (_ui if isinstance(_ui, list) else re.split(r"[,;]", str(_ui or ""))) if str(x).strip()]
         used_in = ", ".join(used_list)
+        by = str(idea.get("by") or "").strip()
+        if by in BRAIN_LENSES:
+            lenses.add(by)
+            if sel:
+                lenses_used.add(by)
         if sel:
             selected_n += 1
             if kind in BRAIN_COUNTER_KINDS:
@@ -4468,6 +4488,14 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
                       "ibarət `why` yaz: nəyə görə atıldı; indiki: %d söz)"
                       % (iid, BRAIN_MIN_WHY_WORDS, len(_brain_word_list(why))))
     info["selected"], info["techniques"] = selected_n, techniques
+    # shortcut: "by" əsas agentin öz bəyanıdır, questioner-in işlədiyini sübut etmir; saxtalaşdırma görünsə, hook qəbzi lazımdır
+    if len(lenses - {"after_findings"}) < 3 or len(lenses_used) < 3:
+        R.bad("SUAL BAXIŞLARI AZDIR: ideyalar ən azı 3 fərqli baxışdan gəlməli və ən azı 3 baxışdan sual seçilməlidir "
+              "(\"by\" sahəsi; indiki: %s; seçilən: %s). verified-research:questioner-i asker, skeptic, insider, outsider "
+              "baxışları ilə paralel çağır" % (", ".join(sorted(lenses)) or "yoxdur", ", ".join(sorted(lenses_used)) or "yoxdur"))
+    if "after_findings" not in lenses:
+        R.bad("TAPINTILARDAN DOĞAN SUAL YOXDUR: ilk tapıntılardan sonra verified-research:questioner-i after_findings baxışı ilə "
+              "çağır və suallarını brainstorm.json-a əlavə et")
     if len(kinds) < BRAIN_MIN_KINDS:
         R.bad("BEYİN FIRTINASI NÖVLƏRİ AZDIR: ən azı %d fərqli kind lazımdır (indiki: %d: %s)"
               % (BRAIN_MIN_KINDS, len(kinds), ", ".join(sorted(kinds)) or "yoxdur"))
@@ -4782,12 +4810,8 @@ def _partial_verdicts(attribution):
             and str(v.get("verdict") or "").strip().lower() == "partial"]
 
 
-def caveats_text(findings, attribution=None, lang="az"):
-    """{{caveats}} məzmunu: tək mənbəli əsas rəqəmlər, discrepancy_note-lu ziddiyyət qrupları
-    (hər iki dəyər) və varsa attribution sidecar-dakı partial hökmlər; heç biri yoxdursa bir cümlə."""
-    findings = findings if isinstance(findings, list) else []
-    h = CAVEATS_HEAD.get(lang, CAVEATS_HEAD["en"]) if lang else CAVEATS_HEAD["az"]
-    lines = []
+def caveat_findings(findings):
+    """{{caveats}}-in açdığı tapıntılar: (tək mənbəli əsas rəqəmlər, qeydli ziddiyyət qrupları)."""
     sup = _superseded_ids(findings)
     singles = []
     for f in findings:
@@ -4799,12 +4823,21 @@ def caveats_text(findings, attribution=None, lang="az"):
         if isinstance(corr, list) and any(isinstance(c, dict) and c for c in corr):
             continue
         singles.append(f)
+    return singles, [g for g in _conflict_groups(findings)
+                     if g["spread"] is not None and g["spread"] > AGREE_TOLERANCE and g["any_note"]]
+
+
+def caveats_text(findings, attribution=None, lang="az"):
+    """{{caveats}} məzmunu: tək mənbəli əsas rəqəmlər, discrepancy_note-lu ziddiyyət qrupları
+    (hər iki dəyər) və varsa attribution sidecar-dakı partial hökmlər; heç biri yoxdursa bir cümlə."""
+    findings = findings if isinstance(findings, list) else []
+    h = CAVEATS_HEAD.get(lang, CAVEATS_HEAD["en"]) if lang else CAVEATS_HEAD["az"]
+    lines = []
+    singles, groups = caveat_findings(findings)
     if singles:
         lines.append(h[0])
         for f in singles:
             lines.append("- %s = %s%s" % (_caveat_cell(f.get("indicator")), _caveat_value(f), _caveat_meta(f)))
-    groups = [g for g in _conflict_groups(findings)
-              if g["spread"] is not None and g["spread"] > AGREE_TOLERANCE and g["any_note"]]
     if groups:
         lines.append(h[1])
         for g in groups:
@@ -5699,6 +5732,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         print("✘ findings.json oxunmadı: %s" % e, file=out)
         return 1
 
+    import signals   # dövri idxal olmasın deyə burada
     global SNAP_DIR
     SNAP_DIR = snap_dir_for(report_path)
     SNAP_USED.clear()
@@ -5714,7 +5748,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
               "illər {{y:...}}, sonra render_report.py ilə <ad>.md-ni yarat" % src_path.name)
     scan = strip_for_scan(md)
     allowed, period_years, raw_vals = set(), set(), []
-    st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
+    st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "on_source": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
           "key_primary": 0, "key_corroborated": 0, "stale": [], "discrepancies": []}
 
     # Tip normallaşdırması: mətn sahələri mətn olmalıdır (siyahı və ya rəqəm skripti çökdürürdü)
@@ -5933,6 +5967,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                       "müstəqil ikinci mənbə ilə təsdiqlə (corroboration)" % (name, tier))
         if src_ok and ambiguous_match(f.get("value"), f.get("quote", "")):
             st["ambiguous"].append("%s = %s, sitat: \"%s\"" % (name, f.get("value"), f.get("quote", "")[:120]))
+        st["on_source"] += bool(src_ok)
         if src_ok and len(R.problems) == n0:
             st["verified"] += 1
             R.ok("TƏSDİQLƏNDİ" + (" (+%d müstəqil mənbə)" % good_corr if good_corr else ""))
@@ -5979,6 +6014,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     angle_info = None
     brain_info = None
     attr_info = None
+    lost, superlatives = [], []
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
@@ -6010,6 +6046,18 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     _cg["label"], "; ".join(_conflict_part(f) for f in _cg["findings"]),
                     _cg["spread"] * 100,
                     "; ".join(str(f.get("discrepancy_note") or "").strip() for f in _cg["findings"])))
+        try:   # bloklamayan siqnallar: nə tapıntısı, nə xətası nəticəni dəyişir
+            lost = signals.lost_facts(stem, src_text, findings, cov_json)
+            superlatives = signals.superlative_warnings(src_text, findings)
+        except Exception as e:
+            R.lines.append("  ⚠ siqnallar hesablanmadı (%s: %s)" % (type(e).__name__, e))
+        if lost or superlatives:
+            R.lines.append("[siqnallar: nəticəni dəyişmir, amma oxu]")
+        for t, why in lost[:20]:
+            R.lines.append("  ⚠ İTMİŞ FAKT: %s. %s" % (t, "Səbəb: " + why if why else "Hesabata qaytar və ya səbəbini coverage.json-da yaz: "
+                                                       "\"dropped\": {\"<id>\": \"niyə çıxarıldı\"}"))
+        for t in superlatives[:20]:
+            R.lines.append("  ⚠ ÜSTÜNLÜK İDDİASI: %s" % t)
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:
@@ -6275,7 +6323,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
               "Təhvildən əvvəl `verify_report.py --live` ilə canlı yoxla." % (len(SNAP_USED), ", ".join(dates)), ""]
     if R.refreshed:
         q += ["## İmzalı linklər sabit səhifədən yeniləndi"] + ["- " + x for x in R.refreshed] + [""]
-    for title, arr in (("İnsan baxmalıdır: səviyyəsi siyahı ilə yox, əsaslandırma ilə qəbul edilən mənbələr", st["manual_tier"]),
+    for title, arr in (("İnsan baxmalıdır: əvvəlki versiyada olub indi hesabatda olmayan faktlar",
+                        ["%s. %s" % (t, "Səbəb: " + why if why else "SƏBƏB YAZILMAYIB") for t, why in lost]),
+                       ("İnsan baxmalıdır: öz tapıntıları ilə ziddiyyətli \"ən ...\" iddiaları (xəbərdarlıq)", superlatives),
+                       ("İnsan baxmalıdır: səviyyəsi siyahı ilə yox, əsaslandırma ilə qəbul edilən mənbələr", st["manual_tier"]),
                        ("İnsan baxmalıdır: Rədd edilmiş ciddi etirazlar", crit["rejected_high"]),
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
                         "sərhəd qeyri-müəyyəndir", st["ambiguous"]),
@@ -6306,7 +6357,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
           "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu (bunu fact-checker modeli yoxlayır; skript yalnız hökmün mövcudluğunu və dövrün ilini yoxlayır)", "- Cümlədə rəqəm haqqında deyilənin sitatdan çıxıb-çıxmadığını (bunu attribution-judge modeli yoxlayır; skript yalnız claims-in təzəliyini, hökmün qəbzini və iddia ilə bağını yoxlayır)",
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
-    try:
+    summary = signals.summary_line(st, cov, findings, attr_info, lost, superlatives, SNAP_USED, len(R.problems))
+    q[:0] = [summary, ""]
+    try:   # marker birinci sətirdə qalır: hook onu oradan oxuyur
         q.insert(0, "<!-- verified-research: %s %s -->" % ("fail" if R.problems else ("test" if legacy else ("ok-archive" if SNAP_USED else "ok")), report_hash(report_path)))
         Path(str(stem) + ".quality.md").write_text("\n".join(q), encoding="utf-8")
     except OSError:
@@ -6325,6 +6378,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     print("\nNəticə: %d/%d fakt təsdiqləndi, %d problem. Keyfiyyət xülasəsi: %s.quality.md"
           % (st["verified"], st["facts"], len(R.problems), stem.name), file=out)
     print(("YOXLAMA KEÇDİ" + (" (SINAQ REJİMİ: VERIFY_LEGACY_MD=1, etibarlı yoxlama deyil)" if legacy else "")) if not R.problems else "YOXLAMA UĞURSUZ", file=out)
+    print(summary, file=out)
     LAST_PROBLEMS[:] = R.problems
     return 0 if not R.problems else 1
 

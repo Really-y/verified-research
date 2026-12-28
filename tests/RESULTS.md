@@ -1,5 +1,49 @@
 # Sınaq nəticələri
 
+## 2026-12-28, v0.14.0: müqayisə aləti, bloklamayan siqnallar, arXiv
+
+**Ölçülməyib:** bu versiya ilə heç bir real (pullu) sessiya işlədilməyib. Pluginin adi Claude-dan yaxşı olub-olmadığı hələ məlum deyil; indi bunu ölçən alət var, ölçmənin özü yoxdur.
+
+- **Müqayisə** (`tests/eval`): eyni suallar üç qolda (`plugin`, `plain`, `prompt`) işləyir, yalnız cavabın mətninə görə eyni qayda ilə qiymətləndirilir, `--compare` dəqiq işarə testi aparır. Rəqəm, faiz və ya valyuta sözü olan tələ imtinası avtomatik uğur sayılmır, insan oxumalıdır.
+- **Siqnallar** (`scripts/signals.py`): itmiş faktlar, öz tapıntılarına zidd "ən ..." iddiaları, "nə yoxlanıb, nə yoxlanmayıb" sətri. Hesabatı rədd etmir.
+- **`paper_check.py`**: arXiv və DataCite DOI-ləri (əvvəl 404 verirdi).
+- **Tək faktlı sual** questioner-siz qısa yolla gedir. Yalnız metod mətni dəyişib; agentin buna əməl etməsi real sessiyada yoxlanmayıb.
+
+Necə yoxlanıb: hər işi ayrıca agent qurdu, başqa agent sındırmağa çalışdı, düzəlişdən sonra üçüncü baxış öz yeni cümlələri ilə təkrar yoxladı. Təkrar yoxlama qiymətləndirmə və siqnallarda birləşdirməyə mane olan qüsurlar tapdı (mənbə sütunundakı "Eurostat" valyuta sayılırdı, "minimum əməkhaqqı" üstünlük iddiası sayılırdı, eyni ayın iki tarixi tutuşmurdu); düzəldilib, hər biri üçün sınaq var.
+
+arXiv üzrə təkrar yoxlama müəllifin yalnız şərhdə geri götürdüyü məqalələrin "TƏMİZ" çıxdığını tapdı. İndi belə şərh olanda arXiv-in versiya tarixçəsi oxunur. Canlı yoxlama (2026-12-28): geri götürülmüş 5 məqalənin 5-i tutulur, çıxarılıb sonra bərpa olunmuş 3 məqalənin 3-ü "TƏMİZ" qalır.
+
+Buraxılışdan əvvəl son düzəlişləri 3 müstəqil baxış oxudu və 4 gerilmə tapdı (soldakı vahid sütunu, "min nəfər" kimi vahidlər, "azaldı, sonra 0,2% artdı" cümləsi, "yanvar-mart" ilə "yanvar-iyun" eyni ay sayılırdı). Düzəldilib; 208 cavablıq dəstdə əvvəlki versiya ilə müqayisədə yalnız 2 cavab sərtləşib, ikisi də qəsdəndir.
+
+Məlum məhdudiyyətlər: bütün sınaq cümlələrini agentlər uydurub, real hesabatlarda yanlış xəbərdarlıq tezliyi məlum deyil. "Ən ..." siqnalı başlıqdakı məhdudiyyəti ("Dövlət sektoru") görmür və eyni ölkə üzrə 10%-dən yaxın rəqəmləri ikinci mənbə sayıb susur. Ölkəsi yazılmayan tapıntıda (məsələn, qlobal bazar) isə ikinci mənbənin yaxın rəqəmi yanlış xəbərdarlıq verə bilər. `{{caveats}}` ilə göstərilib sonra silinən fakt itmiş sayılmır. `paper_check.py` bəzi real konfrans məruzələrini və kitabları "Başqa nüsxə" adlandırır, istifadəçinin yazdığı DOI-də "<...>" varsa, onu kəsir.
+
+## 2026-12-25, v0.13.0: öz suallarını müstəqil baxışlarla yaradan `questioner`
+
+Əvvəl bütün ideyaları bir agent, bir dəfə, axtarışdan əvvəl yazırdı. İndi 4 müstəqil baxış axtarışdan əvvəl, 1 baxış ilk tapıntılardan sonra sual verir; seçilən suallar araşdırılır və hesabatda ayrıca bölmədə cavablanır.
+
+- **Kor sınaq:** agentə yalnız istifadəçinin ilk sualı ("əlyazısı ilə iq") verildi. `asker` baxışı istifadəçinin sonradan əl ilə verdiyi iki sualı da ("pis yazanların IQ-su yüksəkdirmi", "beyin əldən sürətlidir") özü yaratdı. Məhdudiyyət: baxışın təsviri məhz bu iki hadisəyə baxılaraq yazılıb (konkret mövzu göstərilmədən), bir dəfə sınanıb.
+- `after_findings` baxışının ilk variantı həmin iki sualı tapmamışdı; "adi oxucunun etirazı" tələbi sonra əlavə olundu və yenidən sınanmayıb.
+- **Bir agent və 4 baxış (2 sual):** baxışlar bir agentin siyahısında olmayan suallar verdi (seçim yanlılığı, satışın qəhvədən kənar payı, oxşar şəhərlərdə bağlanma payı), amma bir-birini də təkrarladı. 9 və 20 sual müqayisə olunub, qiymətləndirmə mənimdir, kor deyil.
+- **Real sessiya, 1-ci cəhd (2,49 USD, 3 dəq):** "bu layihəni necə yaxşılaşdırmaq olar" sualında agent tam metodu bahalı sayıb qısa yol seçdi və `questioner` heç çağırılmadı. Addım metodun əvvəlinə keçirildi və qısa yolda da məcburi edildi.
+- **2-ci cəhd (4,05 USD, 3 dəq):** 4 baxış paralel, sonra `after_findings` işlədi; cavabda ayrıca bölmədə 4 öz sualı cavablandı. Birinci cəhddə olmayan yeni nəticələr: düzəliş zamanı itən faktlar və "yoxlanıb" işarəsinin yaratdığı etimad riski. Hər iki cəhd qısa yol idi: `verify_report.py`, fact-checker və critic işləməyib; 5 əsas mənbə iddiası sonradan əl ilə yoxlandı, 5-i düzdür.
+- **Üzə çıxan xətalar (düzəldilməyib):** `paper_check.py` arXiv DOI-lərində 404 verir (yalnız Crossref); README araşdırmaçının fayl yaza bilmədiyini deyir, halbuki yazır.
+- **Yoxlanmayıb:** tam hesabat rejimində yeni yoxlama qaydaları; keyfiyyətə təsir (hər variantdan bir sessiya). `by` sahəsi əsas agentin öz bəyanıdır, saxtalaşdırıla bilər.
+
+## 2026-12-22, v0.12.6: xərcin azaldılması (köhnə sessiya qeydlərindən ölçülüb)
+
+Kognitiv profil sessiyasında (18,63 USD) pul təxminən bərabər bölünür: çıxış 6,8, keşə yazma 6,4, keşdən oxuma 5,3 USD. İki israf tapıldı və düzəldildi:
+
+| Nə | Əvvəl | Sonra |
+|---|---|---|
+| `fetch_text --grep`: üst-üstə düşən parçalar təkrar göstərilirdi (4 real sessiya) | çıxışın 20–34%-i təkrar | hər parça bir dəfə |
+| fact-checker-in oxuduğu giriş (29 əsas tapıntı) | 64,8 KB (`findings.json` bütöv) | 28,3 KB |
+| fact-checker-in yazdığı hökm faylı | 27,9 min simvol | 12,0 min simvol |
+| 1 tapıntı dəyişəndə təkrar yoxlamanın girişi | hamısı | 1,0 KB |
+
+- **Necə:** `verdicts.py` yalnız hökmü olmayan və ya dəyişmiş əsas tapıntıları verir. Agent id və qərar yazır; sitat, dəyər və cümləni hook girişdən doldurub imzalayır. attribution-judge də eyni qayda ilə yazır.
+- **Yoxlama zəifləməyib:** `verify_report.py`-ın tələbləri dəyişməyib. Başqa agentin yazdığı, köhnə girişə verilmiş, naməlum id-li və imzası pozulmuş hökmlər qəbul edilmir (`tests/test_verdicts.py`).
+- **Yoxlanmayıb:** yeni versiya ilə pullu real sessiya işlədilməyib; dollarla qənaət ölçülməyib.
+
 ## 2026-12-21, v0.12.5: köhnə real hesabatlarda yenidən ölçmə
 
 Yeni yoxlayıcı əvvəlki real sessiyaların saxlanmış hesabatlarında işə salındı (pulsuz, yeni sessiya yoxdur). Köhnə hesabatlarda sonradan tələb olunan yan fayllar yoxdur, ona görə yalnız məzmun rəddlərinə baxıldı.
