@@ -1,5 +1,18 @@
 # Sınaq nəticələri
 
+## 2026-12-28, v0.15.0: yeni yüngül nüvə (hələ real sessiyada müqayisə olunmayıb)
+
+**Nə dəyişdi.** Standart yol `research` skill-idir: `collector` agentləri faktı tapan kimi `evidence.py verify` ilə mənbədə yoxlayır, `checker` agenti sitatın həmin iddia haqqında olduğuna baxır, `evidence.py render` linkləri özü yazır. Heç bir fakt silinmir. Köhnə ağır yol (`research-method`) yalnız audit istəyəndə işləyir. Metodun yüklənən mətni təxminən 41 KB-dan 6 KB-a endi (agentlərin öz təlimatı ayrıdır).
+
+**Haradan götürülüb.** Altı məşhur açıq layihənin kodu oxunub (mətn köçürülməyib): DeerFlow (hansı data lazımdır planı, kifayət edəndə dayanmaq), STORM (fərqli baxışlardan suallar), hyperresearch (cümlə-istinad cütlərinin əvvəl skriptlə, sonra modellə yoxlanması, yalnız nöqtəvi düzəliş), GPT Researcher (hər iddianın yanında link), Deep-Research-skills (obyekt × göstərici cədvəli), claude-deep-research-skill (ayrıca sübut faylı).
+
+**Pulsuz yoxlamalar:**
+- Uduzan Qazaxıstan sessiyasının mənbəli və sitatlı 127 faktı yeni yoxlayıcıdan keçirildi: 127/127 təsdiqləndi, saxlanmış səhifələrlə 14 saniyə. Köhnə yoxlayıcı həmin sessiyanı 11 problemlə rədd etmişdi.
+- Quru sınaq (Özbəkistan sementi, ayrıca agent, plugin sessiyası deyil): 50 fakt. Agent yanlış təsdiqlər tapdı: miqyas (mln/mlrd), il, iddiada gizlənən rəqəm, başqa ölkənin rəqəmi. Hamısı düzəldilib, `tests/test_evidence.py`-dədir.
+- `checker`: 127 faktın 10-u qəsdən korlandı, müstəqil agent 10/10 tapdı, yanlış həyəcan 0; bundan başqa bir həqiqi dövr səhvi də tapdı. Korlamaları mən seçmişəm, real səhvlər daha incə ola bilər.
+
+**Yoxlanmayıb:** real plugin sessiyası, rəqiblərlə müqayisə. Qaydası əvvəlcədən yazılıb: `tests/eval/draco/PROTOCOL.md`.
+
 ## 2026-12-28: tam hesabat müqayisəsi, Qazaxıstan aptek bazarı (v0.14.0): plugin "yaxşı deyil"
 
 Qayda sessiyalardan əvvəl yazılıb: `tests/eval/full-report-protocol.md`. Hər qolda bir sessiya, cəmi 22,30 USD.

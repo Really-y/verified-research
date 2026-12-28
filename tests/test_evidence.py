@@ -77,6 +77,37 @@ with tempfile.TemporaryDirectory() as t:
     # ağır yoxlamanın hook-u bu qovluğa qarışmır
     assert not H.report_for(d / "report.md") and not H.research_workspace(t) and not H.find_targets({"tool_name": "Bash", "cwd": t, "tool_input": {"command": "x"}})
     assert E.V.snap_dir_for(Path(t)) == Path(t).resolve() / "research" / ".pages"
+
+    # quru sınaqda tapılan yanlış təsdiqlər (miqyas, il, claim-də gizlənən rəqəm) və yanlış həyəcanlar
+    PAGES["https://c.uz/"] = (200, "Ўзбекистонда 24,1 млн тонна цемент ишлаб чиқарилди. Экспорт 488,740 tons of cement in 2024. Склад 578,2.", "", "")
+    C = "https://c.uz/"
+    d = Path("research/uz"); (d / "ev").mkdir(parents=True); p = d / "ev" / "s.json"
+    base = lambda **k: dict({"claim": "x", "url": C, "period": "", "unit": ""}, **k)
+    p.write_text(json.dumps([
+        base(value="24,1", unit="mlrd ton", quote="24,1 млн тонна цемент"),
+        base(value="24,1", unit="mln ton", quote="24,1 млн тонна цемент", claim="İstehsal; dövlətin payı 65%"),
+        base(value="488 740", unit="ton", period="2023", quote="488,740 tons of cement in 2024"),
+        base(kind="calc", value="7,4", formula="s2 - 31.5"), base(kind="calc", value="12", formula="s6 + 12"),
+        base(value="yeddi", quote="ишлаб чиқарилди"), base(value="12,2", url=B, quote="12,2"), base(kind="calc", value="24,4", formula="s7 * 2"),
+        base(value="578,2", quote="578,2")], ensure_ascii=False), encoding="utf-8")
+    _, out = run(E.cmd_verify, p)
+    st = {r["id"]: r["status"] for r in E.load_all(d).values()}
+    assert st == {"s1": "scale_mismatch", "s2": "ok", "s3": "ok", "s4": "calc_ok", "s5": "calc_bad", "s6": "ok", "s7": "unreachable", "s8": "calc_weak", "s9": "ok"}, st
+    assert "s2 ⚠" in out and "65" in out and "s3 ⚠" in out and "sitatdakı il 2024" in out and "s9 ⚠" in out, out
+    rows = E.load_all(d)
+    a = lambda t: [len(x) for x in E.audit(t, rows)]
+    assert a("İstehsal 24,1 mln ton [[s2]]. Yəni 24 100 min ton [[s2]].") == [0, 0]
+    assert a("İstehsal 24,1 mlrd ton [[s2]].") == [0, 1] and a("Pay 65% [[s2]].") == [0, 1], "miqyas və ya claim-dəki rəqəm keçdi"
+    assert a("2019-cu ildə 488 740 ton [[s3]].") == [0, 1] and a("2024-cü ildə 488,7 min ton [[s3]].") == [0, 0]
+    assert a("Orada 12 min nəfər işləyir.") == [1, 0] and a("Orada 7 zavod var.") == [0, 0]
+    run(E.cmd_context, d)
+    ck = {c["id"]: c for c in json.loads((d / "check.json").read_text(encoding="utf-8"))}
+    assert set(ck) == {"s2", "s3", "s6", "s9"} and "экспорт" in ck["s2"]["around"], ck
+    (d / "doubt.json").write_text(json.dumps({"s3": "başqa ölkə", "s2": "başqa göstərici"}), encoding="utf-8")
+    r2 = E.load(p); r2[1]["claim"] = "düzəldildi"; p.write_text(json.dumps(r2, ensure_ascii=False), encoding="utf-8")
+    now = E.load_all(d)
+    assert now["s3"]["status"] == "doubt" and now["s2"]["status"] == "ok", "şübhə işləmir və ya düzəldilmiş sətirdə qalır"
+    assert E.V.snap_dir_for(Path(tempfile.mkdtemp())).parts[-2:] == ("research", ".pages"), "ilk axtarış research-data/ yaradır"
     os.chdir("/")
 assert E.close("1,9", 1.887) and not E.close("2,1", 1.887) and E.close("145", 144.9) and E.close("4 522", 4522)
 print("test_evidence: OK")

@@ -1,6 +1,6 @@
 # Müstəqil müqayisə: DRACO (qayda sessiyalardan əvvəl yazılıb, 2026-12-28)
 
-**Niyə müstəqildir.** Tapşırıqlar və meyarlar bizim deyil: [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) (MIT, revision `ce076749`), real istifadəçi sualları, meyarları 26 sahə mütəxəssisi yazıb. Tapşırıqları insan və ya model seçməyib: altı sahənin hərəsindən `sha256(SEED + id)` üzrə birinci (`draco.py select`). Plugini quranda meyarlar oxunmayıb. Bu qayda commit olunandan sonra plugin, tapşırıqlar və qayda dəyişmir.
+**Niyə müstəqildir.** Tapşırıqlar və meyarlar bizim deyil: [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) (MIT, revision `ce076749`), real istifadəçi sualları, meyarları 26 sahə mütəxəssisi yazıb. Tapşırıqları insan və ya model seçməyib: altı sahənin hərəsindən `sha256(SEED + id)` üzrə birinci (`draco.py select`). Plugini quranda meyarlar oxunmayıb. Plugin ilk sessiyadan əvvəlki commit-də dondurulur; ondan sonra plugin, tapşırıqlar və qayda dəyişmir.
 
 **Tapşırıqlar:** `2aac5ef3` Finance, `ebac60ea` Technology, `e3734e91` Academic, `939cd89c` General Knowledge, `8e99d8d2` Law, `faeeb64e` Shopping. Büdcə hamısına çatmasa, bu sıra ilə ilk N-i götürülür.
 

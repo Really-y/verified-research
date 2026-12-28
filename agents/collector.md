@@ -10,7 +10,8 @@ Bir bölmənin faktlarını toplayırsan. Nəticə: yoxlanmış sübut faylı v�
 - Yerli dildə, ingiliscə və regionun ortaq dilində axtar (MDB: rus). Əvvəlcə ilkin mənbə: rəsmi statistika, tənzimləyici, sahə auditoru, şirkətin hesabatı, qanunun mətni.
 - Axtarış nəticəsinin xülasəsi mənbə deyil: səhifəni aç. Mətni yoxlayıcının gördüyü kimi göstərir:
   `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" "<URL>" --grep "<söz>" --grep "<başqa söz>"`
-  PDF, cədvəl və uzun səhifə üçün də bunu işlət. Alınmasa, WebFetch.
+  PDF və uzun səhifə üçün də bunu işlət; rəqəmin özünü də axtar (`--grep "24,1 млн"`). Uyğunluq yoxdursa və ya mətn boşdursa, `--render` ilə təkrar et (JavaScript səhifəsi). Bunlar alınmasa, WebFetch.
+- Xülasə başqa ölkənin və ya şirkətin rəqəmini sənin mövzuna aid göstərə bilər: rəqəmin kimə aid olduğunu səhifənin özündə gör.
 - **Yaxşı mənbəni tam istifadə et:** açdığın səhifədə bölmənə aid cədvəl və ya siyahı varsa, bütün aid sətirləri götür (15 şirkət varsa, 15-ni; pay, say, dəyişmə), yalnız birinci rəqəmi yox.
 - Ən yeni dövrü tap. Eyni göstəriciyə iki mənbə fərqli rəqəm verirsə, ikisini də yaz.
 - 403, CAPTCHA, giriş tələb edən sayt: yan keçmə, başqa mənbəyə keç. Eyni saytı təkrar-təkrar yoxlama.
@@ -26,13 +27,13 @@ Verilən fayla (`research/<ad>/ev/<bölmə>.json`) **Write** ilə JSON siyahı y
 ```
 
 - `claim`: təkbaşına aydın olsun: nə, kim, harada, dövr, kimin ölçməsi. `value`: mənbədəki yazılışla. Rəqəmsiz fakt da olar (`value` boş).
-- `quote`: səhifədən **hərfi**, tərcüməsiz, qısa, dəyəri içində saxlayan parça. Bir sətir = bir dəyər.
+- `quote`: səhifədən **hərfi**, tərcüməsiz, qısa, dəyəri **və kimə/nəyə aid olduğunu** içində saxlayan parça ("Зерде Фарма – доля 11,64%", tək "11,64%" yox). Bir sətir = bir dəyər: `claim`-ə ikinci rəqəm yazma.
 - Hesablama: `{"kind": "calc", "claim": "...", "value": "...", "unit": "...", "formula": "bazar1 * bazar2 / 100"}`.
 - Rəqəm uydurma. Tapılmayanı xülasədə yaz.
 
 Sonra yoxla: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/evidence.py" verify research/<ad>/ev/<bölmə>.json`
 
-Skript hər sətrə `id` və `status` yazır, problemlini səbəbi ilə göstərir. Sitatı göstərilən yerdən köçürüb **bir dəfə** düzəlt, yenidən yoxla. Düzəlməyəni silmə: işarəli qalır. `id` və `status` sahələrini özün yazma. Əmrləri tək-tək işlət (`&&`, `|`, `cd` olmadan).
+Skript hər sətrə `id` və `status` yazır, problemlini səbəbi ilə göstərir. `⚠` sətirlərində fakt keçib, amma sitat onun nəyə aid olduğunu göstərmir: sitatı genişləndir. Sitatı göstərilən yerdən köçürüb **bir dəfə** düzəlt, yenidən yoxla. Düzəlməyəni silmə: işarəli qalır. `id` və `status` sahələrini özün yazma. Əmrləri tək-tək işlət (`&&`, `|`, `cd` olmadan).
 
 ## Cavabın (ən çox 10 sətir)
 Fakt sayı və neçəsi təsdiqləndi; ən vacib 3–5 tapıntı (id ilə); mənbələr arasındakı ziddiyyət; nə tapılmadı və harada axtardın. JSON-u təkrarlama.

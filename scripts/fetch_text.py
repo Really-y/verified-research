@@ -119,7 +119,7 @@ def main():
         print("AÇILMADI: %s %s" % (status, note))
         if status in (401, 403, 429, 202):
             print("Sayt avtomatik oxumanı bloklayır; yan keçmə. Eyni rəqəmi başqa mənbədən axtar (rəsmi API, PDF, beynəlxalq təşkilat, "
-                  "başqa dildə dərc olunmuş versiya); tapmasan, coverage.json-da not_found/partial kimi yaz.")
+                  "başqa dildə dərc olunmuş versiya); tapmasan, 'tapılmadı' kimi yaz.")
         return 1
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
@@ -138,6 +138,10 @@ def main():
                 hits = sorted(m.start() for m in re.finditer("|".join(loose_pattern(x) for x in alts), folded))
                 if hits:
                     print("(hərfi uyğunluq yoxdur; rəqəm formatı/diakritika fərqli yaxın uyğunluq. Sitatı aşağıdakı mətndən HƏRFİ köçür)")
+            if len(hits) > a.hits:   # menyu və xəbər lenti uyğunluqları birinci çıxırdı: ətrafında rəqəm olanlar önə
+                hits = sorted(hits, key=lambda h: not re.search(r"\d", text[max(0, h - 80):h + 80]))
+            elif not hits and not a.render and raw.lower().count("<script") >= 3:
+                print("(səhifə JavaScript ilə dola bilər: --render ilə yenidən yoxla)")
             print("%d uyğunluq: %s%s" % (len(hits), g, "" if len(hits) <= a.hits else " (ilk %d göstərilir)" % a.hits))
             spans += [(max(0, h - a.context), h + a.context) for h in hits[:a.hits]]
         for x, y in merge_spans(spans):   # üst-üstə düşən parçalar bir dəfə göstərilir (real sessiyalarda çıxışın 20-34%-i təkrar idi)

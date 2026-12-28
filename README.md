@@ -115,7 +115,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (17)</th><th>Agents (7)</th><th>Scripts</th></tr>
+<tr><th>Skills (17)</th><th>Agents (8)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research` (entry point)
@@ -139,6 +139,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 </td><td>
 
 - `collector` (default mode: gathers and checks the facts of one section)
+- `checker` (default mode: checks that each quote is really about the claim)
 - `researcher` (audit-grade mode; one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
