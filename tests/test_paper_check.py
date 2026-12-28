@@ -170,7 +170,8 @@ assert "Jurnal versiyası" not in r.stdout and "jurnal versiyasından götür" n
 for doi, kind, journal, expected in (
         ("10.1/x", "journal-article", "Nature", True), ("10.4230/lipics.itcs.2023.1", "ConferencePaper", "LIPIcs, Volume 251", True),
         ("10.5281/zenodo.1", "JournalArticle", "", False), ("10.1101/2025.08.06.668889", "posted-content", "", False),
-        ("10.2139/ssrn.1", "journal-article", "SSRN Electronic Journal", False), ("10.13140/rg.2.2.1", "Text", "", False)):
+        ("10.2139/ssrn.1", "journal-article", "SSRN Electronic Journal", False), ("10.13140/rg.2.2.1", "Text", "", False),
+        ("10.12688/f1000research.176328.1", "journal-article", "F1000Research", False)):
     assert P.is_publication({"doi": doi, "type": kind, "journal": journal}) is expected, doi
 
 # Jurnal DOI-si bütöv götürülür ("<" və ">" DOI-nin hissəsidir), yoxsa Crossref yoxlaması 404 ilə buraxılır.
@@ -223,6 +224,17 @@ assert P.datacite_notices("10.1/x", recent, ["This paper has been withdrawn by t
 r = run(["https://arxiv.org/abs/1105.2328"])   # "Withdrawn by author ...; Repairs made and Revision posted"
 assert r.returncode == 0 and "Status: TƏMİZ" in r.stdout and "QEYD: müəllifin mətnində" in r.stdout, r.stdout
 assert "arxiv.org/pdf/1105.2328" in r.stdout
+# Müəllif yalnız şərhdə yazıb, arXiv-də çıxarılmış versiya yoxdur: məqalə bərpa olunmayıb, istifadə etmək olmaz.
+r = run(["https://arxiv.org/abs/1805.07837"])
+assert r.returncode == 2 and "GERİ ÇAĞIRILIB" in r.stdout and "arxiv.org/pdf" not in r.stdout, r.stdout
+version = lambda *kinds: "".join("<version version=\"v1\"><source_type>%s</source_type></version>" % k for k in kinds).encode()
+for xml, expected in ((version("D", "I", "D"), True), (version("D", "D"), False), (version("D", "I"), False)):
+    with mock.patch.object(P, "fetch_raw", return_value=xml):
+        assert P.arxiv_restored("10.48550/arXiv.1", None) is expected, xml
+# Tarixçə oxunmursa, "TƏMİZ" səssiz verilmir: xəbərdarlıq və çıxış kodu 1.
+with mock.patch.object(P, "arxiv_restored", side_effect=P.PaperLookupError("HTTP 503", 503)):
+    p = P.fetch_datacite("10.48550/arXiv.1805.07837", None)
+assert p["warnings"] and p["withdrawn_text"] and not p["notices"], p
 print("çıxarılmış preprint: OK")
 
 # Crossref 404 verəndə DataCite cavab verir (Zenodo); başqa xətada (məs. 500) DataCite-ə keçilmir.

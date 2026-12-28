@@ -1,0 +1,58 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" 
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+    <responseDate>2026-12-28T06:11:23Z</responseDate>
+                <request verb="GetRecord" identifier="oai:arXiv.org:1805.07837" metadataPrefix="arXivRaw">http://oaipmh.arxiv.org/oai</request>
+
+
+    <GetRecord>
+                <record>
+                <header>
+        <identifier>oai:arXiv.org:1805.07837</identifier>
+        <datestamp>2020-04-16</datestamp>
+            <setSpec>math:math:DS</setSpec>
+            <setSpec>physics:nlin:CD</setSpec>
+    </header>
+
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>1805.07837</id>
+        <submitter>Robert Szalai</submitter>
+            <version version="v1">
+                <date>Sun, 20 May 2018 23:21:48 GMT</date>
+                <size>558kb</size>
+                    <source_type>D</source_type>
+            </version>
+            <version version="v2">
+                <date>Wed, 15 Aug 2018 00:45:48 GMT</date>
+                <size>558kb</size>
+                    <source_type>D</source_type>
+            </version>
+            <version version="v3">
+                <date>Fri, 21 Dec 2018 22:20:18 GMT</date>
+                <size>28kb</size>
+            </version>
+            <version version="v4">
+                <date>Mon, 20 May 2019 18:48:04 GMT</date>
+                <size>173kb</size>
+                    <source_type>D</source_type>
+            </version>
+            <version version="v5">
+                <date>Wed, 15 Apr 2020 15:15:58 GMT</date>
+                <size>173kb</size>
+                    <source_type>D</source_type>
+            </version>
+        <title>Conservative limit of two-dimensional spectral submanifolds</title>
+        <authors>Robert Szalai</authors>
+        <categories>math.DS nlin.CD</categories>
+            <comments>The paper is withdrawn</comments>
+            <license>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</license>
+            <abstract>The paper is withdrawn. The proof has an error and it requires a different approach.</abstract>
+    </arXivRaw>
+
+            </metadata>
+        </record>
+
+    </GetRecord>
+</OAI-PMH>

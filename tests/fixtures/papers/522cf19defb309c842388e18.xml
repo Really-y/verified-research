@@ -1,0 +1,47 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<OAI-PMH xmlns="http://www.openarchives.org/OAI/2.0/" 
+         xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance"
+         xsi:schemaLocation="http://www.openarchives.org/OAI/2.0/ http://www.openarchives.org/OAI/2.0/OAI-PMH.xsd">
+    <responseDate>2026-12-28T06:08:15Z</responseDate>
+                <request verb="GetRecord" identifier="oai:arXiv.org:1105.2328" metadataPrefix="arXivRaw">http://oaipmh.arxiv.org/oai</request>
+
+
+    <GetRecord>
+                <record>
+                <header>
+        <identifier>oai:arXiv.org:1105.2328</identifier>
+        <datestamp>2016-11-09</datestamp>
+            <setSpec>math:math:CO</setSpec>
+    </header>
+
+            <metadata>
+                        <arXivRaw xmlns="http://arxiv.org/OAI/arXivRaw/" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:schemaLocation="http://arxiv.org/OAI/arXivRaw/ https://oaipmh.arxiv.org/OAI/arXivRaw.xsd">
+        <id>1105.2328</id>
+        <submitter>Gregory McColm</submitter>
+            <version version="v1">
+                <date>Wed, 11 May 2011 21:48:43 GMT</date>
+                <size>25kb</size>
+            </version>
+            <version version="v2">
+                <date>Thu, 28 Jul 2016 20:09:05 GMT</date>
+                <size>0kb</size>
+                    <source_type>I</source_type>
+            </version>
+            <version version="v3">
+                <date>Tue, 08 Nov 2016 19:12:29 GMT</date>
+                <size>26kb</size>
+            </version>
+        <title>Periodic Euclidean Graphs on Integer Points</title>
+        <authors>Gregory McColm</authors>
+        <categories>math.CO</categories>
+            <comments>Withdrawn by author as there are problems with Claim 2.1 and Construction 3.3; Repairs made and Revision posted</comments>
+            <msc-class>05C25, 05C30, 05C62, 05C85, 20E99, 68U05</msc-class>
+            <license>http://arxiv.org/licenses/nonexclusive-distrib/1.0/</license>
+            <abstract>A uniformly discrete Euclidean graph is a graph embedded in a Euclidean space so that there is a minimum distance between distinct vertices. If such a graph embedded in an $n$-dimensional space is preserved under $n$ linearly independent translations, it is &#34;$n$-periodic&#34; in the sense that the quotient group of its symmetry group divided by the translational subgroup of its symmetry group is finite. We present a refinement of a theorem of Bieberbach: given a $n$-periodic uniformly discrete Euclidean graph embedded in a $n$-dimensional Euclidean space of symmetry group $\bbbS$, there is another $n$-periodic uniformly discrete Euclidean graph embedded in the same space whose vertices are integer points (possibly modulo an affine transformation) and whose symmetry group has a (not necessarily proper) subgroup isomorphic to $\bbbS$. We conclude with a discussion of an application to the computer generation of &#34;crystal nets&#34;.</abstract>
+    </arXivRaw>
+
+            </metadata>
+        </record>
+
+    </GetRecord>
+</OAI-PMH>

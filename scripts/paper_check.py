@@ -42,7 +42,8 @@ ARXIV_DOI_RE = re.compile(re.escape(ARXIV_PREFIX) + ARXIV_ID, re.I)
 WITHDRAWN_RE = re.compile(
     r"(?:^\W*withdrawn|\b(?<!the )paper withdrawn|"
     r"(?<!of )\b(?:this|the) (?:paper|article|manuscript|preprint|submission|work|note) (?:has been|was|is) withdrawn)\b(?! from\b)", re.I)
-# Bu tarixdən sonrakı versiyada mətnə inanılmır: arXiv çıxarılmanı DataCite-də özü qeyd edir (2010-cu ilin martından müntəzəm).
+# Bu tarixdən sonrakı versiyada mətn tək başına həlledici deyil, arxiv_restored() versiya tarixçəsinə baxır: arXiv çıxarılmanı
+# DataCite-də özü qeyd edir (2010-cu ilin martından müntəzəm), amma müəllif bəzən yalnız şərhdə yazır (1805.07837).
 # arXivRaw ilə yoxlanıb (2026-12), mətni uyğun gələn 224 yazı: sonrakı 86-nın heç birinin son versiyasını arXiv çıxarılmış
 # saymır (66-sı çıxarılıb, sonra yeni versiya qoyulub, şərh isə köhnədir); əvvəlki 138-in 108-i boş qalıqdır.
 WITHDRAWN_FLAG_SINCE = "2010-03"
@@ -166,29 +167,27 @@ def _retry_after_delay(error, default):
     return default
 
 
-def fetch_json(url, email=None):
+def fetch_raw(url, email=None, accept="application/json"):
     fdir = fixtures_dir()
     if fdir:
-        key = hashlib.sha256(url.encode("utf-8")).hexdigest()[:24] + ".json"
+        key = hashlib.sha256(url.encode("utf-8")).hexdigest()[:24] + (".json" if accept.endswith("json") else ".xml")
         path = fdir / key
         if not path.is_file():
             raise PaperLookupError("fixture tapılmadı: %s (%s)" % (path, url), 404)
         try:
-            return json.loads(path.read_text(encoding="utf-8"))
+            return path.read_bytes()
         except Exception as e:
             raise PaperLookupError("fixture oxunmadı: %s: %s" % (path, e))
     global _last_request
     wait = MIN_INTERVAL - (time.monotonic() - _last_request)
     if wait > 0:
         time.sleep(wait)
-    raw = None
     for attempt in range(len(RETRY_BACKOFF) + 1):
-        req = urllib.request.Request(url, headers={"User-Agent": user_agent(email), "Accept": "application/json"})
+        req = urllib.request.Request(url, headers={"User-Agent": user_agent(email), "Accept": accept})
         _last_request = time.monotonic()
         try:
             with urllib.request.urlopen(req, timeout=TIMEOUT) as resp:
-                raw = resp.read()
-            break
+                return resp.read()
         except urllib.error.HTTPError as e:
             if e.code in RETRY_STATUS and attempt < len(RETRY_BACKOFF):
                 time.sleep(_retry_after_delay(e, RETRY_BACKOFF[attempt]))
@@ -196,6 +195,10 @@ def fetch_json(url, email=None):
             raise PaperLookupError("HTTP %s: %s" % (e.code, url), e.code)
         except Exception as e:
             raise PaperLookupError("şəbəkə xətası: %s (%s)" % (e, url))
+
+
+def fetch_json(url, email=None):
+    raw = fetch_raw(url, email)
     try:
         return json.loads(raw.decode("utf-8"))
     except Exception as e:
@@ -337,11 +340,26 @@ def _fetch_json(url, email):
         return fetch_json(url)
 
 
+def arxiv_history_url(doi):
+    return "https://oaipmh.arxiv.org/oai?verb=GetRecord&metadataPrefix=arXivRaw&identifier=oai:arXiv.org:" + doi[len(ARXIV_PREFIX):]
+
+
+def arxiv_restored(doi, email):
+    """Müəllif çıxarıb, sonra yeni versiya qoyub? Belə məqalədə əvvəlki versiyanın source_type-ı "I"-dir (çıxarılıb), sonuncununku yox."""
+    xml = fetch_raw(arxiv_history_url(doi), email, "text/xml").decode("utf-8", "replace")
+    flags = ["<source_type>I</source_type>" in v for v in re.findall(r"(?s)<version\b.*?</version>", xml)]
+    if not flags:
+        raise PaperLookupError("arXiv versiya tarixçəsi oxunmadı: %s" % doi)
+    return any(flags[:-1]) and not flags[-1]
+
+
 def is_publication(paper):
     """Jurnal məqaləsi, konfrans məruzəsi və ya kitab fəslidirmi? Zenodo və ResearchGate-də növü müəllif özü yazır, ona görə
     nəşrin adı da (container) tələb olunur: LIPIcs kimi DataCite nəşrlərində var, depozitlərdə yoxdur. SSRN preprintdir,
-    amma bir hissəsi Crossref-də "SSRN Electronic Journal" məqaləsi kimi yazılıb."""
-    return bool(paper["type"] in PUBLISHED_TYPES and paper["journal"] and not paper["doi"].lower().startswith("10.2139/ssrn"))
+    amma bir hissəsi Crossref-də "SSRN Electronic Journal" məqaləsi kimi yazılıb; F1000 platformaları (10.12688) və Qeios
+    (10.32388) resenziyadan əvvəl dərc edir."""
+    return bool(paper["type"] in PUBLISHED_TYPES and paper["journal"]
+                and not paper["doi"].lower().startswith(("10.2139/ssrn", "10.12688/", "10.32388/")))
 
 
 def datacite_notices(doi, attrs, texts):
@@ -363,7 +381,7 @@ def datacite_notices(doi, attrs, texts):
 
 
 def fetch_datacite(doi, email):
-    # shortcut: arXiv API-si çağırılmır, çünki şərh, jurnal DOI-si və çıxarılma tarixi DataCite-də var; arXiv onu
+    # shortcut: arXiv yalnız "withdrawn" şərhi olanda soruşulur (arxiv_restored), çünki şərh, jurnal DOI-si və çıxarılma tarixi DataCite-də var; arXiv onu
     # bir neçə günə qədər gecikmə ilə yeniləyir. Gecikmə problem yaratsa, export.arxiv.org/api/query əlavə et (3 saniyə interval).
     data = _fetch_json(datacite_url(doi), email)
     data = data.get("data") if isinstance(data, dict) else None
@@ -376,10 +394,18 @@ def fetch_datacite(doi, email):
              for d in attrs.get("descriptions") or [] if isinstance(d, dict)} if arxiv else {}
     own_texts = [texts.get("Other", ""), texts.get("Abstract", "")]
     notices = datacite_notices(doi, attrs, own_texts)
-    withdrawn = bool(notices)
     relations = [{"type": r.get("relationType"), "id": r.get("relatedIdentifier")}
                  for r in attrs.get("relatedIdentifiers") or [] if isinstance(r, dict) and r.get("relatedIdentifier")]
     published, warnings = [], []
+    withdrawn_text = next((t for t in own_texts if not notices and WITHDRAWN_RE.search(t)), "")
+    if withdrawn_text:
+        try:
+            if not arxiv_restored(doi, email):
+                notices.append({"type": "withdrawal", "date": None, "doi": doi, "title": withdrawn_text[:300], "source": "arxiv-text"})
+                withdrawn_text = ""
+        except PaperLookupError as e:
+            warnings.append("müəllif \"withdrawn\" yazıb, məqalənin bərpa olunub-olunmadığı yoxlanmadı: %s" % e)
+    withdrawn = bool(notices)
     # Zenodo-da IsVersionOf jurnal yox, ümumi yazının DOI-sidir, ona görə yalnız arXiv-də izlənilir.
     # DOI bütöv götürülür: köhnə DOI-lərdə "<" və ">" də var (10.1002/(sici)...46:4/5<493::aid-prop493>3.0.co;2-p).
     version_dois = [clean_doi(re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", "", r["id"].strip(), flags=re.I))
@@ -411,7 +437,7 @@ def fetch_datacite(doi, email):
         "preprint": preprint,
         "version": attrs.get("version"),
         "comment": texts.get("Other", ""),
-        "withdrawn_text": not withdrawn and any(WITHDRAWN_RE.search(t) for t in own_texts),
+        "withdrawn_text": bool(withdrawn_text),
         "cited_by": None,   # DataCite sayğacı Crossref sitatlarını tam görmür (məşhur məqalədə də cəmi onlarla), ona görə göstərilmir
         "status": label,
         "status_code": code,
@@ -518,10 +544,10 @@ def print_human(result):
     elif result["registry"] == "DataCite":
         print("QEYD: DataCite geri çağırma bildirişi toplamır; TƏMİZ yalnız o deməkdir ki, yazıda çıxarılma qeydi yoxdur")
     if result.get("withdrawn_text"):
-        print("QEYD: müəllifin mətnində \"withdrawn\" yazılıb, amma arXiv son versiyanı çıxarılmış saymır; "
+        print("QEYD: müəllifin mətnində \"withdrawn\" yazılıb, amma arXiv son versiyanı çıxarılmış saymır (şərh köhnə ola bilər); "
               "istifadə etməzdən əvvəl versiya tarixçəsinə bax: %s" % result["oa"]["url"])
     for paper in published:
-        label = "Jurnal versiyası" if paper.get("journal_version", True) else "Başqa nüsxə (resenziyadan keçdiyi təsdiqlənmir)"
+        label = "Əlaqəli DOI" if "journal_version" not in paper else "Jurnal versiyası" if paper["journal_version"] else "Başqa nüsxə (resenziyadan keçdiyi təsdiqlənmir)"
         print("%s: %s | %s | %s" % (label, paper["doi"], paper.get("journal") or "-", paper.get("status") or "YOXLANMADI"))
     relations = result.get("relations") or []
     for rel in relations[:10]:
