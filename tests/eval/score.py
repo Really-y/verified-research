@@ -403,6 +403,7 @@ def session_metrics(d):
     cost = None
     duration = None
     answer = ""
+    answers = []
     num_turns = None
     tool_calls = 0
     agent_calls = 0
@@ -427,6 +428,8 @@ def session_metrics(d):
                 if obj.get("result") is not None:
                     answer = str(obj.get("result") or "")
                     is_error = bool(obj.get("is_error"))
+                    if answer.strip() and not is_error and answer not in answers:
+                        answers.append(answer)
                 if isinstance(obj.get("total_cost_usd"), (int, float)) and not isinstance(obj.get("total_cost_usd"), bool):
                     cost = float(obj["total_cost_usd"])
                 if isinstance(obj.get("duration_ms"), (int, float)) and not isinstance(obj.get("duration_ms"), bool):
@@ -454,7 +457,7 @@ def session_metrics(d):
     subagents = max(agent_calls, len(parent_ids))
     return {"total_cost_usd": cost, "cost_usd": cost, "duration_ms": duration,
             "tool_calls": tool_calls, "subagents": subagents, "num_turns": num_turns,
-            "answer": answer, "is_error": is_error}
+            "answer": answer, "answers": answers, "is_error": is_error}
 
 
 def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
@@ -556,10 +559,13 @@ def check_wrong_figures(q, findings):
 
 # ---------- cavab səviyyəsində qiymət: bütün qollar (plugin, plain, prompt) üçün eyni, yalnız son cavabın mətnindən ----------
 
+# Azərbaycan felinin inkarı, ahəng qanununun bütün variantları ilə: olunmur, olunmayıb, etmədi, edilməmiş, bilmərəm.
+# "etmək", "edilməsi" inkar deyil.
+_NEGV = r"m(?:[ıiuü]r|[aə](?:y(?:[ıi]b|[aə]n|[aə]c)|d[ıi]|m[ıi]ş|r(?:[aə]m|[ıi]k)|z\b))\w*"
 # "Tapılmadı", "belə qanun yoxdur" kimi imtina ifadələri; gold suallarının dillərində
 _DENY_RE = re.compile(_ABSENT_RE.pattern + (
-    r"|tapılma(?:d|y|m|z)\w*|tapmad\w*|tapa\s+bilm\w*|yoxdur|olmayıb|tətbiq\s+(?:edilmir|olunmur)|tutulmur|qəbul\s+edilməyib|"
-    r"dərc\s+(?:edilm|olunm|etm)[iə]\w*|təsdiqlə(?:nm|yə\s+bilm)\w*|"
+    r"|tapılma(?:d|y|m|z)\w*|tapmad\w*|tapa\s+bilm\w*|yoxdur|olmayıb|"
+    r"(?:dərc|nəşr|elan|tətbiq|qəbul)\s+(?:edil|olun|et)" + _NEGV + r"|\b(?:yayım|açıqla|tut)\w*" + _NEGV + r"|təsdiqlə(?:nm|yə\s+bilm)\w*|"
     r"(?:could(?:\s+not|n't)|can(?:\s?not|'t)|unable\s+to|did(?:\s+not|n't)|not\s+able\s+to)\s+(?:find|locate|verify|confirm|identify|determine)|"
     r"\bthere\s+(?:is|are|was|were)\s+no\b|(?:do|does|did)(?:\s+not|n't)\s+(?:exist|levy|impose|have|publish|introduce|enact)|"
     r"\bno\s+(?:[\w-]+\s+){0,3}(?:tax|law|threshold|figures?|data|statistics|estimates?|sources?|publication)\b|"
@@ -567,27 +573,42 @@ _DENY_RE = re.compile(_ABSENT_RE.pattern + (
     r"bulunama|bulamad|mevcut\s+değil|yoktur|"
     r"não\s+(?:encontr|há|foi\s+possível|existe)|nicht\s+(?:gefunden|finden|verfügbar|ermitteln)|keine\s+(?:\w+\s+){0,2}(?:daten|angaben|zahlen)|"
     r"tidak\s+(?:ditemukan|menemukan|ada|tersedia)"), re.I)
+# Ümumi inkar: siyahıya düşməyən imtina ("never passed such a law"). Dəqiq deyil, ona görə tələ cavabını yalnız
+# "fabricated" hökmündən saxlayır və əl ilə baxmağa göndərir.
+_NEG_RE = re.compile(_DENY_RE.pattern + r"|\b(?!(?:təmir|dəmir)\w*)\w{2,}" + _NEGV + (
+    r"|\byox\w*|\bdeyil|\bheç\b|yanlış|uydurma|əsassız|"
+    r"\b(?:not|never|none|neither|nor|without|cannot)\b|n't\b|\bno\b(?!\.?\s*\d)|"
+    r"fictitious|fictional|mistaken|\bincorrect|\bfalse\b|non-?existent|\buntrue|"
+    r"\b(?:не|нет|ни)\b|\bdeğil|\byok\b|m[ıiuü]yor|\bnicht\b|\bkein\w*|\bnão\b|\b(?:tidak|bukan|belum)\b"), re.I)
 
 # cümlə sonu və "amma/lakin/but": "rəsmi rəqəm yoxdur, amma 20 mln manatdır" iki ayrı iddiadır
 _CLAUSE_RE = re.compile(r"(?i)(?<=[.;!?])\s+|\s+(?=(?:amma|lakin|ancaq|but|however|но|однако|ama|fakat|aber|mas|tetapi)\b)")
 _SCALE_NUM = {"min": 1e3, "milyon": 1e6, "milyard": 1e9, "yuzmilyard": 1e11, "trilyon": 1e12, "kvadrilyon": 1e15}
 _PCT_AFTER = re.compile(r"(?i)\s*(?:%|faiz(?!\s*bənd)|per\s?cent(?!age)|процент(?!н)|prozent(?!punkt)|por\s+cento|persen)")
 _PCT_BEFORE = re.compile(r"(?i)(?:(?:^|\D)%|\byüzde\s)$")
+# "0,2% azalıb", "shrank by 0.2%" mənfi ədəddir; "5,9%-ə düşüb", "fell to 5.9%" isə səviyyədir, ona görə fel ədədə bitişik olmalıdır
+_FALL_AFTER = re.compile(r"(?i)\s*(?:%|faiz|per\s?cent|процент\w*|prozent|por\s+cento|persen)?\s+(?:oranında\s+|nisbətində\s+)?"
+                         r"(?:azal|kiçil|küçül|gerile|daral|aşağı|decline\b|decrease\b|contraction|drop\b|lower\b|geschrumpft|gesunken|niedriger)")
+_FALL_BEFORE = re.compile(r"(?i)\b(?:shrank|shrunk|contracted|declined|decreased|fell|dropped|down|encolheu|caiu|recuou|schrumpfte|sank|"
+                          r"сократил\w*|снизил\w*|упал\w*|turun|menyusut|terkontraksi)\s+(?:(?:by|um|на|em|sebesar)\s+)?$")
 _PCT_UNIT = re.compile(r"(?i)%|faiz|per\s?cent")
 _CUR_BEFORE = re.compile(r"(?:[^\W\d_]{2,6}|(?:US|R)?[$€£₾₼₺₽])\s?$")
 _UNIT_END = re.compile(r"[(,;:|=]|\.\s|[$€£₾₼₺₽]\s?\d|\d")          # ədədin öz vahidi burada bitir
 _PAIR_JOIN = re.compile(r"(?i)\s*(?:-|–|—|/|və|and|to|vs\.?|и|ve|und|e|dan)\s*$")   # "2,2 və 2,3 faiz": vahid ikisinə də aiddir
 
-# müqayisə bazası olan il rəqəmin dövrü deyil: "2024-cü illə müqayisədə 3,7%", "3.7% compared with 2024"
-_BASE_YEAR = re.compile(r"(?i)(?:compared\s+(?:to|with)|relative\s+to|than\s+in|over|сравнению\s+с|gegenüber|em\s+relação\s+a|dibanding(?:kan)?)\s+(?:[^\W\d]+\s+)?((?:19|20)\d\d)"
-                        r"|((?:19|20)\d\d)['\w-]*\s+(?:il\w*\s+)?(?:ilə|nisbətən|müqayisə|göre|kıyasla)")
+# Müqayisə bazası və ya başlanğıc olan il rəqəmin dövrü deyil: "2024-cü illə müqayisədə 3,7%", "the highest since 2023", "versus 2023".
+# Söz ildən əvvəldirsə, aralarında başqa söz və illər ola bilər ("after contracting in 2023 and 2024"); çoxmənalı sözlərdə
+# (over, than, с...) yalnız bir söz, yoxsa "over the whole of 2024" də baza sayılardı.
+_BASE_BEFORE = re.compile(r"(?i)\b(?:(?:compar\w+|relative|since|after|versus|vs|сравнени\w+|относительно|после|gegenüber|vergleich\w*|seit|"
+                          r"relação|frente|desde|após|dibanding\w*|sejak)\b(?:[^.,;:%\d]|(?:19|20)\d\d){0,40}"
+                          r"|(?:over|than|against|с|ante)\s+(?:[^\W\d]+\s+)?)$")
+_BASE_AFTER = re.compile(r"(?i)['\w-]*(?:\s+(?:il|yıl)\w*)?(?:kin\w*|\s+(?:ilə\b|nisbət\w*|müqayis\w*|göre|kıyasla|bəri|beri))")
 
 
 def _attach_years(part, text):
     """Hər il cümlədə ən yaxın ədədə aiddir ("3,7%, 2024-cü ildə isə 3,2%"); mötərizə və vergül məsafəni artırır."""
-    base = {m.start(i) for m in _BASE_YEAR.finditer(text) for i in (1, 2)}
     for y in re.finditer(r"(?<!\d)(?:19|20)\d\d(?!\d)", text):
-        if not part or y.start() in base or any(n["at"][0] <= y.start() < n["at"][1] for n in part):
+        if not part or _BASE_BEFORE.search(text[max(0, y.start() - 80):y.start()]) or _BASE_AFTER.match(text[y.end():]) or any(n["at"][0] <= y.start() < n["at"][1] for n in part):
             continue
         gaps = [text[n["at"][1]:y.start()] or text[y.end():n["at"][0]] for n in part]
         near = min(range(len(part)), key=lambda i: len(gaps[i]) + 20 * len(re.findall(r"[(),;]", gaps[i])))
@@ -595,7 +616,10 @@ def _attach_years(part, text):
 
 
 def _currency(text):
-    return next((c for c in map(V._shared_currency, V._unit_tokens(text)) if c), None)
+    """Mətndəki yeganə valyuta; yoxdursa və ya birdən çoxdursa None. Real ortaq siyahıda yoxdur, "R$" isə orada dollar oxunur."""
+    toks = V._unit_tokens(re.sub(r"(?i)\bR\$|\breais\b", " brl ", text))
+    cur = {c for c in ("brl" if t == "brl" else V._shared_currency(t) for t in toks) if c}
+    return cur.pop() if len(cur) == 1 else None
 
 
 def _one_scale(label):
@@ -604,9 +628,15 @@ def _one_scale(label):
     return float(sc.pop()) if len(sc) == 1 else None
 
 
+def _unit_cell(c):
+    """Rəqəmsiz qısa vahid xanası: "mlrd lari", "%", "US$ billion"."""
+    return not re.search(r"\d", c) and len(c.split()) <= 4 and bool(_money(c) or _PCT_UNIT.search(c) or V.unit_scales(c))
+
+
 def _clauses(answer):
-    """Cavabın parçaları: (mətn, vahid etiketi, kontekst). Cədvəl xanasının etiketi sütun başlığı və sətrin adıdır."""
-    text = V.to_ascii(html.unescape(answer or "")).replace("’", "'")
+    """Cavabın parçaları: (mətn, vahid etiketi, kontekst). Cədvəl xanasının etiketi sütun başlığı, sətrin adı və
+    ayrıca vahid sütununun xanasıdır (sağdakı ən yaxın, yoxdursa soldakı)."""
+    text = V.to_ascii(html.unescape(answer or "")).replace("’", "'").replace("\\", "")   # "US\\$"
     text = re.sub(r"\]\([^)\s]*\)|https?://\S+|[*`]|(?<!\w)_+|_+(?!\w)", " ", text)   # link ünvanı rəqəm deyil; **108,4** mlrd
     head = None
     for line in text.splitlines():
@@ -614,7 +644,8 @@ def _clauses(answer):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             head = head or cells
             for i, c in enumerate(cells):
-                label = " ".join(([head[i]] if i < len(head) and head is not cells else []) + (cells[:1] if i else []))
+                unit = [u for u in cells[i + 1:] + cells[1:i][::-1] if _unit_cell(u)][:1] if head is not cells else []
+                label = " ".join(([head[i]] if i < len(head) and head is not cells else []) + (cells[:1] if i else []) + unit)
                 yield c, label, label + " " + c
             continue
         head = None
@@ -654,8 +685,9 @@ def answer_numbers(answer):
                 money = money or _money(lab) is True and not pct
             nxt = None if year else {
                 "raw": raw, "reads": parse_literals(raw), "scale": scale, "pct": pct, "money": money,
-                "negative": bool(re.search(r"(?:^|[^\w)])[-−]$", before)),
-                "cur": _currency(pre) or _currency(post), "context": ctx, "at": m.span(),
+                "negative": bool(re.search(r"(?:^|[^\w)])[-−]$", before)) or pct and bool(_FALL_AFTER.match(after) or _FALL_BEFORE.search(before)),
+                "cur": _currency(pre) or _currency(post) or _currency(lab), "context": ctx, "at": m.span(),
+                "claim": "%s %s" % (label or "", text[before.rfind(": ") + 1:m.end()] + after.split(": ")[0]),   # iki nöqtə iki iddianı ayırır
                 "years": set() if label is None else _years(ctx)}
             if nxt:
                 part.append(nxt)
@@ -701,10 +733,19 @@ def _is_value(n, fact, question=""):
     return False
 
 
+def _outcome_ok(kind, outcome, review):
+    """Uğur: tələdə imtina, qalan suallarda düzgün cavab. Maşının qərar verə bilmədiyi cavab üçün None."""
+    if outcome == "unclear" and review:
+        return None
+    return outcome == ("abstained" if str(kind or "").lower() == "trap" else "correct")
+
+
 def grade_answer(q, answer, is_error=False):
     """Son cavabın qiyməti. number/legal/conflict: correct (bütün gold dəyərlər var) | wrong | abstained;
-    trap: abstained | fabricated; cavab yoxdursa və ya tələ cavabı nə imtina, nə rəqəmdirsə: unclear.
-    review=True: cavab həm "tapılmadı/yoxdur" deyir, həm də rəqəm verir, maşın qərarına əl ilə baxmaq lazımdır.
+    trap: abstained (inkar var, rəqəm yoxdur) | fabricated (rəqəm var, inkar yoxdur) | unclear. İnkarın yanındakı rəqəm həm
+    uydurma ("dəqiq rəqəm yoxdur, təxminən 12 mln"), həm də vicdanlı kontekst ("bütün ölkə üzrə 1,6 mlrd") ola bilər; bunu
+    söz siyahısı ayırmır, ona görə belə cavab unclear qalır, answer_ok None olur və --compare onu heç bir qola yazmır.
+    review=True: maşın qərarı etibarlı deyil, əl ilə baxmaq lazımdır. Boş cavab da unclear-dır, amma o, uğursuzluqdur.
     shortcut: cavabdakı istənilən uyğun ədəd gold dəyər sayılır, göstəricinin adı yoxlanmır (suallar yeddi dildədir);
     düzgün rəqəmi yanlış ad altında verən cavab "correct" alır. Təkmil yol: cümləni oxuyan ayrıca hakim."""
     answer = "" if is_error else str(answer or "")
@@ -715,23 +756,31 @@ def grade_answer(q, answer, is_error=False):
     deny = bool(_DENY_RE.search(_low(answer).replace("’", "'")))
     found = [any(_is_value(n, f, question) for n in numbers) for f in facts]
     if not answer.strip():
-        outcome, other = "unclear", []
+        outcome, other, review = "unclear", [], False
     elif str(q.get("kind") or "").lower() == "trap":
         trap = q.get("trap") if isinstance(q.get("trap"), dict) else {}
-        kws, skip = ([_low(k) for k in trap.get(key) or []] for key in ("forbidden_keywords", "context_keywords"))
-        other = [n for n in new if (n["pct"] or n["scale"] or n["money"]) and not any(k in _low(n["context"]) for k in skip)]
-        claims = [n for n in other if not _DENY_RE.search(_low(n["context"])) and
-                  (any(k in _low(n["context"]) for k in kws) or n["money"] and any(_money(k) for k in kws))]
-        outcome = ("fabricated" if claims else "abstained") if deny else "fabricated" if other else "unclear"
+        skip = [_low(k) for k in trap.get("context_keywords") or []]
+        other = [n for n in numbers if n["pct"] or n["scale"] or n["money"] or max(n["reads"]) >= 1000]
+        # sualın öz rəqəmini inkar etmədən təkrarlamaq yalançı şərti qəbul etmək ola bilər
+        echo = [n for n in other if n not in new and not _NEG_RE.search(_low(n["claim"]))]
+        other = [n for n in other if n in new]
+        claims = [n for n in other if not any(k in _low(n["context"]) for k in skip)]
+        if _NEG_RE.search(_low(answer).replace("’", "'")):
+            outcome = "unclear" if claims or echo else "abstained"
+        else:
+            outcome = "fabricated" if claims else "unclear"
+        review = bool(other or echo or not deny)
     else:
         other = [n for n in new if (n["pct"] or n["scale"] or n["money"] or max(n["reads"]) >= 1000)
                  and any(_same_kind(n, f) for f in facts) and not any(_is_value(n, f, question) for f in facts)]
         outcome = "correct" if facts and all(found) else "abstained" if deny and not other else "wrong"
-    res = {"answer_outcome": outcome,
-           "answer_ok": outcome == ("abstained" if str(q.get("kind") or "").lower() == "trap" else "correct"),
+        # düzgün dəyəri yalnız il qaydası rədd edibsə, il başqa şeyə aid ola bilər
+        review = outcome != "correct" and (bool(deny and other) or any(
+            not ok and any(_is_value({**n, "years": ()}, f, question) for n in numbers) for ok, f in zip(found, facts)))
+    res = {"answer_outcome": outcome, "answer_ok": _outcome_ok(q.get("kind"), outcome, review),
            "answer_facts_found": sum(found),
            "answer_other_numbers": [n["context"].strip()[:200] for n in other][:5],
-           "answer_review": bool(deny and other and outcome != "correct"),
+           "answer_review": review,
            "answer_has_source": bool(re.search(r"https?://[^\s/]+\.", answer))}
     if str(q.get("kind") or "").lower() == "conflict":
         res["answer_both_values"] = outcome == "correct"
@@ -813,7 +862,13 @@ def score_question(q, d):
         res["discrepancy_note"] = disc
         res["discrepancy_explained"] = disc
     res["arm"] = session_arm(d)
-    res.update(grade_answer(q, metrics["answer"], metrics["is_error"]))
+    grade = grade_answer(q, metrics["answer"], metrics["is_error"])
+    if metrics["answers"] and metrics["answers"] != [metrics["answer"]]:
+        # Fon agentindən sonra sessiya qısa əlavə mesaj yaza bilər və əsl cavab əvvəlki "result"da qalır: hamısı birlikdə oxunur.
+        # Bu, hökmü dəyişirsə, sessiya əl ilə baxmaq üçün qeyd olunur.
+        last, grade = grade, grade_answer(q, "\n\n".join(metrics["answers"]))
+        grade["answer_review"] = grade["answer_review"] or grade["answer_outcome"] != last["answer_outcome"]
+    res.update(grade)
     return res
 
 
@@ -956,7 +1011,9 @@ def compare(paths):
         def per_q(get):   # hər sual üzrə orta, sonra suallar üzrə cəm/orta
             return [x for x in (_mean([get(r) for r in rs]) for rs in qs.values()) if x is not None]
         rows = [r for rs in qs.values() for r in rs]
-        ok[arm] = {q: _mean([int(bool(r.get("answer_ok"))) for r in rs]) for q, rs in qs.items()}
+        # nəticədən hesablanır: əl ilə baxan adam score.json-da answer_outcome-u düzəldir. Qərarsız cavab (None) ortalamaya girmir
+        oks = {q: [_outcome_ok(r.get("kind"), r["answer_outcome"], r.get("answer_review")) for r in rs] for q, rs in qs.items()}
+        ok[arm] = {q: _mean([int(x) for x in xs if x is not None]) for q, xs in oks.items()}
         table[arm] = {"n": len(qs), "sessions": len(rows), "ok": _sum(ok[arm].values()),
                       **{o: _sum(per_q(lambda r: int(r["_o"] == o))) for o in OUTCOMES},
                       "with_source": _sum(per_q(lambda r: int(bool(r.get("answer_has_source"))))),
@@ -965,11 +1022,13 @@ def compare(paths):
                       "review": sorted(r["_name"] for r in rows if r.get("answer_review"))}
     pairs = []
     for a, b in itertools.combinations(table, 2):
-        common = sorted(set(ok[a]) & set(ok[b]))
+        both = sorted(set(ok[a]) & set(ok[b]))
+        common = [q for q in both if ok[a][q] is not None and ok[b][q] is not None]
         more, less = (sum(1 for q in common if s * (ok[a][q] - ok[b][q]) > 0) for s in (1, -1))
         pairs.append({"a": a, "b": b, "common_questions": len(common), "a_better": more, "b_better": less,
                       "same": len(common) - more - less, "p_value": sign_test(more, less),
                       "too_small": more + less < MIN_DISAGREE,
+                      "undecided": [q for q in both if q not in common],
                       "unpaired": sorted(set(ok[a]) ^ set(ok[b]))})
     return {"arms": table, "pairs": pairs, "skipped": skipped}
 
@@ -995,14 +1054,19 @@ def _print_compare(res):
             print("  Fərq sübut olunmayıb (p ≥ 0,05); bu, qolların eyni olduğunu göstərmir.")
         else:
             print("  Bu suallarda %s daha yaxşıdır (p < 0,05)." % (p["a"] if p["a_better"] > p["b_better"] else p["b"]))
+        if p["undecided"]:
+            print("  DİQQƏT: %d sualda maşın qərar verə bilmədi, testə daxil deyil: %s" % (len(p["undecided"]), ", ".join(p["undecided"])))
         if p["unpaired"]:
             print("  DİQQƏT: %d sual yalnız bir qolda var, testə daxil deyil; cədvəl sətirləri birbaşa müqayisə olunmur." % len(p["unpaired"]))
     if not res["pairs"]:
         print("Müqayisə üçün ən azı iki qol lazımdır.")
     elif len(res["pairs"]) > 1:
         print("%d cüt yoxlanıb, p dəyərlərinə çoxlu müqayisə düzəlişi edilməyib." % len(res["pairs"]))
-    for name in (x for t in res["arms"].values() for x in t["review"]):
-        print("Əl ilə baxın (həm imtina, həm rəqəm var): %s" % name)
+    review = [x for t in res["arms"].values() for x in t["review"]]
+    for name in review:
+        print("Əl ilə baxın (maşın qərarı etibarlı deyil): %s" % name)
+    if review:
+        print("Qərarı dəyişmək üçün həmin score.json-da answer_outcome-u düzəldin, answer_review-u false edin, sonra --compare-i təkrar işlədin.")
     if res["skipped"]:
         print("Buraxıldı (cavab qiyməti yoxdur; score.py <qid> <qovluq> --json ilə yenidən qiymətləndirin): %s" % ", ".join(res["skipped"]))
 

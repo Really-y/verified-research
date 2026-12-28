@@ -7,7 +7,7 @@
 ARM="${ARM:-plugin}"
 case "$ARM" in plugin|plain|prompt) ;; *) echo "ARM yanlışdır: $ARM (plugin, plain və ya prompt)" >&2; exit 2;; esac
 d="$1"; q="$2"; P="${PLUGIN:-$(cd "$(dirname "$0")/../.." && pwd)}"; mkdir -p "$d/logs"; cd "$d"
-PLUG=(--plugin-dir "$P"); CAP=()
+PLUG=(--plugin-dir "$P"); CAP=(); rm -f logs/arm.txt   # təkrar işlənən qovluqda əvvəlki qolun adı qalmasın
 if [ "$ARM" != plugin ]; then PLUG=(); echo "$ARM" > logs/arm.txt; fi   # score.py qolu buradan oxuyur; fayl yoxdursa plugin
 # ingiliscə: suallar bir neçə dildədir, eyni cümlə hamısına əlavə olunur
 if [ "$ARM" = prompt ]; then q="$q Give a source link and a verbatim quote from that source for every figure."; fi
