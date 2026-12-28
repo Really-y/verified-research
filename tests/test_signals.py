@@ -217,6 +217,11 @@ for px, py, hit in (("2025-01-21", "2025-01-22", 1), ("2025-01", "2025-01-21", 1
         one(s, fs, "9.1") if hit else silent(s, fs)
 usd = [f("a", "USD məzənnəsi", "1,70", "manat", "2025-01-21", country="AZ"), f("b", "USD məzənnəsi", "1,95", "manat", "2025-01-22", country="AZ")]
 silent("{{y:2025-01-21}} tarixində ən yüksək USD məzənnəsi {{fu:a}} olub.", usd)      # dəqiq gün yazılıb
+# yığılan dövrlər: hamısı yanvardan başlayır, amma eyni dövr deyil
+for p1, p2 in (("yanvar-mart 2025", "yanvar-iyun 2025"), ("2025-01/2025-03", "2025-01/2025-06"), ("yanvar 2025", "yanvar-mart 2025")):
+    silent("{{y:Yanvar-mart 2025}} dövründə ixrac {{fu:a}} ilə rekord həddə çatıb.",
+           [f("a", "İxrac", "7,1", "mlrd USD", p1, country="AZ"), f("b", "İxrac", "13,9", "mlrd USD", p2, country="AZ")])
+one("Maksimum CVSS balı {{f:a}}-dir.", pair("Ən yüksək CVSS balı", "8.8", "", "9.8", ""), "9.8")   # adda min/max yoxdur: iddiadır
 # ölkəsi yazılmayan yaxın rəqəmlər ayrı obyekt ola bilər
 one("Ən yüksək CVSS balı {{f:a}}-dir.", pair("MySQL boşluğunun CVSS balı", "8.8", "", "9.1", ""), "9.1")
 # itmiş fakt: ölkə və vahid də eyni olmalıdır, dövrün yazılışı isə fərqlənə bilər

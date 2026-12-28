@@ -372,6 +372,17 @@ for qid, text in [("de_population_2024", tab("Kennzahl | Wert | Quelle", "Bevöl
                   ("de_gdp_growth_2025", tab("Kennzahl | Wert | Einheit", "BIP-Wachstum 2025 | 0,2 | Prozent")),
                   ("ge_coffee", tab("Məhsul | Dəyər | Vahid | Həcm | Vahid", "Qəhvə, 2025 | 56 880,4 | min USD | 7 787,8 | ton")),
                   ("ge_cpi", "Georgia recorded a 5.9-percent annual inflation rate in October 2026."),
+                  # vahid sütunu soldadır, sətrin adında və ya ayrıca sütunda il var; vahid xanasında əlavə söz var
+                  (GDP, tab("Göstərici | Vahid | Dəyər", "ÜDM 2025 | mlrd lari | 108,4", "Adambaşına ÜDM 2025 | USD | 10 045,5")),
+                  (GDP, tab("Göstərici | İl | Vahid | Dəyər", "ÜDM | 2025 | mlrd lari | 108,4", "Adambaşına ÜDM | 2025 | USD | 10 045,5")),
+                  ("ge_food", tab("Göstərici | Dəyər | Vahid", "İctimai iaşə dövriyyəsi | 2 327,1 | mln lari", "Tbilisi əhalisi | 1 369,4 | min nəfər")),
+                  ("ge_cpi", tab("Indicator | Value | Unit", "Annual inflation, October 2026 | 5.9 | % y/y")),
+                  ("kz_population_2025", tab("Показатель | Значение | Единица", "Население | 20,84 | млн человек")),
+                  # əvvəlki azalma, sonra artım: rəqəm artıma aiddir
+                  ("de_gdp_growth_2025", "The economy shrank in 2024 and grew by 0.2% in 2025."),
+                  ("de_gdp_growth_2025", "Nach zwei Jahren, in denen das BIP sank, wuchs es 2025 um 0,2 %."),
+                  ("de_gdp_growth_2025", "ВВП сократился в 2023 и 2024 годах, а в 2025 году вырос на 0,2%."),
+                  ("br_gdp_growth_2024", "Inflation fell in 2023 and GDP grew by 3.4% in 2024."),
                   ("ge_cpi", "In October 2026 inflation fell to 5.9%."), ("id_inflation_dec_2024", "İnflyasiya 1,57 faiz aşağı səviyyədə qalıb.")]:
     g = S.grade_answer(GOLD[qid], text)
     assert g["answer_outcome"] == "correct", (qid, text, g)

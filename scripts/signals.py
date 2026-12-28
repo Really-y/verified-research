@@ -220,7 +220,7 @@ def _sup_card(f):
     names |= {w for a, c in V._CONFLICT_COUNTRY_ALIASES.items() if c == country for w in a.split()}
     # rəqəmlər də mənanı dəyişir: "15–24 yaş" və "25–64 yaş", "CVSS 3.1" və "CVSS 4.0"
     return {"reads": reads, "sep": re.findall(r"[.,]", val), "unit": unit, "toks": toks, "names": names,
-            "digits": sorted(re.findall(r"\d+", bare)), "sup": bare != ind, "country": country, "years": {int(y) for y in V._period_years(f) or codes.values()},
+            "digits": sorted(re.findall(r"\d+", bare)), "sup": bare != ind, "minmax": bool(_MINMAX.search(ind)), "country": country, "years": {int(y) for y in V._period_years(f) or codes.values()},
             "rest": _period_rest(f), "code": set(codes), "estimate": f.get("type") == "estimate"}
 
 
@@ -249,8 +249,9 @@ def _comparable(a, b, sent, scope_years, span, subyear):
         if not both or not (_WORLD.search(sent) or any(w in _COUNTRIES for w in re.findall(r"\w+", sent))):
             return False
     if subyear:   # ay və ya rüb yazılıb: yalnız eyni ayın / rübün tapıntısı; dəqiq gün yazılıbsa, yalnız həmin günün
-        n = 1 if a["rest"] and a["rest"][0].startswith("ay") and not _FULL_DATE.search(sent) else None
-        if not a["rest"] or a["years"] != b["years"] or a["rest"][:n] != b["rest"][:n]:
+        # (gün atılır, aylar bütöv qalır: "yanvar-mart" və "yanvar-iyun" fərqli dövrdür)
+        ra, rb = ([t for t in c["rest"] if _FULL_DATE.search(sent) or not c["rest"][0].startswith("ay") or not t.isdigit()] for c in (a, b))
+        if not ra or a["years"] != b["years"] or ra != rb:
             return False
     if b["code"] and (a["code"] or a["sup"]):
         if scope_years:
@@ -314,7 +315,7 @@ def _claims_top(clause, a):
     """Cümlə hissəsindəki üstünlük dərəcəsi məhz bu tapıntının göstəricisinə aiddirsə +1 / -1, deyilsə 0."""
     hits = [(m, s, lvl) for s, lvl, rx in _SUP for m in rx.finditer(clause)]
     hits = [h for h in hits if not any(o is not h and o[0].start() <= h[0].start() and h[0].end() < o[0].end() for o in hits)]
-    if a["sup"]:   # "minimum əməkhaqqı" göstəricinin adıdır, birincilik iddiası deyil
+    if a["minmax"]:   # "minimum əməkhaqqı" göstəricinin adıdır, birincilik iddiası deyil
         hits = [h for h in hits if not _MINMAX.match(h[0].group())]
     if len(hits) != 1:
         return 0

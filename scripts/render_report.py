@@ -48,7 +48,7 @@ def main():
     print("yazıldı: %s" % dst)
     try:   # yoxlayıcı sonrakı düzəlişlərdə itən faktları bununla tapır
         signals.record_history(src.with_name(stem), src.read_text(encoding="utf-8"), findings)
-    except OSError as e:
+    except (OSError, ValueError) as e:
         print("  qeyd: istinad tarixçəsi yazılmadı: %s" % e)
     return 0
 

@@ -13,7 +13,9 @@ Necə yoxlanıb: hər işi ayrıca agent qurdu, başqa agent sındırmağa çal�
 
 arXiv üzrə təkrar yoxlama müəllifin yalnız şərhdə geri götürdüyü məqalələrin "TƏMİZ" çıxdığını tapdı. İndi belə şərh olanda arXiv-in versiya tarixçəsi oxunur. Canlı yoxlama (2026-12-28): geri götürülmüş 5 məqalənin 5-i tutulur, çıxarılıb sonra bərpa olunmuş 3 məqalənin 3-ü "TƏMİZ" qalır.
 
-Məlum məhdudiyyətlər: bütün sınaq cümlələrini agentlər uydurub, real hesabatlarda yanlış xəbərdarlıq tezliyi məlum deyil. "Ən ..." siqnalı başlıqdakı məhdudiyyəti ("Dövlət sektoru") görmür və eyni ölkə üzrə 10%-dən yaxın rəqəmləri ikinci mənbə sayıb susur. `{{caveats}}` ilə göstərilib sonra silinən fakt itmiş sayılmır. `paper_check.py` bəzi real konfrans məruzələrini və kitabları "Başqa nüsxə" adlandırır, istifadəçinin yazdığı DOI-də "<...>" varsa, onu kəsir.
+Buraxılışdan əvvəl son düzəlişləri 3 müstəqil baxış oxudu və 4 gerilmə tapdı (soldakı vahid sütunu, "min nəfər" kimi vahidlər, "azaldı, sonra 0,2% artdı" cümləsi, "yanvar-mart" ilə "yanvar-iyun" eyni ay sayılırdı). Düzəldilib; 208 cavablıq dəstdə əvvəlki versiya ilə müqayisədə yalnız 2 cavab sərtləşib, ikisi də qəsdəndir.
+
+Məlum məhdudiyyətlər: bütün sınaq cümlələrini agentlər uydurub, real hesabatlarda yanlış xəbərdarlıq tezliyi məlum deyil. "Ən ..." siqnalı başlıqdakı məhdudiyyəti ("Dövlət sektoru") görmür və eyni ölkə üzrə 10%-dən yaxın rəqəmləri ikinci mənbə sayıb susur. Ölkəsi yazılmayan tapıntıda (məsələn, qlobal bazar) isə ikinci mənbənin yaxın rəqəmi yanlış xəbərdarlıq verə bilər. `{{caveats}}` ilə göstərilib sonra silinən fakt itmiş sayılmır. `paper_check.py` bəzi real konfrans məruzələrini və kitabları "Başqa nüsxə" adlandırır, istifadəçinin yazdığı DOI-də "<...>" varsa, onu kəsir.
 
 ## 2026-12-25, v0.13.0: öz suallarını müstəqil baxışlarla yaradan `questioner`
 

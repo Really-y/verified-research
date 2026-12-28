@@ -591,9 +591,12 @@ _FALL_AFTER = re.compile(r"(?i)\s*(?:%|faiz|per[\s-]?cent|процент\w*|proz
                          r"(?:azal|kiçil|küçül|geril[eə]|daral|aşağı(?!\s+səviyyə)|decline\b|decrease\b|contraction|drop\b|lower\b|geschrumpft|gesunken|niedriger|zurück)")
 _FALL_VERB = (r"(?:shrank|shrunk|contracted|declined|decreased|fell|dropped|down|encolheu|caiu|recuou|schrumpfte|sank|"
               r"сократил\w*|снизил\w*|упал\w*|turun|menyusut|terkontraksi)")
-# feldən uzaq ədəd yalnız fərq bildirən ön sözlə: "sank 2025 preisbereinigt um 0,2 %", "fell by around 0.2%"
+_RISE_VERB = (r"(?:gr[eo]w|rose|ris(?:e|ing)|increas|expand|recover|rebound|climb|up\b|higher|wuchs|wachs|gewachsen|stieg|gestiegen|"
+              r"выр[ао]с|увелич|подн|cresc|aument|subiu|tumbuh|naik|meningkat)")
+# feldən uzaq ədəd yalnız fərq bildirən ön sözlə: "sank 2025 preisbereinigt um 0,2 %", "fell by around 0.2%";
+# arada artım feli varsa, ədəd ona aiddir: "shrank in 2024 and grew by 0.2% in 2025"
 _FALL_BEFORE = re.compile(r"(?i)(?:\b" + _FALL_VERB + r"\s+(?:(?:by|um|на|em|sebesar)\s+)?"
-                          r"|\b" + _FALL_VERB + r"\b(?:[^.;%\d]|(?:19|20)\d\d){0,50}\b(?:by|um|на|sebesar)\s+(?:[^\W\d]+\s+)?"
+                          r"|\b" + _FALL_VERB + r"\b(?:(?!\b" + _RISE_VERB + r")[^.;%\d]|(?:19|20)\d\d){0,50}\b(?:by|um|на|sebesar)\s+(?:[^\W\d]+\s+)?"
                           r"|\b(?:minus|mənfi|минус|queda\s+de|kontraksi(?:\s+sebesar)?)\s+)$")
 _PCT_UNIT = re.compile(r"(?i)%|faiz|yüzde|per\s?cent|\bpct\b|процент|prozent|por\s+cento|persen")
 _CUR_BEFORE = re.compile(r"(?:[^\W\d_]{2,6}|(?:US|R)?[$€£₾₼₺₽])\s?$")
@@ -633,10 +636,9 @@ def _one_scale(label):
 
 
 def _unit_cell(c):
-    """Vahid xanası: hər sözü vahiddir ("mlrd lari", "%", "US$ billion"). "Eurostat" və "Avropa Komissiyası" mənbədir."""
-    words = re.sub(r"(?i)\bper\s+cent\b", "percent", c).split()
-    unit = lambda w: bool(_currency(w) or _PCT_UNIT.search(w) or V.unit_scales(w) or re.fullmatch(r"(?i)us|abş|nominal", w))
-    return 0 < len(words) <= 4 and not re.search(r"\d|(?i:eurost|europ|eurom|avrop|европ)", c) and all(map(unit, words))
+    """Rəqəmsiz qısa vahid xanası: "mlrd lari", "%", "US$ billion", "min nəfər". "Eurostat" və "Avropa Komissiyası" avro deyil, mənbədir."""
+    return (not re.search(r"\d|(?i:eurost|europ|eurom|avrop|европ|еврост)", c) and len(c.split()) <= 5
+            and bool(_money(c) or _PCT_UNIT.search(c) or V.unit_scales(c)))
 
 
 def _clauses(answer):
@@ -651,7 +653,9 @@ def _clauses(answer):
             head = head or cells
             for i, c in enumerate(cells):
                 # soldakı vahid əvvəlki rəqəmindirsə ("56 880 | min USD | 7 787 | ton"), bu xanaya aid deyil
-                left = [cells[j] for j in range(i - 1, 0, -1) if not re.search(r"\d", cells[j - 1])]
+                # (sətrin adındakı və ayrıca sütundakı il rəqəm deyil)
+                left = [cells[j] for j in range(i - 1, 0, -1)
+                        if j == 1 or not re.search(r"\d", re.sub(r"\b(?:19|20)\d\d\b", "", cells[j - 1]))]
                 unit = [u for u in cells[i + 1:] + left if _unit_cell(u)][:1] if head is not cells else []
                 label = " ".join(([head[i]] if i < len(head) and head is not cells else []) + (cells[:1] if i else []) + unit)
                 yield c, label, label + " " + c
