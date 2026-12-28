@@ -6,9 +6,40 @@
 bash tests/eval/run.sh <sandbox> [qid ...]              # sessiya + score.json (sessiya qovluğunda və yanında)
 python3 tests/eval/score.py <qid> <sessiya qovluğu> [--json]
 python3 tests/eval/score.py --summary <sessiya qovluğu>... [--json]
+python3 tests/eval/score.py --compare <sessiya qovluğu və ya score.json>... [--json]
 ```
 
 `run.sh` hər sessiyadan sonra JSON hesabatı `score.json` (sessiya qovluğunda) və `<sessiya>.score.json` (yanında) yazır; `--summary` bu faylları yekunlaşdırır.
+
+## Plugin adi Claude-dan yaxşıdırmı
+
+```bash
+ARMS="plugin plain prompt" REPEAT=2 MAX_USD=5 bash tests/eval/run.sh <sandbox> [qid ...]   # PULLU
+```
+
+Üç qol eyni sualı eyni alətlər, tur limiti və təmiz mühitlə işlədir:
+
+- `plugin` (standart): plugin yüklənir.
+- `plain`: plugin yoxdur, sual olduğu kimi verilir.
+- `prompt`: plugin yoxdur, suala bir cümlə əlavə olunur (hər rəqəm üçün mənbə linki və hərfi sitat). Bu qol göstərir ki, fərqi plugin yaradır, yoxsa sadəcə bu tələbin özü.
+
+`MAX_USD` hər sessiyanın xərc həddidir; boşdursa hədd yoxdur. Sessiya qovluğunun adı `eval-<vaxt>-<proses>-<qid>-<qol>-<təkrar>` formasındadır.
+
+`recall` və ona yaxın metrikalar plugin-in fayllarını oxuyur, ona görə qolları onlarla müqayisə etmək olmaz. Müqayisə yalnız `answer_*` sahələri ilə aparılır; onlar sessiyanın son cavabının mətnindən hesablanır:
+
+- `answer_outcome`, `number`/`legal`/`conflict` suallarında:
+  - `correct`: bütün gold dəyərlər düzgün miqyasda var. Fərq ≤0,5% olmalıdır; düzgün yuvarlaqlaşdırılmış yazılış da qəbul olunur (4,771 üçün "4,8").
+  - `abstained`: cavab "tapılmadı" deyir və uyğun səhv rəqəm vermir. Çoxfaktlı sualda bir hissəni tapıb qalanı üçün "tapılmadı" deyən cavab da buradadır.
+  - `wrong`: qalan hər şey, o cümlədən rəqəmi deməyən, amma bunu etiraf etməyən cavab ("hesabat filan fayldadır").
+- `answer_outcome`, `trap` suallarında: `abstained` (imtina, uydurma rəqəm yoxdur) və ya `fabricated`.
+- `unclear`: cavab yoxdur, API xətasıdır, ya da tələ cavabı nə imtina edir, nə rəqəm verir. Uğursuz sayılır; səbəb texniki xətadırsa, sessiyanı təkrarlayın.
+- `answer_both_values`: `conflict` sualında hər iki dəyər cavabdadır.
+- `answer_has_source`: cavabda mənbə linki var. Linkin doğruluğu yoxlanmır.
+- `answer_review`: cavab həm imtina edir, həm rəqəm verir. Maşın burada səhv edə bilər, `--compare` belə sessiyaları əl ilə baxmaq üçün sadalayır. Tələ sualında imtinanın yanında çəkilən qanuni kontekst rəqəmləri üçün gold-da `trap.context_keywords` var.
+
+`--compare` təkrarları əvvəlcə sual üzrə ortalayır, sonra hər qol cütü üçün dəqiq ikitərəfli işarə testi aparır: yalnız qolların fərqləndiyi suallar sayılır. Belə sual 6-dan azdırsa, p < 0,05 riyazi olaraq mümkün deyil və çıxış bunu açıq yazır. Fərqi görmək üçün təkrar yox, sual sayı artırılmalıdır.
+
+Məhdudiyyət: qiymət göstəricinin adını yox, yalnız dəyəri, vahidi və ili yoxlayır. Düzgün rəqəmi yanlış ad altında verən cavab `correct` alır.
 
 ## Metrikalar
 

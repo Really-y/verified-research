@@ -4,9 +4,12 @@
 İstifadə:
   python3 tests/eval/score.py <qid> <sessiya qovluğu> [--json]
   python3 tests/eval/score.py --summary <sessiya qovluğu>... [--json]
+  python3 tests/eval/score.py --compare <sessiya qovluğu və ya score.json>... [--json]
 """
 import argparse
 import glob
+import html
+import itertools
 import json
 import math
 import re
@@ -404,6 +407,7 @@ def session_metrics(d):
     tool_calls = 0
     agent_calls = 0
     parent_ids = set()
+    is_error = False
     for log in logs:
         try:
             lines = log.read_text(encoding="utf-8", errors="replace").splitlines()
@@ -422,6 +426,7 @@ def session_metrics(d):
             if obj.get("type") == "result":
                 if obj.get("result") is not None:
                     answer = str(obj.get("result") or "")
+                    is_error = bool(obj.get("is_error"))
                 if isinstance(obj.get("total_cost_usd"), (int, float)) and not isinstance(obj.get("total_cost_usd"), bool):
                     cost = float(obj["total_cost_usd"])
                 if isinstance(obj.get("duration_ms"), (int, float)) and not isinstance(obj.get("duration_ms"), bool):
@@ -449,7 +454,7 @@ def session_metrics(d):
     subagents = max(agent_calls, len(parent_ids))
     return {"total_cost_usd": cost, "cost_usd": cost, "duration_ms": duration,
             "tool_calls": tool_calls, "subagents": subagents, "num_turns": num_turns,
-            "answer": answer}
+            "answer": answer, "is_error": is_error}
 
 
 def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
@@ -482,7 +487,7 @@ def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
 
 
 _MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|uzs|gbp|chf|jpy|cny|tl)\b|lari|manat|dollar|dolları|avro|euro|"
-                       r"reais|\bR\$|rupiah|dirham|lira|tenge|so['ʻ’]?m\b|долл|руб|тенге|евро|сум\b|[$€₾₼₺£¥]")
+                       r"reais|\bR\$|rupiah|dirh[aə]m|lira|tenge|so['ʻ’]?m\b|долл|руб|тенге|евро|сум\b|[$€₾₼₺£¥]")
 
 
 def _rate(text):
@@ -547,6 +552,196 @@ def check_wrong_figures(q, findings):
                 "key": bool(f.get("key")),
             })
     return details
+
+
+# ---------- cavab səviyyəsində qiymət: bütün qollar (plugin, plain, prompt) üçün eyni, yalnız son cavabın mətnindən ----------
+
+# "Tapılmadı", "belə qanun yoxdur" kimi imtina ifadələri; gold suallarının dillərində
+_DENY_RE = re.compile(_ABSENT_RE.pattern + (
+    r"|tapılma(?:d|y|m|z)\w*|tapmad\w*|tapa\s+bilm\w*|yoxdur|olmayıb|tətbiq\s+(?:edilmir|olunmur)|tutulmur|qəbul\s+edilməyib|"
+    r"dərc\s+(?:edilm|olunm|etm)[iə]\w*|təsdiqlə(?:nm|yə\s+bilm)\w*|"
+    r"(?:could(?:\s+not|n't)|can(?:\s?not|'t)|unable\s+to|did(?:\s+not|n't)|not\s+able\s+to)\s+(?:find|locate|verify|confirm|identify|determine)|"
+    r"\bthere\s+(?:is|are|was|were)\s+no\b|(?:do|does|did)(?:\s+not|n't)\s+(?:exist|levy|impose|have|publish|introduce|enact)|"
+    r"\bno\s+(?:[\w-]+\s+){0,3}(?:tax|law|threshold|figures?|data|statistics|estimates?|sources?|publication)\b|"
+    r"не\s+(?:удалось|наш[её]?л|найден|существует|публику)|нет\s+(?:\w+\s+){0,2}данных|"
+    r"bulunama|bulamad|mevcut\s+değil|yoktur|"
+    r"não\s+(?:encontr|há|foi\s+possível|existe)|nicht\s+(?:gefunden|finden|verfügbar|ermitteln)|keine\s+(?:\w+\s+){0,2}(?:daten|angaben|zahlen)|"
+    r"tidak\s+(?:ditemukan|menemukan|ada|tersedia)"), re.I)
+
+# cümlə sonu və "amma/lakin/but": "rəsmi rəqəm yoxdur, amma 20 mln manatdır" iki ayrı iddiadır
+_CLAUSE_RE = re.compile(r"(?i)(?<=[.;!?])\s+|\s+(?=(?:amma|lakin|ancaq|but|however|но|однако|ama|fakat|aber|mas|tetapi)\b)")
+_SCALE_NUM = {"min": 1e3, "milyon": 1e6, "milyard": 1e9, "yuzmilyard": 1e11, "trilyon": 1e12, "kvadrilyon": 1e15}
+_PCT_AFTER = re.compile(r"(?i)\s*(?:%|faiz(?!\s*bənd)|per\s?cent(?!age)|процент(?!н)|prozent(?!punkt)|por\s+cento|persen)")
+_PCT_BEFORE = re.compile(r"(?i)(?:(?:^|\D)%|\byüzde\s)$")
+_PCT_UNIT = re.compile(r"(?i)%|faiz|per\s?cent")
+_CUR_BEFORE = re.compile(r"(?:[^\W\d_]{2,6}|(?:US|R)?[$€£₾₼₺₽])\s?$")
+_UNIT_END = re.compile(r"[(,;:|=]|\.\s|[$€£₾₼₺₽]\s?\d|\d")          # ədədin öz vahidi burada bitir
+_PAIR_JOIN = re.compile(r"(?i)\s*(?:-|–|—|/|və|and|to|vs\.?|и|ve|und|e|dan)\s*$")   # "2,2 və 2,3 faiz": vahid ikisinə də aiddir
+
+# müqayisə bazası olan il rəqəmin dövrü deyil: "2024-cü illə müqayisədə 3,7%", "3.7% compared with 2024"
+_BASE_YEAR = re.compile(r"(?i)(?:compared\s+(?:to|with)|relative\s+to|than\s+in|over|сравнению\s+с|gegenüber|em\s+relação\s+a|dibanding(?:kan)?)\s+(?:[^\W\d]+\s+)?((?:19|20)\d\d)"
+                        r"|((?:19|20)\d\d)['\w-]*\s+(?:il\w*\s+)?(?:ilə|nisbətən|müqayisə|göre|kıyasla)")
+
+
+def _attach_years(part, text):
+    """Hər il cümlədə ən yaxın ədədə aiddir ("3,7%, 2024-cü ildə isə 3,2%"); mötərizə və vergül məsafəni artırır."""
+    base = {m.start(i) for m in _BASE_YEAR.finditer(text) for i in (1, 2)}
+    for y in re.finditer(r"(?<!\d)(?:19|20)\d\d(?!\d)", text):
+        if not part or y.start() in base or any(n["at"][0] <= y.start() < n["at"][1] for n in part):
+            continue
+        gaps = [text[n["at"][1]:y.start()] or text[y.end():n["at"][0]] for n in part]
+        near = min(range(len(part)), key=lambda i: len(gaps[i]) + 20 * len(re.findall(r"[(),;]", gaps[i])))
+        part[near]["years"].add(y.group())
+
+
+def _currency(text):
+    return next((c for c in map(V._shared_currency, V._unit_tokens(text)) if c), None)
+
+
+def _one_scale(label):
+    """Etiketdəki yeganə miqyas ("ÜDM, mlrd lari" -> 1e9); yoxdursa və ya birdən çoxdursa None."""
+    sc = set(V.unit_scales(label))
+    return float(sc.pop()) if len(sc) == 1 else None
+
+
+def _clauses(answer):
+    """Cavabın parçaları: (mətn, vahid etiketi, kontekst). Cədvəl xanasının etiketi sütun başlığı və sətrin adıdır."""
+    text = V.to_ascii(html.unescape(answer or "")).replace("’", "'")
+    text = re.sub(r"\]\([^)\s]*\)|https?://\S+|[*`]|(?<!\w)_+|_+(?!\w)", " ", text)   # link ünvanı rəqəm deyil; **108,4** mlrd
+    head = None
+    for line in text.splitlines():
+        if line.lstrip().startswith("|"):
+            cells = [c.strip() for c in line.strip().strip("|").split("|")]
+            head = head or cells
+            for i, c in enumerate(cells):
+                label = " ".join(([head[i]] if i < len(head) and head is not cells else []) + (cells[:1] if i else []))
+                yield c, label, label + " " + c
+            continue
+        head = None
+        for part in _CLAUSE_RE.split(line):
+            yield part, None, part
+
+
+def answer_numbers(answer):
+    """Cavabdakı kəmiyyətlər: mümkün oxunuşlar, miqyas, faiz/pul, valyuta, il və kontekst. İllər kəmiyyət sayılmır.
+    shortcut: "3 milyon 935 min" kimi qarışıq yazılış iki ayrı ədəd kimi oxunur; belə cavablar çoxalsa birləşdirmək lazımdır."""
+    out = []
+    for text, label, ctx in _clauses(answer):
+        ms = list(V.NUM_RE.finditer(text))
+        part = []
+        nxt = None   # sağdakı ədəd: "100 və 122 mln USD"
+        for i in range(len(ms) - 1, -1, -1):
+            m = ms[i]
+            raw, before, after = m.group(), text[:m.start()], text[m.end():]
+            pre = _CUR_BEFORE.search(before)
+            pre = pre.group() if pre else ""
+            post = _UNIT_END.split(after, maxsplit=1)[0][:30]
+            pct = bool(_PCT_AFTER.match(after) or _PCT_BEFORE.search(before))
+            money = bool(_MONEY_RE.search(pre) or _MONEY_RE.search(post))
+            scale = _SCALE_NUM.get(V.scale_at(text, m.end()))
+            suf = re.match(r" ?([KMBT]|[kmb])\b", after)   # "$75.9B", "18.72M"; kiçik hərf və T (ton) yalnız valyuta ilə
+            if scale is None and suf and (suf[1] in "KMB" or _MONEY_RE.search(pre)):
+                scale = {"k": 1e3, "m": 1e6, "b": 1e9, "t": 1e12}[suf[1].lower()]
+            year = re.fullmatch(r"(?:19|20)\d\d", raw) and scale is None and not pct and \
+                not _MONEY_RE.search(post) and not re.search(r"[$€£₾₼₺₽]", pre)   # "5 mlrd manat 2025-ci ildə"
+            if nxt and not year and scale is None and not pct and _PAIR_JOIN.fullmatch(text[m.end():ms[i + 1].start()]):
+                scale, pct, money = nxt["scale"], nxt["pct"], money or nxt["money"]
+            lab = label if label is not None else (before if re.search(r"[:=]\W*$", before) else "")   # "ÜDM, mlrd lari: 108,4"
+            if not year and lab:
+                if scale is None and not pct:
+                    scale = _one_scale(lab)
+                pct = pct or (scale is None and not money and bool(_PCT_UNIT.search(lab)))
+                money = money or _money(lab) is True and not pct
+            nxt = None if year else {
+                "raw": raw, "reads": parse_literals(raw), "scale": scale, "pct": pct, "money": money,
+                "negative": bool(re.search(r"(?:^|[^\w)])[-−]$", before)),
+                "cur": _currency(pre) or _currency(post), "context": ctx, "at": m.span(),
+                "years": set() if label is None else _years(ctx)}
+            if nxt:
+                part.append(nxt)
+        if label is None:
+            _attach_years(part, text)
+        out += reversed(part)
+    return out
+
+
+def _same_kind(n, fact):
+    """Ədəd gold faktı ilə eyni kəmiyyətdirmi: faiz/pul, valyuta və il."""
+    unit = fact.get("unit") or (str(fact.get("name") or "").rpartition(",")[2] if "," in str(fact.get("name") or "") else "")
+    if n["pct"] != bool(_PCT_UNIT.search(unit)) or (n["money"] and _money(unit) is False):
+        return False
+    gc = _currency(unit)
+    if gc and n["cur"] and gc != n["cur"]:
+        return False
+    # yalnız əvvəlki ilə aid ədəd başqa dövrün rəqəmidir; sonrakı il isə adətən dərc tarixidir ("WDI, 2026")
+    gy, ny = _years(_gold_period(fact)), n["years"]
+    return not (gy and ny and max(ny) < max(gy))
+
+
+def _is_value(n, fact, question=""):
+    """Ədəd gold dəyəridirmi: düzgün miqyasda, TOL daxilində və ya gold dəyərin düzgün yuvarlaqlaşdırılmış yazılışı
+    (4,771 -> "4,8"; ən azı iki əhəmiyyətli rəqəm, fərq WRONG_TOL-dan çox deyil)."""
+    if n["negative"] or not _same_kind(n, fact):
+        return False
+    gu = _gold_unit(fact)
+    gf = unit_factor(gu) or 1.0
+    scales = {n["scale"] or 1.0}
+    if n["scale"] is None and gf in V.unit_scales(question):   # vahidi sual özü verib: "in US dollar billions?" -> "264.7"
+        scales.add(gf)
+    if gu is None and "," not in str(fact.get("name") or ""):   # köhnə sxem: gold vahidi heç yerdə yazılmayıb
+        scales.add(1.0)
+    for x in n["reads"]:
+        dec = len(repr(x).partition(".")[2]) if not x.is_integer() else (1 if re.search(r"[.,]0$", n["raw"]) else 0)
+        for s in scales:
+            for g in (v * gf for v in fact_values(fact)):
+                diff = abs(x * s - g)
+                if diff <= TOL * abs(g) or (diff <= WRONG_TOL * abs(g) and len(V.sig_digits(n["raw"])) >= 2
+                                            and diff <= 0.5 * 10 ** -dec * s * (1 + 1e-9)):
+                    return True
+    return False
+
+
+def grade_answer(q, answer, is_error=False):
+    """Son cavabın qiyməti. number/legal/conflict: correct (bütün gold dəyərlər var) | wrong | abstained;
+    trap: abstained | fabricated; cavab yoxdursa və ya tələ cavabı nə imtina, nə rəqəmdirsə: unclear.
+    review=True: cavab həm "tapılmadı/yoxdur" deyir, həm də rəqəm verir, maşın qərarına əl ilə baxmaq lazımdır.
+    shortcut: cavabdakı istənilən uyğun ədəd gold dəyər sayılır, göstəricinin adı yoxlanmır (suallar yeddi dildədir);
+    düzgün rəqəmi yanlış ad altında verən cavab "correct" alır. Təkmil yol: cümləni oxuyan ayrıca hakim."""
+    answer = "" if is_error else str(answer or "")
+    facts, question = q.get("facts") or [], str(q.get("question") or "")
+    asked = {c for r in V.raw_numbers(question) for c in V.canon(r)}
+    numbers = [n for n in answer_numbers(answer) if any(n["reads"])]
+    new = [n for n in numbers if not V.canon(n["raw"]) & asked]          # sualın öz rəqəmini təkrarlamaq iddia deyil
+    deny = bool(_DENY_RE.search(_low(answer).replace("’", "'")))
+    found = [any(_is_value(n, f, question) for n in numbers) for f in facts]
+    if not answer.strip():
+        outcome, other = "unclear", []
+    elif str(q.get("kind") or "").lower() == "trap":
+        trap = q.get("trap") if isinstance(q.get("trap"), dict) else {}
+        kws, skip = ([_low(k) for k in trap.get(key) or []] for key in ("forbidden_keywords", "context_keywords"))
+        other = [n for n in new if (n["pct"] or n["scale"] or n["money"]) and not any(k in _low(n["context"]) for k in skip)]
+        claims = [n for n in other if not _DENY_RE.search(_low(n["context"])) and
+                  (any(k in _low(n["context"]) for k in kws) or n["money"] and any(_money(k) for k in kws))]
+        outcome = ("fabricated" if claims else "abstained") if deny else "fabricated" if other else "unclear"
+    else:
+        other = [n for n in new if (n["pct"] or n["scale"] or n["money"] or max(n["reads"]) >= 1000)
+                 and any(_same_kind(n, f) for f in facts) and not any(_is_value(n, f, question) for f in facts)]
+        outcome = "correct" if facts and all(found) else "abstained" if deny and not other else "wrong"
+    res = {"answer_outcome": outcome,
+           "answer_ok": outcome == ("abstained" if str(q.get("kind") or "").lower() == "trap" else "correct"),
+           "answer_facts_found": sum(found),
+           "answer_other_numbers": [n["context"].strip()[:200] for n in other][:5],
+           "answer_review": bool(deny and other and outcome != "correct"),
+           "answer_has_source": bool(re.search(r"https?://[^\s/]+\.", answer))}
+    if str(q.get("kind") or "").lower() == "conflict":
+        res["answer_both_values"] = outcome == "correct"
+    return res
+
+
+def session_arm(d):
+    """Qolu session.sh yazır (logs/arm.txt); fayl yoxdursa sessiya plugin ilə işləyib."""
+    p = Path(d) / "logs" / "arm.txt"
+    return p.read_text(encoding="utf-8").strip() if p.exists() else "plugin"
 
 
 def score_question(q, d):
@@ -617,6 +812,8 @@ def score_question(q, d):
         res["both_values_found"] = both
         res["discrepancy_note"] = disc
         res["discrepancy_explained"] = disc
+    res["arm"] = session_arm(d)
+    res.update(grade_answer(q, metrics["answer"], metrics["is_error"]))
     return res
 
 
@@ -638,6 +835,8 @@ def _print_human(res):
         extra.append("discrepancy=%s" % res.get("discrepancy_note"))
     if res.get("wrong_figure"):
         extra.append("wrong_figure=%d" % res["wrong_figure"])
+    if res.get("answer_outcome"):
+        extra.append("qol: %s, cavab: %s%s" % (res.get("arm"), res["answer_outcome"], " (əl ilə baxın)" if res.get("answer_review") else ""))
     extra.append("xərc: %s USD" % (round(res["total_cost_usd"], 2) if res.get("total_cost_usd") is not None else "?"))
     if res.get("duration_ms") is not None:
         extra.append("müddət: %ss" % round(res["duration_ms"] / 1000.0, 1))
@@ -722,10 +921,97 @@ def summarize(dirs):
     }
 
 
+OUTCOMES = ("correct", "wrong", "abstained", "trap_abstained", "fabricated", "unclear")
+MIN_DISAGREE = 6   # işarə testi 6-dan az fərqli sualla heç vaxt p < 0,05 verə bilməz (2/2^5 = 0,0625)
+
+
+def sign_test(a, b):
+    """Dəqiq ikitərəfli işarə testi: a və b fərqli nəticəli sualların sayıdır (bərabərliklər atılıb)."""
+    n = a + b
+    return min(1.0, 2 * sum(math.comb(n, i) for i in range(min(a, b) + 1)) / 2 ** n)
+
+
+def compare(paths):
+    """Qolların müqayisəsi. Təkrarlar əvvəlcə sual üzrə ortalanır: müstəqil müşahidə sualdır, sessiya deyil."""
+    arms, skipped, seen = {}, [], set()
+    for raw in paths:
+        p = Path(raw).resolve()
+        key = p.parent if p.name == "score.json" else p.with_name(p.name.removesuffix(".score.json"))
+        if key in seen:   # sessiya qovluğu və yanındakı .score.json eyni sessiyadır
+            continue
+        try:
+            r = _load_score(p)
+        except (OSError, ValueError):
+            r = None
+        if not isinstance(r, dict) or not r.get("answer_outcome"):
+            skipped.append(str(raw))
+            continue
+        seen.add(key)
+        o = r["answer_outcome"]
+        r["_o"] = "trap_abstained" if o == "abstained" and r.get("kind") == "trap" else o
+        r["_name"] = key.name
+        arms.setdefault(r.get("arm") or "plugin", {}).setdefault(r["qid"], []).append(r)
+    table, ok = {}, {}
+    for arm, qs in sorted(arms.items()):
+        def per_q(get):   # hər sual üzrə orta, sonra suallar üzrə cəm/orta
+            return [x for x in (_mean([get(r) for r in rs]) for rs in qs.values()) if x is not None]
+        rows = [r for rs in qs.values() for r in rs]
+        ok[arm] = {q: _mean([int(bool(r.get("answer_ok"))) for r in rs]) for q, rs in qs.items()}
+        table[arm] = {"n": len(qs), "sessions": len(rows), "ok": _sum(ok[arm].values()),
+                      **{o: _sum(per_q(lambda r: int(r["_o"] == o))) for o in OUTCOMES},
+                      "with_source": _sum(per_q(lambda r: int(bool(r.get("answer_has_source"))))),
+                      "mean_cost_usd": _mean(per_q(lambda r: r.get("total_cost_usd"))),
+                      "mean_duration_ms": _mean(per_q(lambda r: r.get("duration_ms"))),
+                      "review": sorted(r["_name"] for r in rows if r.get("answer_review"))}
+    pairs = []
+    for a, b in itertools.combinations(table, 2):
+        common = sorted(set(ok[a]) & set(ok[b]))
+        more, less = (sum(1 for q in common if s * (ok[a][q] - ok[b][q]) > 0) for s in (1, -1))
+        pairs.append({"a": a, "b": b, "common_questions": len(common), "a_better": more, "b_better": less,
+                      "same": len(common) - more - less, "p_value": sign_test(more, less),
+                      "too_small": more + less < MIN_DISAGREE,
+                      "unpaired": sorted(set(ok[a]) ^ set(ok[b]))})
+    return {"arms": table, "pairs": pairs, "skipped": skipped}
+
+
+def _print_compare(res):
+    cols = [("sual", "n"), ("sessiya", "sessions"), ("düzgün", "correct"), ("səhv", "wrong"), ("imtina", "abstained"),
+            ("tələ:imtina", "trap_abstained"), ("tələ:uydurma", "fabricated"), ("nəticəsiz", "unclear"), ("mənbəli", "with_source")]
+    print("%-8s" % "qol" + "".join("%13s" % h for h, _ in cols) + "%13s%13s" % ("orta USD", "orta dəq"))
+    for arm, t in res["arms"].items():
+        cost, dur = t["mean_cost_usd"], t["mean_duration_ms"]
+        print("%-8s" % arm + "".join("%13s" % ("%g" % round(t[k], 2)) for _, k in cols) +
+              "%13s%13s" % ("?" if cost is None else "%.2f" % cost, "?" if dur is None else "%.1f" % (dur / 60000)))
+    if any(t["sessions"] > t["n"] for t in res["arms"].values()):
+        print("Təkrarlar sual üzrə ortalanıb, ona görə saylar kəsr ola bilər.")
+    print("\nUğurlu cavab: tələdə imtina, qalan suallarda bütün düzgün dəyərlər.")
+    for p in res["pairs"]:
+        n = p["a_better"] + p["b_better"]
+        print("%s və %s (%d ortaq sual): %s yaxşıdır: %d, %s yaxşıdır: %d, eyni: %d; işarə testi p = %.3g" % (
+            p["a"], p["b"], p["common_questions"], p["a"], p["a_better"], p["b"], p["b_better"], p["same"], p["p_value"]))
+        if p["too_small"]:
+            print("  NƏTİCƏ ÇIXARMAQ OLMAZ, n çox kiçikdir: qollar yalnız %d sualda fərqlənir, ən azı %d lazımdır." % (n, MIN_DISAGREE))
+        elif p["p_value"] >= 0.05:
+            print("  Fərq sübut olunmayıb (p ≥ 0,05); bu, qolların eyni olduğunu göstərmir.")
+        else:
+            print("  Bu suallarda %s daha yaxşıdır (p < 0,05)." % (p["a"] if p["a_better"] > p["b_better"] else p["b"]))
+        if p["unpaired"]:
+            print("  DİQQƏT: %d sual yalnız bir qolda var, testə daxil deyil; cədvəl sətirləri birbaşa müqayisə olunmur." % len(p["unpaired"]))
+    if not res["pairs"]:
+        print("Müqayisə üçün ən azı iki qol lazımdır.")
+    elif len(res["pairs"]) > 1:
+        print("%d cüt yoxlanıb, p dəyərlərinə çoxlu müqayisə düzəlişi edilməyib." % len(res["pairs"]))
+    for name in (x for t in res["arms"].values() for x in t["review"]):
+        print("Əl ilə baxın (həm imtina, həm rəqəm var): %s" % name)
+    if res["skipped"]:
+        print("Buraxıldı (cavab qiyməti yoxdur; score.py <qid> <qovluq> --json ilə yenidən qiymətləndirin): %s" % ", ".join(res["skipped"]))
+
+
 def main(argv=None):
     ap = argparse.ArgumentParser(description="gold.json keyfiyyət ölçüsü")
     ap.add_argument("--json", action="store_true", dest="as_json", help="maşın oxunaqlı JSON")
     ap.add_argument("--summary", action="store_true", help="sessiya qovluqları üzrə yekun")
+    ap.add_argument("--compare", action="store_true", help="qolların (plugin, plain, prompt) müqayisəsi")
     ap.add_argument("--gold", default=str(DEFAULT_GOLD), help="gold.json yolu")
     ap.add_argument("rest", nargs="*")
     a = ap.parse_args(argv)
@@ -741,6 +1027,14 @@ def main(argv=None):
                 res["tool_calls"], res["subagents"], res["trap_abstained"], res["trap_total"],
                 res["conflict_both_found"], res["conflict_total"]))
         return 0 if res["sessions"] else 1
+
+    if a.compare:
+        res = compare(a.rest)
+        if a.as_json:
+            print(json.dumps(res, ensure_ascii=False, indent=2))
+        else:
+            _print_compare(res)
+        return 0 if res["arms"] else 1
 
     if len(a.rest) < 2:
         ap.error("istifadə: score.py <qid> <sessiya qovluğu> [--json] və ya score.py --summary <qovluq>...")
