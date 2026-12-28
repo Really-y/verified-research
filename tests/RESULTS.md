@@ -1,5 +1,22 @@
 # Sınaq nəticələri
 
+## 2026-12-28: plugin, adi Claude və "mənbə göstər" tapşırığı, 6 qısa sual (v0.14.0)
+
+**Nəticə: bərabərlik. Qısa sualda pluginin üstünlüyü görünmədi, xərci isə 1,8 dəfə çoxdur.** 18 sessiya, 6,38 USD (hədd 7). Suallar nəticələrdən əvvəl seçilib; plugin nüsxəsində `tests/` yoxdur, heç bir sessiya cavab açarını açmayıb.
+
+| Qol | Düzgün (4 sual) | Tələni rədd etdi (2 sual) | Cəmi USD | Orta dəq. |
+|---|---|---|---|---|
+| plugin | 4 | 2 | 2,82 | 0,7 |
+| plain | 4 | 2 | 1,57 | 0,7 |
+| prompt | 4 | 2 | 1,99 | 1,0 |
+
+Suallar: `ge_cpi`, `ge_coffee`, `kz_unemployment_2025`, `de_conflict_cpi_hicp_2025`, `ge_influencer_tax_false_premise`, `id_trap_boba_market_size`. Fərqli nəticəli sual 0-dır, p = 1: bu ölçü heç bir qolun üstünlüyünü və ya bərabərliyini sübut etmir. Altı tələ cavabını alət qərarsız saydı, onları qolu bilərək bir nəfər (agent) oxudu.
+
+- **Mənbə keyfiyyəti qarışıqdır:** qəhvədə plugin və prompt Geostat-ın öz cədvəlini oxudu, plain isə mətbuata söykəndi (və bunu yazdı). Oktyabr inflyasiyasında əksinə: plain və prompt Geostat PDF-ini göstərdi, plugin xəbər saytını. Plain iki tələ cavabında yaddaşdan rəqəm götürdü (açıq yazıb), plugin götürmədi.
+- **Xərcin səbəbi:** plugin hər sualda `research-method` mətnini (41 KB) yükləyir. Ən sadə sualda (`kz_unemployment_2025`) keşə yazma 7,3 min tokendən 28,9 minə, xərc 0,09-dan 0,27 USD-ə qalxır.
+- **Qısa yol real sessiyada işləyir:** 6 sualın heç birində questioner və ya başqa subagent çağırılmadı.
+- **Ölçülməyib:** tam hesabat. `verify_report.py`, fact-checker və critic bu suallarda işləmir, pluginin əsas iddiası da oradadır.
+
 ## 2026-12-28, v0.14.0: müqayisə aləti, bloklamayan siqnallar, arXiv
 
 **Ölçülməyib:** bu versiya ilə heç bir real (pullu) sessiya işlədilməyib. Pluginin adi Claude-dan yaxşı olub-olmadığı hələ məlum deyil; indi bunu ölçən alət var, ölçmənin özü yoxdur.
