@@ -1,5 +1,41 @@
 # Sınaq nəticələri
 
+## 2026-12-28: tam hesabat müqayisəsi, Qazaxıstan aptek bazarı (v0.14.0): plugin "yaxşı deyil"
+
+Qayda sessiyalardan əvvəl yazılıb: `tests/eval/full-report-protocol.md`. Hər qolda bir sessiya, cəmi 22,30 USD.
+
+| | plugin | plain | prompt |
+|---|---|---|---|
+| Xərc, USD | 16,79 | 2,76 | 2,75 |
+| Vaxt, dəqiqə | 66 | 7 | 8 |
+| Mənbədən götürülmüş rəqəm | 83 | 125 | 200 |
+| təsdiq | 65 | 117 | 196 |
+| səhv | 3 | 4 | 4 |
+| mənbəsiz | 15 | 0 | 0 |
+| açılmadı | 0 | 4 | 0 |
+| **(səhv + mənbəsiz) payı** | **21,7%** | **3,2%** | **2,0%** |
+| Öz hesablaması: düz / yoxlanmaz / yanlış | 26 / 8 / 0 | 40 / 0 / 0 | 27 / 0 / 0 |
+
+**Hökm (qayda üzrə): "yaxşı deyil".** Hər iki şərt pozulub: pay hər iki qoldan yüksəkdir, təsdiqlənmiş rəqəm hər ikisindən azdır. Plugin üçün ən sərfəli oxunuşda da (3 "səhv" bağışlanır, adı çəkilən mənbə link sayılır) pay 10/83 = 12,0% olur, nəticə dəyişmir.
+
+**Necə ölçülüb.** Rəqəmləri üç ayrı agent eyni təlimatla çıxarıb. Sonra hamısı təsadüfi nömrə ilə qarışdırılıb, mənbə üzrə bölünüb və hansı hesabatdan gəldiyi yoxlayana deyilməyib. Çıxarma və yoxlama təlimatı mətnlər göründükdən sonra, etiketlərdən əvvəl yazılıb. Etiketləri model verib, insan yox; bir hissəsinə və mübahisəlilərə özüm baxdım (qolları bilərək).
+
+**Etiketlərin mübahisəli yerləri (cədvəl dəyişdirilməyib):**
+- prompt: 3 "səhv" EY sorğusudur. Rəqəmlər (69%, 79%, 92%) hesabatın adını çəkdiyi PDF-də var, link isə press-relizə gedir. Əsl səhv 1-dir (sövdələşmənin ili).
+- plain: 26,7% düzgün cəmdir; Rauza-ADE-nin 2002-ci ili cədvəlin ümumi mənbəyində var. Əmək haqqı aralığı səhvdir. Əhalinin 1 iyul rəqəmi göstərilən səhifədə yoxdur.
+- plugin: 2 "səhv" "Eyni dövr üçün" ifadəsinin qeyri-müəyyənliyidir, 1-i qanunda aylıq göstərici ilə yazılmış həddin tengeyə çevrilməsidir. Yəni plugin-də uydurma rəqəm tapılmadı.
+- pharmnews.kz və pharmreviews.kz birbaşa yükləmədə açılmadı, oxu aləti ilə açıldı; həmin rəqəmlər alətin köçürməsi ilə tutuşdurulub.
+
+**Plugin niyə uduzdu:**
+1. **Link itir.** 15 linksiz rəqəmin çoxunun mənbəyi `findings.json`-da var (77%, 55%, 330 aptek, +2%, +13 aptek və s.), amma render olunmuş mətndə link və ya nömrə yazılmır. Verifier bunu tutmur.
+2. **Yoxlama düz faktları silir.** `quality.md`-yə görə "yoxlamadan keçmədi" deyə çıxarılan faktların bir hissəsi (Alfamed 0,94% və 67 aptek, Farm Kazına 0,79% və 37 aptek, şəbəkələrin 76,3% payı, səbətdə dərmanın 76,7% payı) mənbədə düzdür və o biri qolların hesabatlarında təsdiqlənib.
+3. **Öz yoxlamasından keçmədi** (11 problem) və bunu istifadəçiyə açıq yazdı.
+4. **Oxunuş:** hipotez və yanaşma cədvəllərində daxili ingiliscə sözlər və finding ID-ləri, 40-dan çox "partial" sətri oxucuya göstərilib.
+
+**Qaydanın ölçmədiyi, plugin-in xeyrinə olan:** yalnız o, xarici şəxslərin lisenziya hüququnu qanun mətnindən oxudu və əvvəlki xarici aptek girişini (Pavlodar pilotu) tapdı. O biri iki hesabat bu suallara cavab tapmadığını yazıb.
+
+**Məhdudiyyət:** bir mövzu, hər qolda bir sessiya. İstiqamətdir, sübut deyil. Rəqəm sayı uzun sübut cədvəlini mükafatlandırır, tövsiyənin keyfiyyəti ölçülməyib.
+
 ## 2026-12-28: plugin, adi Claude və "mənbə göstər" tapşırığı, 6 qısa sual (v0.14.0)
 
 **Nəticə: bərabərlik. Qısa sualda pluginin üstünlüyü görünmədi, xərci isə 1,8 dəfə çoxdur.** 18 sessiya, 6,38 USD (hədd 7). Suallar nəticələrdən əvvəl seçilib; plugin nüsxəsində `tests/` yoxdur, heç bir sessiya cavab açarını açmayıb.
