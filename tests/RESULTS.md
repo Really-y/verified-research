@@ -1,5 +1,18 @@
 # Sınaq nəticələri
 
+## 2026-12-28, v0.14.0: müqayisə aləti, bloklamayan siqnallar, arXiv
+
+**Ölçülməyib:** bu versiya ilə heç bir real (pullu) sessiya işlədilməyib. Pluginin adi Claude-dan yaxşı olub-olmadığı hələ məlum deyil; indi bunu ölçən alət var, ölçmənin özü yoxdur.
+
+- **Müqayisə** (`tests/eval`): eyni suallar üç qolda (`plugin`, `plain`, `prompt`) işləyir, yalnız cavabın mətninə görə eyni qayda ilə qiymətləndirilir, `--compare` dəqiq işarə testi aparır. Rəqəm, faiz və ya valyuta sözü olan tələ imtinası avtomatik uğur sayılmır, insan oxumalıdır.
+- **Siqnallar** (`scripts/signals.py`): itmiş faktlar, öz tapıntılarına zidd "ən ..." iddiaları, "nə yoxlanıb, nə yoxlanmayıb" sətri. Hesabatı rədd etmir.
+- **`paper_check.py`**: arXiv və DataCite DOI-ləri (əvvəl 404 verirdi).
+- **Tək faktlı sual** questioner-siz qısa yolla gedir. Yalnız metod mətni dəyişib; agentin buna əməl etməsi real sessiyada yoxlanmayıb.
+
+Necə yoxlanıb: hər işi ayrıca agent qurdu, başqa agent sındırmağa çalışdı, düzəlişdən sonra üçüncü baxış öz yeni cümlələri ilə təkrar yoxladı. Təkrar yoxlama qiymətləndirmə və siqnallarda birləşdirməyə mane olan qüsurlar tapdı (mənbə sütunundakı "Eurostat" valyuta sayılırdı, "minimum əməkhaqqı" üstünlük iddiası sayılırdı, eyni ayın iki tarixi tutuşmurdu); düzəldilib, hər biri üçün sınaq var.
+
+Məlum məhdudiyyətlər: bütün sınaq cümlələrini agentlər uydurub, real hesabatlarda yanlış xəbərdarlıq tezliyi məlum deyil. "Ən ..." siqnalı başlıqdakı məhdudiyyəti ("Dövlət sektoru") görmür və eyni ölkə üzrə 10%-dən yaxın rəqəmləri ikinci mənbə sayıb susur. `{{caveats}}` ilə göstərilib sonra silinən fakt itmiş sayılmır.
+
 ## 2026-12-25, v0.13.0: öz suallarını müstəqil baxışlarla yaradan `questioner`
 
 Əvvəl bütün ideyaları bir agent, bir dəfə, axtarışdan əvvəl yazırdı. İndi 4 müstəqil baxış axtarışdan əvvəl, 1 baxış ilk tapıntılardan sonra sual verir; seçilən suallar araşdırılır və hesabatda ayrıca bölmədə cavablanır.
