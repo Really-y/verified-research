@@ -49,6 +49,8 @@ Hər hesabat üçün skript bunları məcbur edir və `reports/<ad>.quality.md` 
 - axtarışdan əvvəl beyin fırtınası: ən azı 4 texnika ilə (5W1H, beş niyə, premortem, inversiya və s.) ən azı 15 fərqli ideya, sonra həqiqi seçim: seçilənlər əhatəyə, hipotezlərə və ya yanaşmalara bağlanır, atılanlar əsaslandırılır.
 - mətndəki il və valyuta tapıntı ilə uyğundur (dövrü 2025 olan rəqəm "2019-da" kimi yazıla bilməz, dollar manat kimi yazıla bilməz); yalnız əsas mənbəyə istinad edən ("Statistika Komitəsinin məlumatına görə…") təsdiq müstəqil sayılmır.
 
+Bundan əlavə, skript hesabatı rədd etməyən üç siqnal verir: düzəlişlər zamanı hesabatdan düşmüş faktlar, hesabatın öz tapıntıları ilə ziddiyyətli "ən yüksək / ən böyük" iddiaları və faylın başında nəyin yoxlanıb, nəyin yoxlanmadığını deyən bir sətir.
+
 `trusted_domains.txt` faylını yalnız siz dəyişirsiniz. Öz bazarınızın rəsmi qurumlarını ora əlavə edin.
 
 ## Təkrar istifadə: yoxlanılmış tapıntıların bilik bazası

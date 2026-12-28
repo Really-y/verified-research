@@ -3,6 +3,7 @@
 
 İstifadə: python3 render_report.py reports/<ad>.src.md
 Təxmin tokeni olan sətrə TƏXMİN işarəsi avtomatik əlavə olunur (sətirdə yoxdursa).
+İstinad edilən tapıntılar reports/.<ad>.history.json-a yazılır (signals.py: itmiş faktlar).
 """
 import json
 import sys
@@ -11,6 +12,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import verify_report as v  # noqa: E402
 import search_log as SL  # noqa: E402
+import signals  # noqa: E402
 
 
 def main():
@@ -44,6 +46,10 @@ def main():
     dst = src.with_name(stem + ".md")
     dst.write_text(out, encoding="utf-8")
     print("yazıldı: %s" % dst)
+    try:   # yoxlayıcı sonrakı düzəlişlərdə itən faktları bununla tapır
+        signals.record_history(src.with_name(stem), src.read_text(encoding="utf-8"), findings)
+    except OSError as e:
+        print("  qeyd: istinad tarixçəsi yazılmadı: %s" % e)
     return 0
 
 
