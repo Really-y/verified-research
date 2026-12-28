@@ -1,10 +1,12 @@
 #!/usr/bin/env python3
 """Elmi məqaləni yoxlayır: Crossref (geri çağırma/düzəliş xəbərdarlıqları) və Unpaywall (açıq tam mətn).
+arXiv DOI-ləri (10.48550/arXiv.*) və Crossref-in tanımadığı DOI-lər (Zenodo və s.) DataCite-dən oxunur; arXiv
+preprintinin jurnal versiyası varsa, o da Crossref-də yoxlanılır.
 
 İstifadə: paper_check.py DOI [DOI ...] [--json]
-Giriş DOI və ya DOI olan URL ola bilər. Çıxış kodu: 0 təmiz və ya yalnız düzəliş,
+Giriş DOI, DOI olan URL və ya arxiv.org abs/pdf/html linki ola bilər. Çıxış kodu: 0 təmiz və ya yalnız düzəliş,
 2 geri çağırma/çıxarılma/narahatlıq bəyanatı, 1 şəbəkə və ya axtarış xətası.
-Yalnız Crossref works/<DOI> sorğusu məcburidir; filter=updates: və Unpaywall
+Yalnız Crossref works/<DOI> (və ya DataCite dois/<DOI>) sorğusu məcburidir; filter=updates: və Unpaywall
 sorğuları istəklidir — onlar uğursuz olarsa nəticə xəbərdarlıqla davam edir və
 bilinən geri çağırma/narahatlıq zamanı çıxış kodu 2 xəbərdarlığı üstələyir.
 """
@@ -30,11 +32,23 @@ RETRY_BACKOFF = (2, 5, 10)
 RETRY_AFTER_CAP = 30
 TITLE_RETRACTION_PREFIXES = ("retracted article:", "retracted:", "withdrawn:")
 DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'<>?#]+")
+ARXIV_PREFIX = "10.48550/arXiv."
+# Yeni (2601.13217v2) və köhnə (hep-th/9901001, math.GT/0309136) ID-lər; DOI versiyasız və alt bölməsizdir.
+ARXIV_ID = r"(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})(?:v\d+)?(?!\d)"
+ARXIV_URL_RE = re.compile(r"\barxiv\.org/(?:abs|pdf|html)/" + ARXIV_ID, re.I)
+ARXIV_DOI_RE = re.compile(re.escape(ARXIV_PREFIX) + ARXIV_ID, re.I)
+# Yalnız məqalənin özü haqqında deyilən sayılır. Real şərhlər, amma məqalə yerindədir: "supersedes arXiv:..., which has been
+# withdrawn", "the first version of the paper was withdrawn", "this paper was withdrawn from the ... proceedings".
+WITHDRAWN_RE = re.compile(
+    r"(?:^\W*withdrawn|\b(?<!the )paper withdrawn|"
+    r"(?<!of )\b(?:this|the) (?:paper|article|manuscript|preprint|submission|work|note) (?:has been|was|is) withdrawn)\b(?! from\b)", re.I)
 _last_request = 0.0
 
 
 class PaperLookupError(Exception):
-    pass
+    def __init__(self, message, status=None):
+        super().__init__(message)
+        self.status = status
 
 
 def clean_doi(doi):
@@ -49,10 +63,20 @@ def clean_doi(doi):
     return doi
 
 
+def arxiv_doi(match):
+    return ARXIV_PREFIX + re.sub(r"\.[a-z]{2}/", "/", match.group(1), flags=re.I)
+
+
+def is_arxiv(doi):
+    return doi.lower().startswith(ARXIV_PREFIX.lower())
+
+
 def extract_dois(values):
     out = []
     seen = set()
     for value in values:
+        value = ARXIV_URL_RE.sub(lambda m: " %s " % arxiv_doi(m), value)
+        value = ARXIV_DOI_RE.sub(arxiv_doi, value)
         found = DOI_RE.findall(value)
         if not found:
             raise PaperLookupError("DOI tapılmadı: %s" % value)
@@ -142,7 +166,7 @@ def fetch_json(url, email=None):
         key = hashlib.sha256(url.encode("utf-8")).hexdigest()[:24] + ".json"
         path = fdir / key
         if not path.is_file():
-            raise PaperLookupError("fixture tapılmadı: %s (%s)" % (path, url))
+            raise PaperLookupError("fixture tapılmadı: %s (%s)" % (path, url), 404)
         try:
             return json.loads(path.read_text(encoding="utf-8"))
         except Exception as e:
@@ -163,7 +187,7 @@ def fetch_json(url, email=None):
             if e.code in RETRY_STATUS and attempt < len(RETRY_BACKOFF):
                 time.sleep(_retry_after_delay(e, RETRY_BACKOFF[attempt]))
                 continue
-            raise PaperLookupError("HTTP %s: %s" % (e.code, url))
+            raise PaperLookupError("HTTP %s: %s" % (e.code, url), e.code)
         except Exception as e:
             raise PaperLookupError("şəbəkə xətası: %s (%s)" % (e, url))
     try:
@@ -186,6 +210,10 @@ def notices_url(doi, email=None):
 def unpaywall_url(doi, email=None):
     return ("https://api.unpaywall.org/v2/" + urllib.parse.quote(doi, safe="/") +
             "?email=" + urllib.parse.quote(_mailto(email), safe="@"))
+
+
+def datacite_url(doi):
+    return "https://api.datacite.org/dois/" + urllib.parse.quote(doi, safe="/")
 
 
 def clean_text(value):
@@ -303,11 +331,97 @@ def _fetch_json(url, email):
         return fetch_json(url)
 
 
+def datacite_notices(doi, attrs, texts):
+    """Çıxarılma: ən son versiyanın tarixi "Withdrawn" növündədir (arXiv səbəbi də ora yazır). Mətn ehtiyatdır:
+    çıxarılmış arXiv məqalələrinin çoxunun şərhində "withdrawn" sözü yoxdur, bəzi köhnələrdə isə yalnız şərh və ya xülasə bunu deyir."""
+    dates = [d for d in attrs.get("dates") or []
+             if isinstance(d, dict) and d.get("dateType") in ("Submitted", "Withdrawn")]
+    last = max(dates, key=lambda d: (str(d.get("date") or ""), d["dateType"] == "Withdrawn"), default={})
+    if last.get("dateType") == "Withdrawn":
+        return [{"type": "withdrawal", "date": date_from_parts(last.get("date")), "doi": doi,
+                 "title": clean_text(last.get("dateInformation")), "source": "datacite"}]
+    for text in texts:
+        if WITHDRAWN_RE.search(text):
+            return [{"type": "withdrawal", "date": None, "doi": doi, "title": text[:300], "source": "arxiv-text"}]
+    title = clean_text(((attrs.get("titles") or [{}])[0] or {}).get("title"))
+    if is_title_retraction(title):
+        return [{"type": "retraction", "date": None, "doi": doi, "title": title, "source": "title"}]
+    return []
+
+
+def fetch_datacite(doi, email):
+    # shortcut: arXiv API-si çağırılmır, çünki şərh, jurnal DOI-si və çıxarılma tarixi DataCite-də var; arXiv onu
+    # bir neçə günə qədər gecikmə ilə yeniləyir. Gecikmə problem yaratsa, export.arxiv.org/api/query əlavə et (3 saniyə interval).
+    data = _fetch_json(datacite_url(doi), email)
+    data = data.get("data") if isinstance(data, dict) else None
+    attrs = data.get("attributes") if isinstance(data, dict) else None
+    if not isinstance(attrs, dict):
+        raise PaperLookupError("DataCite cavabı gözlənilən deyil: %s" % doi)
+    arxiv = is_arxiv(doi)
+    # arXiv-də "Other" müəllif şərhi, "Abstract" xülasədir
+    texts = {d.get("descriptionType"): clean_text(d.get("description"))
+             for d in attrs.get("descriptions") or [] if isinstance(d, dict)} if arxiv else {}
+    notices = datacite_notices(doi, attrs, [texts.get("Other", ""), texts.get("Abstract", "")])
+    withdrawn = bool(notices)
+    relations = [{"type": r.get("relationType"), "id": r.get("relatedIdentifier")}
+                 for r in attrs.get("relatedIdentifiers") or [] if isinstance(r, dict) and r.get("relatedIdentifier")]
+    published, warnings = [], []
+    # Zenodo-da IsVersionOf jurnal yox, ümumi yazının DOI-sidir, ona görə yalnız arXiv-də jurnal versiyası sayılır.
+    journal_dois = [d for r in relations if arxiv and r["type"] == "IsVersionOf"
+                    for d in DOI_RE.findall(r["id"]) if not is_arxiv(d)]
+    for jdoi in journal_dois:
+        try:
+            paper = fetch_paper(jdoi, email)
+        except PaperLookupError as e:
+            published.append({"doi": jdoi, "error": str(e)})
+            warnings.append("jurnal versiyası yoxlanmadı (%s): %s" % (jdoi, e))
+            continue
+        published.append(paper)
+        notices += paper["notices"]
+        warnings += ["jurnal versiyası: %s" % w for w in paper["warnings"]]
+    code, label, _ = classify(notices)
+    kind = (attrs.get("types") or {}).get("resourceTypeGeneral")
+    preprint = arxiv or kind == "Preprint"
+    pdf = "https://arxiv.org/pdf/" + doi[len(ARXIV_PREFIX):] if arxiv and not withdrawn else None
+    return {
+        "doi": attrs.get("doi") or doi,
+        "input_doi": doi,
+        "registry": "DataCite",
+        "title": clean_text(((attrs.get("titles") or [{}])[0] or {}).get("title")),
+        "journal": "",
+        "publisher": clean_text(attrs.get("publisher")),
+        "year": attrs.get("publicationYear"),
+        "type": "preprint" if preprint else kind,
+        "preprint": preprint,
+        "version": attrs.get("version"),
+        "comment": texts.get("Other", ""),
+        "cited_by": None,   # DataCite sayğacı Crossref sitatlarını tam görmür (məşhur məqalədə də cəmi onlarla), ona görə göstərilmir
+        "status": label,
+        "status_code": code,
+        "notices": notices,
+        "warnings": warnings,
+        "relations": relations,
+        "published": published,
+        "oa": {"is_oa": True if arxiv else None, "url_for_pdf": pdf, "url": attrs.get("url"),
+               "host_type": "repository" if arxiv else None, "license": None, "version": None, "best_oa_location": None},
+    }
+
+
 def fetch_paper(doi, email=None):
     if email is None:
         email = unpaywall_email()
+    if is_arxiv(doi):
+        return fetch_datacite(doi, email)
     warnings = []
-    work = _fetch_json(work_url(doi, email), email)
+    try:
+        work = _fetch_json(work_url(doi, email), email)
+    except PaperLookupError as e:
+        if e.status != 404:
+            raise
+        try:
+            return fetch_datacite(doi, email)
+        except PaperLookupError as e2:
+            raise PaperLookupError("Crossref: %s; DataCite: %s" % (e, e2), e2.status)
     msg = work.get("message") if isinstance(work, dict) else None
     if not isinstance(msg, dict):
         raise PaperLookupError("Crossref cavabı gözlənilən deyil: %s" % doi)
@@ -352,6 +466,7 @@ def fetch_paper(doi, email=None):
     return {
         "doi": msg.get("DOI") or doi,
         "input_doi": doi,
+        "registry": "Crossref",
         "title": clean_text(msg.get("title")),
         "journal": clean_text(msg.get("container-title")),
         "year": crossref_year(msg),
@@ -367,12 +482,32 @@ def fetch_paper(doi, email=None):
 
 def print_human(result):
     print("DOI: %s" % result["doi"])
+    print("Reyestr: %s%s" % (result["registry"], " (%s)" % result["publisher"] if result.get("publisher") else ""))
     print("Başlıq: %s" % (result["title"] or "-"))
     print("Jurnal: %s" % (result["journal"] or "-"))
     print("İl: %s" % (result["year"] if result["year"] is not None else "-"))
     print("Növ: %s" % (result["type"] or "-"))
     print("Sitat sayı: %s" % (result["cited_by"] if result["cited_by"] is not None else "-"))
+    if result.get("version"):
+        print("Son versiya: %s" % result["version"])
+    if result.get("comment"):
+        print("Müəllif şərhi: %s" % result["comment"])
     print("Status: %s" % result["status"])
+    published = result.get("published") or []
+    if result.get("preprint"):
+        print("PREPRINT: bu mətn resenziyadan keçməyib, hesabatda preprint kimi göstər%s" %
+              ("; mümkünsə rəqəmi jurnal versiyasından götür"
+               if any(p.get("status_code") in ("clean", "correction") for p in published) else ""))
+    elif result["registry"] == "DataCite":
+        print("QEYD: DataCite geri çağırma bildirişi toplamır; TƏMİZ yalnız o deməkdir ki, yazıda çıxarılma qeydi yoxdur")
+    for paper in published:
+        print("Jurnal versiyası: %s | %s | %s" % (paper["doi"], paper.get("journal") or "-",
+                                                  paper.get("status") or "YOXLANMADI"))
+    relations = result.get("relations") or []
+    for rel in relations[:10]:
+        print("Əlaqə: %s %s" % (rel["type"] or "-", rel["id"]))
+    if len(relations) > 10:
+        print("Əlaqə: ... və daha %d (hamısı --json ilə)" % (len(relations) - 10))
     for warning in result.get("warnings") or []:
         print("XƏBƏRDARLIQ: %s" % warning)
     if result["notices"]:
@@ -383,7 +518,7 @@ def print_human(result):
                 line += " | " + notice["title"]
             print(line)
     oa = result["oa"]
-    print("Açıq giriş (OA): %s" % ("bəli" if oa["is_oa"] else "xeyr"))
+    print("Açıq giriş (OA): %s" % ("bilinmir" if oa["is_oa"] is None else "bəli" if oa["is_oa"] else "xeyr"))
     if oa.get("url_for_pdf"):
         print("  PDF: %s" % oa["url_for_pdf"])
     if oa.get("url"):
@@ -399,7 +534,7 @@ def print_human(result):
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description="Elmi məqaləni geri çağırma və açıq tam mətn üçün yoxla")
-    parser.add_argument("inputs", nargs="+", help="DOI və ya DOI olan URL")
+    parser.add_argument("inputs", nargs="+", help="DOI, DOI olan URL və ya arxiv.org linki")
     parser.add_argument("--json", action="store_true", help="JSON siyahısı çap et")
     args = parser.parse_args(argv)
     try:

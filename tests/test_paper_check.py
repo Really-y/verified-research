@@ -142,6 +142,68 @@ with tempfile.TemporaryDirectory() as d:
     assert data[0]["status_code"] == "clean" and len(data[0]["warnings"]) == 2
 print("təmiz + xəbərdarlıqlar: OK")
 
+# arXiv: link, versiya, köhnə ID və alt bölmə eyni DOI-yə gəlir (DataCite DOI-si versiyasızdır).
+assert P.extract_dois([
+    "https://arxiv.org/abs/2601.13217v2", "https://arxiv.org/pdf/2601.13217.pdf", "https://www.arxiv.org/html/2601.13217v1",
+    "https://doi.org/10.48550/arXiv.2601.13217", "10.48550/arxiv.2601.13217v2",
+    "http://arxiv.org/abs/hep-th/9901001v3", "10.48550/arXiv.hep-th/9901001", "https://arxiv.org/abs/math.GT/0309136",
+]) == ["10.48550/arXiv.2601.13217", "10.48550/arXiv.hep-th/9901001", "10.48550/arXiv.math/0309136"]
+
+r = run(["https://arxiv.org/abs/2601.13217v2", "--json"])
+assert r.returncode == 0, (r.returncode, r.stdout, r.stderr)
+p = json.loads(r.stdout)[0]
+assert (p["registry"], p["type"], p["year"], p["status_code"]) == ("DataCite", "preprint", 2026, "clean")
+assert p["title"].startswith("Beyond Single-shot Writing") and p["warnings"] == []
+assert [(j["doi"], j["registry"], j["status_code"]) for j in p["published"]] == \
+    [("10.18653/v1/2026.acl-long.609", "Crossref", "clean")]
+r = run(["10.48550/arXiv.2601.13217"])
+assert r.returncode == 0 and "PREPRINT: " in r.stdout and "Reyestr: DataCite (arXiv)" in r.stdout
+assert "Jurnal versiyası: 10.18653/v1/2026.acl-long.609" in r.stdout
+print("arXiv preprinti + jurnal versiyası: OK")
+
+# Çıxarılmış preprint: şərhdə "withdrawn" sözü yoxdur, yalnız DataCite tarixinin növü bunu deyir.
+r = run(["https://arxiv.org/abs/nlin/0505007", "--json"])
+assert r.returncode == 2, (r.returncode, r.stdout, r.stderr)
+p = json.loads(r.stdout)[0]
+assert p["status_code"] == "retracted" and p["notices"][0]["type"] == "withdrawal", p
+assert "withdrawn" not in p["comment"].lower() and p["oa"]["url_for_pdf"] is None
+
+# Preprint yerindədir, jurnal versiyası geri çağırılıb.
+r = run(["10.48550/arXiv.1901.99999"])
+assert r.returncode == 2 and "GERİ ÇAĞIRILIB" in r.stdout and "10.1177/17588359211061903" in r.stdout, r.stdout
+assert "jurnal versiyasından götür" not in r.stdout
+
+
+def dates(*types):
+    return {"dates": [{"date": "2020-0%d-01" % (i + 1), "dateType": t} for i, t in enumerate(types)]}
+
+
+assert P.datacite_notices("10.1/x", dates("Submitted", "Withdrawn"), [])
+assert P.datacite_notices("10.1/x", dates("Submitted", "Withdrawn", "Submitted"), []) == []   # sonradan bərpa olunub
+# arXiv-dəki real şərhlər
+for text in ("This paper has been withdrawn by the author due to an error in Theorem 1", "Withdrawn", "4 pages,paper withdrawn",
+             "arXiv admin note: This submission has been withdrawn by arXiv administrators due to incorrect authorship"):
+    assert P.datacite_notices("10.1/x", dates("Submitted"), [text]), text
+for text in ("This manuscript supersedes arXiv:2510.26642, which has been withdrawn with the agreement of all its authors",
+             "Accepted for publication in ApJ. Some authors have withdrawn from the author list",
+             "The first version of the paper was withdrawn due to a problem with a scaling argument",
+             "9 pages. This paper was withdrawn from the IJCAI 2025 proceedings", "Withdrawn from peer review due to lack of time",
+             "Revised and corrected version of the paper withdrawn in June 2011", "The main claim of v1-v3 is withdrawn"):
+    assert P.datacite_notices("10.1/x", dates("Submitted"), [text]) == [], text
+print("çıxarılmış preprint: OK")
+
+# Crossref 404 verəndə DataCite cavab verir (Zenodo); başqa xətada (məs. 500) DataCite-ə keçilmir.
+r = run(["10.5281/zenodo.3233118"])
+assert r.returncode == 0 and "Reyestr: DataCite (Zenodo)" in r.stdout and "PREPRINT" not in r.stdout, r.stdout
+assert "Açıq giriş (OA): bilinmir" in r.stdout and "Jurnal versiyası" not in r.stdout
+with mock.patch.object(P, "fetch_json", side_effect=P.PaperLookupError("HTTP 500", 500)) as fetch_mock:
+    try:
+        P.fetch_paper("10.5281/zenodo.3233118", "test@example.org")
+        assert False
+    except P.PaperLookupError:
+        assert fetch_mock.call_count == 1
+print("DataCite ehtiyat reyestri: OK")
+
 assert P.work_url("10.1038/nature12373", "test@example.org") == \
     "https://api.crossref.org/works/10.1038/nature12373?mailto=test@example.org"
 assert P.notices_url("10.1038/nature12373", "test@example.org") == \

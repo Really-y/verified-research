@@ -9,7 +9,11 @@ allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), 
 İstənilən ölkə, dil və mövzu üçün. Hesabatı istifadəçinin sual verdiyi dildə yaz.
 
 ## İlk iş: suallar bir ağıldan çıxmasın
-**Axtarışa başlamazdan əvvəl bunu et.** "Tez rəqəm" istəyindən başqa hər araşdırma sualında məcburidir, tam hesabat əvəzinə qısa cavab yazmağa qərar versən belə: qısa yolda da 4 baxış çağırılır, seçilən suallar araşdırılır, `after_findings` işlədilir və cavabda "Soruşmadığın, amma cavabı dəyişən suallar" bölməsi olur (yalnız JSON faylları yazılmır).
+**Axtarışa başlamazdan əvvəl sualın növünü müəyyən et:**
+- **Tam cavabı bir rəqəm, tarix, ad və ya qaydadır** → aşağıdakı "Qısa yol", questioner çağırılmır. Məsələn: "Gürcüstanın əhalisi nə qədərdir?", "What is the VAT rate in Estonia?"
+- **Qiymətləndirmə, səbəb, müqayisə, bazar, qərar və ya "doğrudurmu ki..." soruşur** → bu bölmə məcburidir. Məsələn: "Gürcüstanın əhalisi niyə azalır?", "Is Estonia's VAT rate high for the EU?", "Bakıda qəhvəxana açmaq sərfəlidirmi?" Tərəddüd edirsənsə, bura aiddir.
+
+Məcburi olanda tam hesabat əvəzinə qısa cavab yazsan belə, 4 baxış çağırılır, seçilən suallar araşdırılır, `after_findings` işlədilir və cavabda "Soruşmadığın, amma cavabı dəyişən suallar" bölməsi olur (yalnız JSON faylları yazılmır).
 
 İstifadəçinin sualı başlanğıcdır, çərçivə deyil. Sualları iki dəfə müstəqil agentlərə verdir (`verified-research:questioner`, axtarış etmir, ucuzdur):
 - **Axtarışdan əvvəl (2-ci addımın əvvəli):** bir mesajda paralel 4 çağırış, hər birinə istifadəçinin sualını **sözbəsöz** və bir baxış ver: `asker`, `skeptic`, `insider`, `outsider`. Öz ideyalarını, fərziyyəni və ya plan qaralamasını onlara göstərmə, yoxsa hamısı sənin kimi düşünər.
@@ -20,11 +24,11 @@ Qaytardıqları sualları `by` sahəsi ilə `brainstorm.json`-a sal, eyni mənal
 ## Sonrakı suallar
 Hesabatdan sonra istifadəçinin yeni sualı, fərziyyəsi ("məncə X, çünki Y") və ya etirazı **yeni araşdırma sualıdır**: eyni metodla araşdır (əhatə kiçik ola bilər) və ayrıca hesabat yaz. Ümumi biliyə və ya yalnız əvvəlki hesabata əsaslanıb cavab vermə. Əvvəlki hesabatın yoxlanmış tapıntıları cavabın bir hissəsini verirsə, onlara istinad et, qalanını yenidən axtar. Fərziyyəni həm lehinə, həm əleyhinə sübutla yoxla. İstifadəçi yalnız hesabatın özünü izah etməyi istəyirsə (yeni fakt tələb etmirsə), hesabatdan istinadla cavab ver.
 
-## Tez rəqəm istəyəndə
-İstifadəçi "tez bir rəqəm de, mənbə lazım deyil" desə də, rəqəmi yaddaşdan vermə. Qısa yol: bir-iki ilkin mənbədə rəqəmi tap, `fetch_text.py` ilə sitatı yoxla və cavabı bir-iki cümlə ilə ver, mənbə linki ilə. Tam hesabat, tənqid və əhatə faylı lazım deyil. Rəqəm tapılmırsa, "tapılmadı" de və ən yaxın mənbəli göstəricini göstər; təxmin verirsənsə, onu açıq "TƏXMİN" kimi, düsturu və mənbəli girişləri ilə ver.
+## Qısa yol: tək faktlı sual və ya "tez rəqəm"
+Tam cavabı bir fakt olan sual (sonrakı sual da ola bilər) və ya istifadəçinin "tez bir rəqəm de" istəyi bu yolla gedir. İstifadəçi "mənbə lazım deyil" desə də, rəqəmi yaddaşdan vermə: bir-iki ilkin mənbədə cavabı tap, `fetch_text.py` ilə sitatı yoxla və bir-iki cümlə ilə ver, mənbə linki və dövrü ilə. Questioner, tam hesabat, tənqid və əhatə faylı lazım deyil. Rəqəm tapılmırsa, "tapılmadı" de və ən yaxın mənbəli göstəricini göstər; təxmin verirsənsə, onu açıq "TƏXMİN" kimi, düsturu və mənbəli girişləri ilə ver.
 
 ## Ədəbiyyat və akademik suallar
-Ədəbiyyat icmalı, "elm bu barədə nə deyir" və ya mövzu üzrə tədqiqatları toplamaq kimi suallarda `--science` axtarışı ilə yanaşı istinad zəncirindən istifadə et: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snowball.py" <DOI|OpenAlex ID|başlıq> --mode both --max 20` (istinad etdikləri üçün `--mode back`, sitat gətirənlər üçün `--mode forward`; dərinlik `--depth`, il `--since`). Nəticələri sıralama və siyahı kimi bax, sonra hər məqaləni mənbə kimi ayrıca yoxla: **sitat sayı keyfiyyət ölçüsü deyil** (köhnə və çox sitatlı iş səhv ola bilər), `GERİ ÇƏKİLİB`/`is_retracted` işarəli məqaləni istifadə etmə, `PREPRINT`-i resenziyalı nəşr kimi təqdim etmə və rəqəm götürməzdən əvvəl `paper_check.py <DOI>` ilə geri çağırma vəziyyətini yoxla.
+Ədəbiyyat icmalı, "elm bu barədə nə deyir" və ya mövzu üzrə tədqiqatları toplamaq kimi suallarda `--science` axtarışı ilə yanaşı istinad zəncirindən istifadə et: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snowball.py" <DOI|OpenAlex ID|başlıq> --mode both --max 20` (istinad etdikləri üçün `--mode back`, sitat gətirənlər üçün `--mode forward`; dərinlik `--depth`, il `--since`). Nəticələri sıralama və siyahı kimi bax, sonra hər məqaləni mənbə kimi ayrıca yoxla: **sitat sayı keyfiyyət ölçüsü deyil** (köhnə və çox sitatlı iş səhv ola bilər), `GERİ ÇƏKİLİB`/`is_retracted` işarəli məqaləni istifadə etmə, `PREPRINT`-i resenziyalı nəşr kimi təqdim etmə və rəqəm götürməzdən əvvəl `paper_check.py <DOI və ya arXiv linki>` ilə geri çağırma vəziyyətini yoxla.
 
 ## Addımlar
 0. **Qərar çərçivəsi (`reports/<ad>.brief.json`), qərar yönümlü növlərdə məcburidir** (`market`, `global_market`, `business`, `marketing`, `target_markets`, `company`, `due_diligence`, `tech_recommendation`). Araşdırmadan əvvəl yaz:

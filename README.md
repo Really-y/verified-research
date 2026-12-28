@@ -55,8 +55,8 @@ flowchart LR
 ```
 
 The hook runs automatically every time Claude writes `reports/*.md`. If a figure is not found in its source, Claude
-receives the exact reason and has to fix or remove it. After three failed attempts it must stop and show you the
-failing figures instead of trying to make them pass.
+receives the exact reason and has to fix or remove it. After three failed attempts (an attempt that leaves fewer
+problems than the one before is not counted) it must stop trying to make the figures pass and show you which ones failed.
 
 ## 🚀 Install
 
@@ -114,11 +114,12 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (15)</th><th>Agents (5)</th><th>Scripts</th></tr>
+<tr><th>Skills (16)</th><th>Agents (6)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research-method` (entry point)
 - `research-types`
+- `deep-research` (wide harvest of many sources, then gap rounds)
 - `source-quality`
 - `source-map` (global + per-country)
 - `research-tools`
@@ -138,12 +139,13 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `researcher` (one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
-- `questioner` (invents the questions you did not ask: four independent lenses before the search, one more after the first findings)
+- `questioner` (invents the questions you did not ask: four independent lenses before the search, one more after the first findings; skipped when one figure, date, name or rule is the whole answer)
 - `report-editor`
 - `attribution-judge` (sentence ↔ quote check; sees only the claims file)
 
-Researcher agents cannot write files (no Write/Edit): they get web search and fetch, Read, Grep, Glob, and Bash for fetching
-sources. Only `report-editor` can write files.
+Researcher agents get web search and fetch, Read, Grep, Glob, Bash for fetching sources, and Write (no Edit) to save their
+findings to `research-data/findings/`. `fact-checker`, `critic` and `attribution-judge` write only their own verdict files,
+`questioner` cannot write at all. `report-editor` writes the report and is the only agent that also has Edit.
 
 </td><td>
 
@@ -154,7 +156,7 @@ sources. Only `report-editor` can write files.
 - `brainstorm.py`: brainstorm worksheet (divergent phase)
 - `api_data.py`: exact API cells for `data_query` findings: IMF, World Bank, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL (GLEIF LEI lookup)
 - `snowball.py`: OpenAlex citation snowballing with retraction and preprint flags
-- `paper_check.py`: retraction check (Crossref + Retraction Watch) and open-access PDF
+- `paper_check.py`: retraction check (Crossref + Retraction Watch) and open-access PDF; arXiv preprints (withdrawal notice, journal version) and Zenodo-type DOIs through DataCite
 - `country_sources.py`: draft per-country source map from Wikidata
 - `next_round.py`: next-round planner — for gap/single-domain sections: untried languages, unused official sites from the country map, diverging-angle re-checks and 2–4 suggested queries (advisory, always exit 0)
 - `findings_kb.py`: local knowledge base of verified findings
@@ -173,12 +175,12 @@ Standard library + `pypdf` only.
 - ✅ **key figures** come from an official or international source, or are corroborated by an **independent** second source. A different domain is required, a copied quote is rejected, and shared hosts such as `*.blogspot.com` are handled;
 - ✅ sources that disagree by more than 10% need an explanation, and both numbers are shown;
 - ✅ stale data is flagged, estimates are marked (`ESTIMATE`) and need a formula and inputs;
-- ✅ coverage per research type: every type (`market`, `business`, `target_markets`, `company`, `academic`, `legal`, `technical`, `policy`, `due_diligence`, or a mix such as `["market", "legal"]`) has its own mandatory checklist (12 dimensions for a market study, 6–8 for the others), and each gap names at least two places that were searched;
+- ✅ coverage per research type: every type (`market`, `global_market`, `business`, `marketing`, `target_markets`, `company`, `academic`, `legal`, `technical`, `tech_recommendation`, `policy`, `due_diligence`, or a mix such as `["market", "legal"]`) has its own mandatory checklist (11–12 dimensions for `market`, `global_market`, `marketing` and `tech_recommendation`, 6–8 for the others), and each gap names at least two places that were searched;
 - ✅ critique: at least 3 objections, a counter-case, the weakest assumption, and a written response to each objection. The critic writes the file itself and a hook signs it (HMAC), so the main agent cannot soften the objections;
 - ✅ sentence-level attribution: every report sentence that carries a key figure is judged by a separate `attribution-judge` agent against the quote and its page context (title, section, table header, surrounding text);
 - ✅ cross-finding conflicts: two findings on the same indicator, period and country with different values must be explained, and the explanation is shown to the reader (`{{caveats}}`);
 - ✅ rival hypotheses written before searching: at least 3 (main, alternative, null), each with a `refute_if`, predictions and a verdict from machine-checked tests;
-- ✅ multiple approaches: the question is reframed into independent angles (`top_down`, `bottom_up`, `analogue`, `historical`, `inverse`, `stakeholder`, …), each researched by its own agent from different source pages, then triangulated in common base units; a divergence (`spread_pct > 30` or an outlier) or a gap starts a deepening round (round 2, max 3);
+- ✅ multiple approaches: the question is reframed into independent angles (`top_down`, `bottom_up`, `analogue`, `historical`, `inverse`, `stakeholder`, …), each researched by its own agent from different source pages, then triangulated in common base units; a divergence (`spread_pct > 30` or an outlier) or a gap requires a deepening round (the method stops at round 3);
 - ✅ brainstorm before searching: at least 15 distinct ideas from at least 4 techniques (5W1H, five whys, pre-mortem, inversion, …), then a real selection: chosen ideas feed coverage, hypotheses or angles, discarded ones are justified;
 - ✅ years and currencies in the prose match the finding (`2019` vs period `2025`, `$` vs `manat`), and corroboration that only repeats the main source ("according to the statistics committee…") does not count as independent.
 
@@ -187,13 +189,13 @@ tolerates PDF text where extraction splits words (`pə rakəndə`).
 
 ## 🌍 Sources
 
-[`skills/source-map/references/global.md`](skills/source-map/references/global.md) lists about 30 international sources.
-Each one was **tested in November 2026** and has a status: *works* (with format: HTML / PDF / API), *registration needed*
-or *unreachable*. Examples: World Bank API ✔, Eurostat API ✔, UN Comtrade preview API ✔, OpenAlex / Crossref / PubMed ✔,
-SEC EDGAR JSON ✔, IMF ✘ (blocks automated requests), Google Trends ✘ (robots.txt). `robots.txt` is respected.
+[`skills/source-map/references/global.md`](skills/source-map/references/global.md) lists about 40 international sources.
+Almost all were **tested in November–December 2026** (the sanctions lists were not) and each has a status: *works* (with
+format: HTML / PDF / API), *partly works*, *registration needed*, *unreachable* or *not tested*. Examples: World Bank API ✔, Eurostat API ✔, UN Comtrade preview API ✔, OpenAlex / Crossref / PubMed ✔,
+SEC EDGAR JSON ✔, IMF ✔ (SDMX API only; the website blocks automated requests), Google Trends ✘ (robots.txt). `robots.txt` is respected.
 
-A ready-made country map exists for **Azerbaijan** ([`AZ.md`](skills/source-map/references/countries/AZ.md)). For any
-other country, the agent discovers the primary sources on first use (statistics office, central bank, customs,
+Ready-made country maps exist for **Azerbaijan, Georgia, Kazakhstan, Türkiye, the United States and Uzbekistan**
+([`countries/`](skills/source-map/references/countries)). For any other country, the agent discovers the primary sources on first use (statistics office, central bank, customs,
 company registry, legal database) and saves them to `research-data/sources/<ISO2>.md` in your working directory.
 
 ## 📊 Dashboards & monitoring
@@ -216,7 +218,7 @@ Because plugin hooks apply to all your sessions, normal commands pass (`ssh -i ~
 
 ```bash
 claude plugin validate . --strict
-bash tests/run_tests.sh          # unit tests + 557 adversarial cases (local web server as fake "sources"), real DSK PDF text, hook exit codes
+bash tests/run_tests.sh          # unit tests + 700+ adversarial cases (local web server as fake "sources"), real DSK PDF text, hook exit codes
 claude plugin eval . --allow-tools WebSearch WebFetch Write Edit Bash   # 9 real research cases, with vs without plugin
 ```
 
