@@ -57,6 +57,19 @@ with tempfile.TemporaryDirectory() as td:
     assert lost(FULL.replace("{{f:b}}", "{{f:b2}}"), [A, new, C]) == []
     assert lost(FULL.replace("{{f:b}}", "{{f:x}}"), [A, dict(B, id="x"), C]) == []
     assert lost(FULL.replace("{{key_table}}", "{{caveats}}"), [A, B, C]) == []
+    assert lost(FULL.replace("{{f:b}}", "{{f:x}}"), [A, dict(B, id="x", period="2025-ci il"), C]) == []
+    assert len(lost(FULL.replace("{{f:b}}", "{{f:x}}"), [A, dict(B, id="x", period="2025-01"), C])) == 1   # başqa dövr, başqa fakt
+    # supersedes zənciri: b silinib, c onu əvəz edir; a da itmiş sayılmır. Zəncirin sonu itəndə yalnız o deyilir
+    ch = [f("a", "Say", "1 234"), f("b", "Say", "1 300", supersedes="a"), f("c", "Say", "1 400", supersedes="b")]
+    for c in ch[:2]:
+        S.record_history(rep / "zəncir", "{{f:%s}}" % c["id"], [c])
+    assert lost("{{f:c}}", ch[2:], name="zəncir") == []
+    assert [t.split(" = ")[0] for t, _ in lost("", [], name="zəncir")] == ["Say (b)"]
+    S.record_history(rep / "yazı", "{{f:a}}", ch[:1])
+    assert lost("{{f:x}}", [f("x", "Say", "1,234")], name="yazı") == []
+    # {{caveats}}-dən ikinci mənbə tapıldığına görə çıxan rəqəm itmiş deyil
+    S.record_history(rep / "qeyd", "{{caveats}}", [A])
+    assert lost("{{caveats}}", [dict(A, corroboration=[{"source_url": "https://b.az/x", "value": "57,4"}])], name="qeyd") == []
     # uğursuz render tarixçəyə yazmır; sonrakı uğurlu render köhnəni unutmur
     assert render(rep, FULL + "{{f:yoxdur}}\n", [A, B, C]) == 1 and "yoxdur" not in S.read_history(rep / "r")
     assert render(rep, no_b, [A, C]) == 0 and len(lost(no_b, [A, C])) == 1
@@ -138,6 +151,51 @@ silent("Rekord inflyasiya {{y:2023}}-cü ildə olub: {{fu:i23}}.", [y23, dict(y2
 silent("Ən böyük bal idxalı {{fu:de}} ilə Almaniyadadır.", [de, fr])              # dünya üzrə iddia etmir
 silent("Avropa ölkələri arasında ən böyük bal idxalı {{fu:de}}-dur.", [de, dict(fr, country="CN")])
 silent("Ən böyük azalma {{fu:d}} olub.", [f("d", "Satışın azalması", "-12", "%"), f("d2", "Satışın azalması", "-5", "%")])
+
+# ay və rüb: cümlədə, {{y:}} içində və ya başlıqda yazılıbsa, başqa ayın tapıntısı ziddiyyət deyil
+jan2 = [CVES[0], dict(CVES[1], period="2025-01")]
+for s in ("{{y:2025}}-ci ilin yanvarında ən yüksək CVSS balı {{f:x}} olub.", "The highest CVSS score in {{y:January 2025}} is {{f:x}}.",
+          "## Yanvar {{y:2025}}\n\nƏn yüksək CVSS balı {{f:x}}-dir."):
+    silent(s, CVES)
+    one(s, jan2, "9.1")
+silent("The highest CVSS score in {{y:Q1 2025}} is {{f:x}}.", CVES)
+silent("In the {{y:January 2025}} Critical Patch Update the highest CVSS score is {{f:x}}.", CVES)
+# miqyas dəyərin içində yazılıb; mənfi dəyər; ingilis minlik yazılışı
+pair = lambda ind, a, au, b, bu, **kw: [f("a", ind, a, au, **kw), f("b", ind, b, bu, **kw)]
+silent("Ən böyük idxal {{f:a}} manatdır.", pair("Bal idxalı", "2,1 mlrd", "manat", "900", "mln manat"))
+silent("The largest honey imports are {{f:a}}.", pair("Honey imports", "$57.4 billion", "USD", "900", "million USD"))
+one("The largest honey imports are {{f:a}}.", pair("Honey imports", "$900 million", "", "57.4", "billion USD"), "57.4")
+silent("Ən yüksək satış artımı {{f:a}} olub.", pair("Satış artımı", "-5", "%", "-12", "%"))
+one("The largest honey imports are {{fu:a}}.", pair("Honey imports", "90,500", "tonnes", "201,300", "tonnes"), "201,300")
+silent("The largest honey imports are {{fu:a}}.", pair("Honey imports", "90,500", "tonnes", "201", "tonnes"))   # 90,5 və ya 90 500
+# ölkə qrupu ilə məhdudlaşan iddia bütün dünyaya açılmır
+hon = [f("a", "Honey imports", "90500", "tonnes", country="DE"), f("b", "Honey imports", "201300", "tonnes", country="US")]
+one("The world's largest honey imports are {{fu:a}} in Germany.", hon, "201300")
+for s in ("in EU countries", "of EU member countries", "in European countries", "in high-income countries", "of import-dependent countries"):
+    silent("The largest honey imports %s are {{fu:a}}." % s, hon)
+silent("Самый большой импорт мёда из стран ЕС: {{fu:a}}.", [dict(x, indicator="Импорт мёда") for x in hon])
+# eyni ölkənin ikinci mənbəsi rəqib deyil, başqa ölkə rəqibdir
+inf = [f(i, "İllik inflyasiya", v, "%", country=c) for i, v, c in (("a", "5,6", "AZ"), ("b", "5,8", "AZ"), ("c", "3,9", "GE"))]
+for s in ("Bu ölkələr arasında ən yüksək illik inflyasiya {{fu:a}}-dir.", "Cənubi Qafqazda ən yüksək inflyasiya {{fu:a}} ilə Azərbaycandadır."):
+    silent(s, inf)
+one("Bu ölkələr arasında ən yüksək illik inflyasiya {{fu:a}}-dir.", inf + [f("d", "İllik inflyasiya", "5,9", "%", country="TR")], "5,9%")
+# cümlədəki tanınmayan söz məhdudiyyət ola bilər
+sal = pair("Orta aylıq əməkhaqqı", "1 071", "manat", "1 180", "manat", country="AZ")
+one("Azərbaycanda ən yüksək orta aylıq əməkhaqqı {{fu:a}}-dır ([DSK](https://stat.gov.az/x_(1))).", sal, "1 180")
+for s in ("Dövlət sektorunda ən yüksək orta aylıq əməkhaqqı {{fu:a}}-dır.", "[Neft sektoru](https://a.az/x) üzrə ən yüksək əməkhaqqı {{fu:a}}-dır.",
+          "Dövlət sektoru ayrıca hesablanıb, ən yüksək orta aylıq əməkhaqqı {{fu:a}}-dır.", "Ən yüksək orta aylıq əməkhaqqı {{fu:a}} olan şirkət bağlanıb.",
+          "Son {{n:5}} ilin ən yüksək orta aylıq əməkhaqqı {{fu:a}}-dır."):
+    silent(s, sal)
+silent("Ən yüksək CVSS balı {{f:x}}-dir ({{n:CVE-2025-99999}} çıxılmaqla).", CVES)
+silent("The highest international interest rate is {{fu:a}}.", pair("Interest rate", "12", "%", "15", "%"))
+# açıq il aralığı və rekord
+for ind, ss in (("Annual inflation", ("The highest inflation between {{y:2019}} and {{y:2024}} was {{fu:i23}}.", "Annual inflation hit a record high of {{fu:i23}}.")),
+                ("İnflyasiya", ("{{y:2019}}-cu ildən {{y:2024}}-cü ilə qədər ən yüksək inflyasiya {{fu:i23}} olub.", "İnflyasiya tarixi maksimuma çatıb: {{fu:i23}}.",
+                                "{{y:2019}}-cu ildən bəri ən yüksək inflyasiya {{y:2023}}-cü ildə {{fu:i23}} olub.")),
+                ("Инфляция", ("Инфляция в {{y:2023}} году достигла исторического максимума: {{fu:i23}}.",))):
+    for s in ss:
+        one(s, [dict(y23, indicator=ind), dict(y24, indicator=ind)], "9,1%")
+silent("In {{y:2020}} and {{y:2024}} the highest inflation was {{fu:i23}}.", [dict(y23, indicator="Inflation"), dict(y24, indicator="Inflation")])
 print("üstünlük dərəcəsi: OK")
 
 # --- 3. yekun sətri

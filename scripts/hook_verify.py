@@ -282,6 +282,14 @@ def save_state(p, ok, summary):
         pass
 
 
+def pass_context(text, skips):
+    """Keçən hesabatın mətnini agentə çatdırır; bir neçə hesabat olanda main() hamısını bir çıxışda verir."""
+    if skips is not None:
+        skips.append(text)
+    else:
+        print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": text}}, ensure_ascii=False))
+
+
 def check_one(p, skips=None):
     cached = load_state(p)
     if cached and cached.get("hash") == report_state_hash(p):
@@ -291,11 +299,7 @@ def check_one(p, skips=None):
             sys.stderr.write("verified-research: %s dəyişməyib, əvvəlki yoxlamanın nəticəsi qüvvədədir "
                              "(cəhd sayılmadı):\n%s\n" % (p.name, summary))
             return 2
-        if skips is not None:
-            skips.append(summary)
-        else:
-            print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext": summary}},
-                             ensure_ascii=False))
+        pass_context(summary, skips)
         return 0
     buf = io.StringIO()
     try:
@@ -307,7 +311,10 @@ def check_one(p, skips=None):
     counter = p.with_name("." + p.stem + ".attempts")
     if rc == 0:
         counter.unlink(missing_ok=True)
-        save_state(p, True, failures_only(buf.getvalue()))
+        msg = failures_only(buf.getvalue())
+        save_state(p, True, msg)
+        if "⚠" in msg:   # keçən hesabatın bloklamayan siqnallarını agent başqa yerdə görmür
+            pass_context(msg, skips)
         return 0
     if verify_report.stage_only(verify_report.LAST_PROBLEMS):
         # Qaralama: rəqəmlər qaydasındadır, yalnız tənqid mərhələsi qalıb. Cəhd sayılmır.
