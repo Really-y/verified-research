@@ -170,4 +170,8 @@ Token rejimində (`report-template`) əvvəl `render_report.py reports/<fayl>.sr
 
 Skript `reports/<fayl>.quality.md` yaradır: mənbə səviyyələri, təsdiqlənmiş əsas rəqəmlər, əhatə, insanın baxmalı olduğu yerlər. Hesabatın sonunda ona keçid ver; məzmununu özün yazma və dəyişmə.
 
+**İstifadəçiyə yekun cavab:** quru "yoxlama keçdi" yazma. `verify_report.py`-nin sonuncu sətrini (`NƏ YOXLANIB, NƏ YOXLANMAYIB: …`, `quality.md`-nin başında da var) istifadəçinin dilində, sayları dəyişmədən ver.
+
+`⚠` sətirləri hesabatı rədd etmir, amma səhvə işarə edə bilər: `ÜSTÜNLÜK İDDİASI` üçün cümləni düzəlt, `İTMİŞ FAKT`-ı hesabata qaytar və ya niyə çıxardığını `coverage.json`-da `"dropped": {"<id>": "səbəb"}` ilə yaz.
+
 Yoxlama keçməyən rəqəmi düzəlt və ya hesabatdan çıxar. Eyni hesabat 3 dəfə uğursuz olsa, dayan və uğursuz rəqəmləri istifadəçiyə göstər.

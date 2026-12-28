@@ -2596,11 +2596,11 @@ def check_attribution(R, stem, findings, src_text):
     yenidən çıxarılan iddialarla müqayisə olunur (köhnədirsə rədd), attribution.json qəbzli
     olmalıdır və əsas tapıntılı hər cümlə üçün hökm olmalıdır. `unsupported` əsas cümlədə rədd
     səbəbidir, `partial` və əsas olmayan tapıntılardakı `unsupported` keyfiyyət xülasəsinə
-    "insan baxmalıdır" kimi düşür. Qaytarır: {"claims", "key_claims", "supported", "manual"}."""
-    info = {"claims": 0, "key_claims": 0, "supported": 0, "key_ok": 0, "manual": []}
+    "insan baxmalıdır" kimi düşür. Qaytarır: {"claims", "key_claims", "supported", "weak", "unjudged", "manual"}."""
+    info = {"claims": 0, "key_claims": 0, "supported": 0, "key_ok": 0, "weak": 0, "unjudged": 0, "manual": []}
     import extract_claims as _ec
     expected = _ec.extract_claims(src_text, findings, snap_dir=SNAP_DIR)
-    info["claims"] = len(expected)
+    info["claims"] = info["unjudged"] = len(expected)
     by_fid = {str(f.get("id")): f for f in findings if isinstance(f, dict) and f.get("id") not in (None, "")}
     key_ids = {c["cid"] for c in expected if any((by_fid.get(fid) or {}).get("key") for fid in c["findings"])}
     info["key_claims"] = len(key_ids)
@@ -2704,6 +2704,8 @@ def check_attribution(R, stem, findings, src_text):
         if verdict in ("partial", "unsupported") and not reason:
             R.bad("CÜMLƏ-SÜBUT HÖKMÜ SƏBƏBSİZDİR: %s, \"%s\" hökmü üçün bir cümləlik səbəb yazılmalıdır" % (lab, verdict))
             continue
+        info["unjudged"] -= 1
+        info["weak"] += verdict != "supported"
         if verdict == "supported":
             info["supported"] += 1
             if is_key:
@@ -4808,12 +4810,8 @@ def _partial_verdicts(attribution):
             and str(v.get("verdict") or "").strip().lower() == "partial"]
 
 
-def caveats_text(findings, attribution=None, lang="az"):
-    """{{caveats}} məzmunu: tək mənbəli əsas rəqəmlər, discrepancy_note-lu ziddiyyət qrupları
-    (hər iki dəyər) və varsa attribution sidecar-dakı partial hökmlər; heç biri yoxdursa bir cümlə."""
-    findings = findings if isinstance(findings, list) else []
-    h = CAVEATS_HEAD.get(lang, CAVEATS_HEAD["en"]) if lang else CAVEATS_HEAD["az"]
-    lines = []
+def caveat_findings(findings):
+    """{{caveats}}-in açdığı tapıntılar: (tək mənbəli əsas rəqəmlər, qeydli ziddiyyət qrupları)."""
     sup = _superseded_ids(findings)
     singles = []
     for f in findings:
@@ -4825,12 +4823,21 @@ def caveats_text(findings, attribution=None, lang="az"):
         if isinstance(corr, list) and any(isinstance(c, dict) and c for c in corr):
             continue
         singles.append(f)
+    return singles, [g for g in _conflict_groups(findings)
+                     if g["spread"] is not None and g["spread"] > AGREE_TOLERANCE and g["any_note"]]
+
+
+def caveats_text(findings, attribution=None, lang="az"):
+    """{{caveats}} məzmunu: tək mənbəli əsas rəqəmlər, discrepancy_note-lu ziddiyyət qrupları
+    (hər iki dəyər) və varsa attribution sidecar-dakı partial hökmlər; heç biri yoxdursa bir cümlə."""
+    findings = findings if isinstance(findings, list) else []
+    h = CAVEATS_HEAD.get(lang, CAVEATS_HEAD["en"]) if lang else CAVEATS_HEAD["az"]
+    lines = []
+    singles, groups = caveat_findings(findings)
     if singles:
         lines.append(h[0])
         for f in singles:
             lines.append("- %s = %s%s" % (_caveat_cell(f.get("indicator")), _caveat_value(f), _caveat_meta(f)))
-    groups = [g for g in _conflict_groups(findings)
-              if g["spread"] is not None and g["spread"] > AGREE_TOLERANCE and g["any_note"]]
     if groups:
         lines.append(h[1])
         for g in groups:
@@ -5725,6 +5732,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         print("✘ findings.json oxunmadı: %s" % e, file=out)
         return 1
 
+    import signals   # dövri idxal olmasın deyə burada
     global SNAP_DIR
     SNAP_DIR = snap_dir_for(report_path)
     SNAP_USED.clear()
@@ -5740,7 +5748,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
               "illər {{y:...}}, sonra render_report.py ilə <ad>.md-ni yarat" % src_path.name)
     scan = strip_for_scan(md)
     allowed, period_years, raw_vals = set(), set(), []
-    st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
+    st = {"key_single": [], "assumptions": [], "ambiguous": [], "facts": 0, "verified": 0, "on_source": 0, "estimates": 0, "tiers": {}, "manual_tier": [], "key": 0,
           "key_primary": 0, "key_corroborated": 0, "stale": [], "discrepancies": []}
 
     # Tip normallaşdırması: mətn sahələri mətn olmalıdır (siyahı və ya rəqəm skripti çökdürürdü)
@@ -5959,6 +5967,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                       "müstəqil ikinci mənbə ilə təsdiqlə (corroboration)" % (name, tier))
         if src_ok and ambiguous_match(f.get("value"), f.get("quote", "")):
             st["ambiguous"].append("%s = %s, sitat: \"%s\"" % (name, f.get("value"), f.get("quote", "")[:120]))
+        st["on_source"] += bool(src_ok)
         if src_ok and len(R.problems) == n0:
             st["verified"] += 1
             R.ok("TƏSDİQLƏNDİ" + (" (+%d müstəqil mənbə)" % good_corr if good_corr else ""))
@@ -6005,6 +6014,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     angle_info = None
     brain_info = None
     attr_info = None
+    lost, superlatives = [], []
     if token_mode:
         R.lines.append("[token rejimi: %s]" % src_path.name)
         try:
@@ -6036,6 +6046,18 @@ def verify(report_path, delay=1.0, out=sys.stdout):
                     _cg["label"], "; ".join(_conflict_part(f) for f in _cg["findings"]),
                     _cg["spread"] * 100,
                     "; ".join(str(f.get("discrepancy_note") or "").strip() for f in _cg["findings"])))
+        try:   # bloklamayan siqnallar: nə tapıntısı, nə xətası nəticəni dəyişir
+            lost = signals.lost_facts(stem, src_text, findings, cov_json)
+            superlatives = signals.superlative_warnings(src_text, findings)
+        except Exception as e:
+            R.lines.append("  ⚠ siqnallar hesablanmadı (%s: %s)" % (type(e).__name__, e))
+        if lost or superlatives:
+            R.lines.append("[siqnallar: nəticəni dəyişmir, amma oxu]")
+        for t, why in lost[:20]:
+            R.lines.append("  ⚠ İTMİŞ FAKT: %s. %s" % (t, "Səbəb: " + why if why else "Hesabata qaytar və ya səbəbini coverage.json-da yaz: "
+                                                       "\"dropped\": {\"<id>\": \"niyə çıxarıldı\"}"))
+        for t in superlatives[:20]:
+            R.lines.append("  ⚠ ÜSTÜNLÜK İDDİASI: %s" % t)
     check_report_years(R, findings, md, src_text, token_mode)
     check_currency(R, findings, md, src_text, token_mode)
     for n in stray:
@@ -6301,7 +6323,10 @@ def verify(report_path, delay=1.0, out=sys.stdout):
               "Təhvildən əvvəl `verify_report.py --live` ilə canlı yoxla." % (len(SNAP_USED), ", ".join(dates)), ""]
     if R.refreshed:
         q += ["## İmzalı linklər sabit səhifədən yeniləndi"] + ["- " + x for x in R.refreshed] + [""]
-    for title, arr in (("İnsan baxmalıdır: səviyyəsi siyahı ilə yox, əsaslandırma ilə qəbul edilən mənbələr", st["manual_tier"]),
+    for title, arr in (("İnsan baxmalıdır: əvvəlki versiyada olub indi hesabatda olmayan faktlar",
+                        ["%s. %s" % (t, "Səbəb: " + why if why else "SƏBƏB YAZILMAYIB") for t, why in lost]),
+                       ("İnsan baxmalıdır: öz tapıntıları ilə ziddiyyətli \"ən ...\" iddiaları (xəbərdarlıq)", superlatives),
+                       ("İnsan baxmalıdır: səviyyəsi siyahı ilə yox, əsaslandırma ilə qəbul edilən mənbələr", st["manual_tier"]),
                        ("İnsan baxmalıdır: Rədd edilmiş ciddi etirazlar", crit["rejected_high"]),
                        ("İnsan baxmalıdır: dəyər ardıcıl tam ədədlərin bir hissəsidir (məs. '30 439 102'), "
                         "sərhəd qeyri-müəyyəndir", st["ambiguous"]),
@@ -6332,7 +6357,9 @@ def verify(report_path, delay=1.0, out=sys.stdout):
           "- Mənbənin özünün düzgünlüyünü", "- Sitatın həqiqətən həmin göstəriciyə, ölkəyə və tərifə aid olduğunu (bunu fact-checker modeli yoxlayır; skript yalnız hökmün mövcudluğunu və dövrün ilini yoxlayır)", "- Cümlədə rəqəm haqqında deyilənin sitatdan çıxıb-çıxmadığını (bunu attribution-judge modeli yoxlayır; skript yalnız claims-in təzəliyini, hökmün qəbzini və iddia ilə bağını yoxlayır)",
           "- Daha yaxşı mənbənin mövcud olub-olmadığını", "- Təhlil və tövsiyələrin əsaslılığını",
           "- Etirazların və onlara verilən cavabların haqlı olub-olmadığını (yalnız mövcudluğunu yoxlayır)", ""]
-    try:
+    summary = signals.summary_line(st, cov, findings, attr_info, lost, superlatives, SNAP_USED, len(R.problems))
+    q[:0] = [summary, ""]
+    try:   # marker birinci sətirdə qalır: hook onu oradan oxuyur
         q.insert(0, "<!-- verified-research: %s %s -->" % ("fail" if R.problems else ("test" if legacy else ("ok-archive" if SNAP_USED else "ok")), report_hash(report_path)))
         Path(str(stem) + ".quality.md").write_text("\n".join(q), encoding="utf-8")
     except OSError:
@@ -6351,6 +6378,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
     print("\nNəticə: %d/%d fakt təsdiqləndi, %d problem. Keyfiyyət xülasəsi: %s.quality.md"
           % (st["verified"], st["facts"], len(R.problems), stem.name), file=out)
     print(("YOXLAMA KEÇDİ" + (" (SINAQ REJİMİ: VERIFY_LEGACY_MD=1, etibarlı yoxlama deyil)" if legacy else "")) if not R.problems else "YOXLAMA UĞURSUZ", file=out)
+    print(summary, file=out)
     LAST_PROBLEMS[:] = R.problems
     return 0 if not R.problems else 1
 

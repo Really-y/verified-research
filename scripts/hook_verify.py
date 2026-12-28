@@ -231,8 +231,8 @@ def find_targets(data):
 
 
 def failures_only(out):
-    """Xərc: təsdiqlənən sətirlər hər dəfə kontekstə yenidən yazılırdı (6–13 KB/cəhd). Yalnız problemləri və nəticəni saxla."""
-    keep = [l for l in out.splitlines() if "✘" in l or l.startswith(("Nəticə:", "YOXLAMA"))]
+    """Xərc: təsdiqlənən sətirlər hər dəfə kontekstə yenidən yazılırdı (6–13 KB/cəhd). Yalnız problemləri, xəbərdarlıqları və nəticəni saxla."""
+    keep = [l for l in out.splitlines() if "✘" in l or "⚠" in l or l.startswith(("Nəticə:", "YOXLAMA", "NƏ YOXLANIB"))]
     return "\n".join(keep) if keep else out
 
 
