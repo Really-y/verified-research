@@ -1,0 +1,26 @@
+# Müstəqil müqayisə: DRACO (qayda sessiyalardan əvvəl yazılıb, 2026-12-28)
+
+**Niyə müstəqildir.** Tapşırıqlar və meyarlar bizim deyil: [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) (MIT, revision `ce076749`), real istifadəçi sualları, meyarları 26 sahə mütəxəssisi yazıb. Tapşırıqları insan və ya model seçməyib: altı sahənin hərəsindən `sha256(SEED + id)` üzrə birinci (`draco.py select`). Plugini quranda meyarlar oxunmayıb. Bu qayda commit olunandan sonra plugin, tapşırıqlar və qayda dəyişmir.
+
+**Tapşırıqlar:** `2aac5ef3` Finance, `ebac60ea` Technology, `e3734e91` Academic, `939cd89c` General Knowledge, `8e99d8d2` Law, `faeeb64e` Shopping. Büdcə hamısına çatmasa, bu sıra ilə ilk N-i götürülür.
+
+**Qollar** (eyni model, eyni alətlər, eyni xərc həddi, `session.sh`):
+
+| Qol | Nədir |
+|---|---|
+| `ours` | bu plugin, `research` skill-i, dondurulmuş nüsxə |
+| `plain` | əlavəsiz Claude |
+| `deerflow` | DeerFlow-un `deep-research` skill-i, dəyişdirilməmiş (87 min ulduz). Yalnız metodudur, bütün platforması deyil |
+| `skill199` | 199-biotechnologies `claude-deep-research-skill`, dəyişdirilməmiş |
+
+Skill olan qollarda skill birbaşa çağırılır (`/<plugin>:<skill> <sual>`). Hamısına eyni cümlə əlavə olunur: "Save the final report as report.md in the current directory."
+
+**Qiymət.** `draco.py pack` cavabı qolun adı olmadan təsadüfi kodla qablaşdırır; meyarların çəkisi qiymətləndirənə verilmir. Hər paketi ayrıca agent oxuyur və hər meyara MET/UNMET verir; internetə çıxmır, başqa paketə baxmır. Bal rəsmi düsturla hesablanır. Paketlərin üçdə birini ikinci agent təkrar qiymətləndirir, razılaşma faizi yazılır.
+
+**Hökm:**
+1. **DRACO:** itirilən bal = 100 − orta bal. "Rəqibdən 2 qat yaxşı" yalnız itirilən bal həmin rəqibinkinin yarısı və ya az olanda yazılır. Orta bal yüksəkdirsə, amma 2 qat deyilsə, "yaxşı, 2 qat deyil". Yüksək deyilsə, "yaxşı deyil".
+2. **Rəqəm dəqiqliyi** (ayrıca nəticədir, birinci ilə qarışdırılmır): iki tapşırıqda (`2aac5ef3`, `ebac60ea`) bütün rəqəmlər `full-report-2026-12-28/` üsulu ilə mənbədə yoxlanır; (səhv + mənbəsiz) payı. "2 qat" üçün pay hər rəqibin yarısı və ya az olmalı, təsdiqlənmiş rəqəm sayı isə onlardan az olmamalıdır.
+3. Xərc və vaxt cədvəldə göstərilir. Yarımçıq və ya həddə çatan sessiya yazdığı ilə qiymətləndirilir və belə qeyd olunur.
+4. Sessiya jurnalında DRACO-nun özü açılıbsa (`perplexity-ai/draco`, `2602.11685`), həmin sessiya sayılmır və bu yazılır.
+
+**Məhdudiyyətlər.** Az tapşırıq: istiqamət göstərir. Qiymətləndirən model yarışan modellə eyni ailədəndir. Meyarlar 2025-ci ilin sonuna görədir. Başqalarının dərc etdiyi DRACO balları (məsələn, hyperresearch 77,7) başqa hakim və başqa tapşırıqlarladır, bu nəticələrlə müqayisə olunmur. Bu turda olmayanlar: `hyperresearch` (bir tam işi 1,5–2,5 saat çəkir, ayrıca büdcə istəyir), GPT Researcher və STORM (ayrıca model və axtarış API açarları istəyir).

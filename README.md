@@ -28,35 +28,36 @@ or the source says something else. **verified-research** turns that number into 
 | Without the plugin | With verified-research |
 |---|---|
 | "The market is worth about 500 million." | `500 mln` → source URL → verbatim quote → **the script opens the page and checks the quote** |
-| A blog post counts as much as the statistics office | Every source gets a **tier (1–6)**. A key figure from a weak source needs an independent second source |
-| A three-year-old figure is presented as current | Data older than 2 years is **flagged** unless Claude explains why nothing newer exists |
-| The conclusion is never challenged | A separate **critic** agent attacks the conclusion, and every objection needs a written answer |
+| The link is missing, or sits at the bottom of the page | Every figure gets its own link, written by the script |
+| A fact that could not be checked looks like every other fact | It is marked `°` |
+| The conclusion is never challenged | A second round looks for the fact that would overturn it; audit-grade mode adds a separate **critic** agent |
 
 ## 🧭 How it works
 
 ```mermaid
 flowchart LR
-    Q([Question]) --> M[research-method<br/>skill]
-    M --> B[brainstorm.json<br/>≥15 ideas, then select]
-    B --> H[hypotheses.json<br/>main · alternative · null]
-    B --> A[angles.json<br/>independent approaches]
-    M --> C[coverage.json<br/>checklist]
-    H --> R
-    A --> R
-    M --> R[Researcher agents<br/>market · competitor · customer · company<br/>literature · regulatory · technical · policy]
-    R -->|verbatim quotes via<br/>fetch_text.py| F[findings.json]
-    F --> FC[fact-checker agent]
-    FC --> D[Draft report]
-    D --> CR[critic agent] --> CJ[critique.json<br/>every objection answered]
-    CJ --> W[reports/*.md]
-    W -->|PostToolUse hook| V{{verify_report.py}}
-    V -->|✘ exit 2: reasons sent back to Claude| D
-    V -->|✔ pass| QM[quality.md<br/>written by the script, not by the model]
+    Q([Question]) --> S[research skill<br/>find the core sources, plan]
+    S --> C[collector agents<br/>one section each]
+    C -->|facts + verbatim quotes| V{{evidence.py verify<br/>opens each page at once}}
+    V -->|quote not found: the right place is shown| C
+    V --> G[gaps, contradictions,<br/>what would overturn this?]
+    G --> R["report with [[id]] marks"]
+    R --> L{{evidence.py render<br/>links, sources, warnings}}
+    L --> O[report.md + evidence.md]
 ```
 
-The hook runs automatically every time Claude writes `reports/*.md`. If a figure is not found in its source, Claude
-receives the exact reason and has to fix or remove it. After three failed attempts (an attempt that leaves fewer
-problems than the one before is not counted) it must stop trying to make the figures pass and show you which ones failed.
+- **Checked when found, not at the end.** Each fact is compared with its source page the moment it is written down.
+- **Every figure keeps its link.** The model writes `[[id]]`; the script writes the link. Figures without a source are listed as warnings.
+- **Nothing is deleted.** A fact that could not be confirmed (for example the site blocks automated reading) stays, marked `°`.
+- **Calculations are recomputed** from the facts they use.
+- `evidence.md` holds the quote, link and status of every fact.
+
+A single-figure question skips all this: Claude opens the source and answers with the link and a quote.
+
+**Audit-grade mode** (`/verified-research:research-method`, or ask for an "audit") is the older, much slower pipeline:
+competing hypotheses, independent approaches, a separate critic, sentence-by-sentence judging and a hook that blocks
+`reports/*.md` until `verify_report.py` passes. In our own test it cost six times more than plain Claude and did
+not produce a better report ([tests/RESULTS.md](tests/RESULTS.md)), so it is no longer the default.
 
 ## 🚀 Install
 
@@ -79,7 +80,7 @@ Then ask in any language:
 > *Azərbaycanda son 3 ildə pərakəndə ticarət dövriyyəsi necə dəyişib?*
 
 The report is written in the language of the question. You can also call the method directly with
-`/verified-research:research-method`.
+`/verified-research:research`.
 
 > **Run Claude from a separate working folder, not from inside the plugin folder.** Reports, findings and
 > country source maps are written to the folder you start Claude in. Claude Code treats writes inside a
@@ -114,10 +115,11 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (16)</th><th>Agents (6)</th><th>Scripts</th></tr>
+<tr><th>Skills (17)</th><th>Agents (7)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
-- `research-method` (entry point)
+- `research` (entry point)
+- `research-method` (audit-grade mode)
 - `research-types`
 - `deep-research` (wide harvest of many sources, then gap rounds)
 - `source-quality`
@@ -136,7 +138,8 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 
 </td><td>
 
-- `researcher` (one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
+- `collector` (default mode: gathers and checks the facts of one section)
+- `researcher` (audit-grade mode; one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
 - `questioner` (invents the questions you did not ask: four independent lenses before the search, one more after the first findings; skipped when one figure, date, name or rule is the whole answer)
@@ -149,7 +152,8 @@ findings to `research-data/findings/`. `fact-checker`, `critic` and `attribution
 
 </td><td>
 
-- `verify_report.py`: the verifier
+- `evidence.py`: checks each fact when it is found, writes the links into the report
+- `verify_report.py`: the audit-grade verifier
 - `fetch_text.py`: shows a source exactly as the verifier sees it (HTML, PDF, JSON), so quotes match
 - `save_findings.py`: SQLite + CSV export
 - `reframe.py` / `triangulate.py`: angle skeleton and triangulation
@@ -167,7 +171,7 @@ Standard library + `pypdf` only.
 </td></tr>
 </table>
 
-### What the verifier enforces
+### What the audit-grade verifier enforces
 
 - ✅ every figure appears **verbatim** in its quote, and the quote appears on the live source page;
 - ✅ number formats from any locale: `1,234,567.89` · `1.234.567,89` · `58 997,7` · Arabic `١٬٢٣٤٫٥`, Persian `۴۵٫۷` and Devanagari `३४५` digits;
