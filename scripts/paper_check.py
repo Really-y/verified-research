@@ -33,8 +33,8 @@ RETRY_AFTER_CAP = 30
 TITLE_RETRACTION_PREFIXES = ("retracted article:", "retracted:", "withdrawn:")
 DOI_RE = re.compile(r"10\.\d{4,9}/[^\s\"'<>?#]+")
 ARXIV_PREFIX = "10.48550/arXiv."
-# Yeni (2601.13217v2) və köhnə (hep-th/9901001, math.GT/0309136) ID-lər; DOI versiyasız və alt bölməsizdir.
-ARXIV_ID = r"(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z]{2})?/\d{7})(?:v\d+)?(?!\d)"
+# Yeni (2601.13217v2) və köhnə (hep-th/9901001, math.GT/0309136, cond-mat.mes-hall/0102536) ID-lər; DOI versiyasız və alt bölməsizdir.
+ARXIV_ID = r"(\d{4}\.\d{4,5}|[a-z-]+(?:\.[a-z-]+)?/\d{7})(?:v\d+)?(?!\d)"
 ARXIV_URL_RE = re.compile(r"\barxiv\.org/(?:abs|pdf|html)/" + ARXIV_ID, re.I)
 ARXIV_DOI_RE = re.compile(re.escape(ARXIV_PREFIX) + ARXIV_ID, re.I)
 # Yalnız məqalənin özü haqqında deyilən sayılır. Real şərhlər, amma məqalə yerindədir: "supersedes arXiv:..., which has been
@@ -42,6 +42,12 @@ ARXIV_DOI_RE = re.compile(re.escape(ARXIV_PREFIX) + ARXIV_ID, re.I)
 WITHDRAWN_RE = re.compile(
     r"(?:^\W*withdrawn|\b(?<!the )paper withdrawn|"
     r"(?<!of )\b(?:this|the) (?:paper|article|manuscript|preprint|submission|work|note) (?:has been|was|is) withdrawn)\b(?! from\b)", re.I)
+# Bu tarixdən sonrakı versiyada mətnə inanılmır: arXiv çıxarılmanı DataCite-də özü qeyd edir (2010-cu ilin martından müntəzəm).
+# arXivRaw ilə yoxlanıb (2026-12), mətni uyğun gələn 224 yazı: sonrakı 86-nın heç birinin son versiyasını arXiv çıxarılmış
+# saymır (66-sı çıxarılıb, sonra yeni versiya qoyulub, şərh isə köhnədir); əvvəlki 138-in 108-i boş qalıqdır.
+WITHDRAWN_FLAG_SINCE = "2010-03"
+PUBLISHED_TYPES = {"journal-article", "proceedings-article", "book-chapter",   # Crossref
+                   "JournalArticle", "ConferencePaper", "BookChapter"}         # DataCite
 _last_request = 0.0
 
 
@@ -64,7 +70,7 @@ def clean_doi(doi):
 
 
 def arxiv_doi(match):
-    return ARXIV_PREFIX + re.sub(r"\.[a-z]{2}/", "/", match.group(1), flags=re.I)
+    return ARXIV_PREFIX + re.sub(r"\.[a-z-]+/", "/", match.group(1), flags=re.I)
 
 
 def is_arxiv(doi):
@@ -331,9 +337,16 @@ def _fetch_json(url, email):
         return fetch_json(url)
 
 
+def is_publication(paper):
+    """Jurnal məqaləsi, konfrans məruzəsi və ya kitab fəslidirmi? Zenodo və ResearchGate-də növü müəllif özü yazır, ona görə
+    nəşrin adı da (container) tələb olunur: LIPIcs kimi DataCite nəşrlərində var, depozitlərdə yoxdur. SSRN preprintdir,
+    amma bir hissəsi Crossref-də "SSRN Electronic Journal" məqaləsi kimi yazılıb."""
+    return bool(paper["type"] in PUBLISHED_TYPES and paper["journal"] and not paper["doi"].lower().startswith("10.2139/ssrn"))
+
+
 def datacite_notices(doi, attrs, texts):
-    """Çıxarılma: ən son versiyanın tarixi "Withdrawn" növündədir (arXiv səbəbi də ora yazır). Mətn ehtiyatdır:
-    çıxarılmış arXiv məqalələrinin çoxunun şərhində "withdrawn" sözü yoxdur, bəzi köhnələrdə isə yalnız şərh və ya xülasə bunu deyir."""
+    """Çıxarılma: ən son versiyanın tarixi "Withdrawn" növündədir (arXiv səbəbi də ora yazır). Mətn yalnız
+    WITHDRAWN_FLAG_SINCE-dən əvvəlki versiyalar üçün ehtiyatdır: onların bəzilərində çıxarılmanı yalnız şərh və ya xülasə deyir."""
     dates = [d for d in attrs.get("dates") or []
              if isinstance(d, dict) and d.get("dateType") in ("Submitted", "Withdrawn")]
     last = max(dates, key=lambda d: (str(d.get("date") or ""), d["dateType"] == "Withdrawn"), default={})
@@ -341,7 +354,7 @@ def datacite_notices(doi, attrs, texts):
         return [{"type": "withdrawal", "date": date_from_parts(last.get("date")), "doi": doi,
                  "title": clean_text(last.get("dateInformation")), "source": "datacite"}]
     for text in texts:
-        if WITHDRAWN_RE.search(text):
+        if str(last.get("date") or "") < WITHDRAWN_FLAG_SINCE and WITHDRAWN_RE.search(text):
             return [{"type": "withdrawal", "date": None, "doi": doi, "title": text[:300], "source": "arxiv-text"}]
     title = clean_text(((attrs.get("titles") or [{}])[0] or {}).get("title"))
     if is_title_retraction(title):
@@ -361,14 +374,17 @@ def fetch_datacite(doi, email):
     # arXiv-də "Other" müəllif şərhi, "Abstract" xülasədir
     texts = {d.get("descriptionType"): clean_text(d.get("description"))
              for d in attrs.get("descriptions") or [] if isinstance(d, dict)} if arxiv else {}
-    notices = datacite_notices(doi, attrs, [texts.get("Other", ""), texts.get("Abstract", "")])
+    own_texts = [texts.get("Other", ""), texts.get("Abstract", "")]
+    notices = datacite_notices(doi, attrs, own_texts)
     withdrawn = bool(notices)
     relations = [{"type": r.get("relationType"), "id": r.get("relatedIdentifier")}
                  for r in attrs.get("relatedIdentifiers") or [] if isinstance(r, dict) and r.get("relatedIdentifier")]
     published, warnings = [], []
-    # Zenodo-da IsVersionOf jurnal yox, ümumi yazının DOI-sidir, ona görə yalnız arXiv-də jurnal versiyası sayılır.
-    journal_dois = [d for r in relations if arxiv and r["type"] == "IsVersionOf"
-                    for d in DOI_RE.findall(r["id"]) if not is_arxiv(d)]
+    # Zenodo-da IsVersionOf jurnal yox, ümumi yazının DOI-sidir, ona görə yalnız arXiv-də izlənilir.
+    # DOI bütöv götürülür: köhnə DOI-lərdə "<" və ">" də var (10.1002/(sici)...46:4/5<493::aid-prop493>3.0.co;2-p).
+    version_dois = [clean_doi(re.sub(r"^(?:https?://(?:dx\.)?doi\.org/|doi:)", "", r["id"].strip(), flags=re.I))
+                    for r in relations if arxiv and r["type"] == "IsVersionOf"]
+    journal_dois = [d for d in version_dois if d.startswith("10.") and not is_arxiv(d)]
     for jdoi in journal_dois:
         try:
             paper = fetch_paper(jdoi, email)
@@ -376,7 +392,7 @@ def fetch_datacite(doi, email):
             published.append({"doi": jdoi, "error": str(e)})
             warnings.append("jurnal versiyası yoxlanmadı (%s): %s" % (jdoi, e))
             continue
-        published.append(paper)
+        published.append(dict(paper, journal_version=is_publication(paper)))
         notices += paper["notices"]
         warnings += ["jurnal versiyası: %s" % w for w in paper["warnings"]]
     code, label, _ = classify(notices)
@@ -388,13 +404,14 @@ def fetch_datacite(doi, email):
         "input_doi": doi,
         "registry": "DataCite",
         "title": clean_text(((attrs.get("titles") or [{}])[0] or {}).get("title")),
-        "journal": "",
+        "journal": clean_text((attrs.get("container") or {}).get("title")),
         "publisher": clean_text(attrs.get("publisher")),
         "year": attrs.get("publicationYear"),
         "type": "preprint" if preprint else kind,
         "preprint": preprint,
         "version": attrs.get("version"),
         "comment": texts.get("Other", ""),
+        "withdrawn_text": not withdrawn and any(WITHDRAWN_RE.search(t) for t in own_texts),
         "cited_by": None,   # DataCite sayğacı Crossref sitatlarını tam görmür (məşhur məqalədə də cəmi onlarla), ona görə göstərilmir
         "status": label,
         "status_code": code,
@@ -497,12 +514,15 @@ def print_human(result):
     if result.get("preprint"):
         print("PREPRINT: bu mətn resenziyadan keçməyib, hesabatda preprint kimi göstər%s" %
               ("; mümkünsə rəqəmi jurnal versiyasından götür"
-               if any(p.get("status_code") in ("clean", "correction") for p in published) else ""))
+               if any(p.get("journal_version") and p["status_code"] in ("clean", "correction") for p in published) else ""))
     elif result["registry"] == "DataCite":
         print("QEYD: DataCite geri çağırma bildirişi toplamır; TƏMİZ yalnız o deməkdir ki, yazıda çıxarılma qeydi yoxdur")
+    if result.get("withdrawn_text"):
+        print("QEYD: müəllifin mətnində \"withdrawn\" yazılıb, amma arXiv son versiyanı çıxarılmış saymır; "
+              "istifadə etməzdən əvvəl versiya tarixçəsinə bax: %s" % result["oa"]["url"])
     for paper in published:
-        print("Jurnal versiyası: %s | %s | %s" % (paper["doi"], paper.get("journal") or "-",
-                                                  paper.get("status") or "YOXLANMADI"))
+        label = "Jurnal versiyası" if paper.get("journal_version", True) else "Başqa nüsxə (resenziyadan keçdiyi təsdiqlənmir)"
+        print("%s: %s | %s | %s" % (label, paper["doi"], paper.get("journal") or "-", paper.get("status") or "YOXLANMADI"))
     relations = result.get("relations") or []
     for rel in relations[:10]:
         print("Əlaqə: %s %s" % (rel["type"] or "-", rel["id"]))
