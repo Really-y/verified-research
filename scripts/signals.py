@@ -61,20 +61,25 @@ def record_history(stem, src, findings):
     shortcut: eyni id başqa fakta verilsə, köhnə fakt itmiş sayılmır (merge_findings mövcud id-ləri dəyişmir)."""
     hist, by = read_history(stem), _by_id(findings)
     for i in sorted(cited_ids(src, findings, caveats=False)):
-        hist[i] = {k: by[i][k] for k in ("indicator", "value", "unit", "period", "supersedes") if by[i].get(k) is not None}
+        hist[i] = {k: by[i][k] for k in ("indicator", "value", "unit", "period", "country", "supersedes") if by[i].get(k) is not None}
     history_path(stem).write_text(json.dumps({"cited": hist}, ensure_ascii=False, indent=1), encoding="utf-8")
 
 
 def _period_rest(f):
-    """Dövrün ildən başqa hissəsi: "2025-ci il" -> [], "2025-01" -> ["01"]."""
-    years = V._period_years(f)
-    return [t for t in re.findall(r"\w+", _fold(f.get("period"))) if t not in years and t not in _PERIOD_FILLER]
+    """Dövrün ildən başqa hissəsi, ay birinci və vahid yazılışda: "2025-ci il" -> [], "2025-01" və "yanvar 2025" -> ["ay1"],
+    "21.01.2025" -> ["ay1", "21"]."""
+    years, per = V._period_years(f), _fold(f.get("period"))
+    per = re.sub(r"\b(\d{1,2})\.(\d{1,2})\.((?:19|20)\d{2})\b", r"\3-\2-\1", per)
+    per = re.sub(r"\b((?:19|20)\d{2})-(0?[1-9]|1[0-2])(?!\d)", lambda m: "%s ay%d" % (m[1], int(m[2])), per)
+    per = re.sub(r"\bfy(?=\d)", "", per)
+    toks = [_MONTHS.get(t, t) for t in re.findall(r"\w+", per) if t not in years and t not in _PERIOD_FILLER]
+    return sorted((t.lstrip("0") or t for t in toks), key=lambda t: not t.startswith("ay"))
 
 
 def _same_fact(f, g):
     """Yalnız id-si və ya yazılışı dəyişib: "1 234" / "1,234", "2025" / "2025-ci il"."""
     key = lambda x: (V._indicator_tokens(x.get("indicator")), re.findall(r"\d+", str(x.get("indicator") or "")),
-                     V._period_years(x), _period_rest(x))
+                     V._period_years(x), _period_rest(x), V._unit_key_scale(x.get("unit")), V._conflict_country(x))
     return key(f) == key(g) and bool(V.canon(f.get("value") or "") & V.canon(g.get("value") or ""))
 
 
@@ -116,6 +121,9 @@ _SUP_SKIP = re.compile(
     r"\b(?:almost|nearly|почти|neredeyse|could|might|может|olabilir)\b|\bdemək olar\b|\bola bil\w+")
 _GENERIC_HEAD = ("göstərici", "dəyər", "rəqəm", "nəticə", "səviyyə", "hədd", "value", "figure", "level", "result",
                  "показател", "значени", "уров", "результат", "gösterge", "değer", "seviye", "rakam", "score", "puan", "балл")
+# "rəqəmsal kredit": "rəqəm" ilə başlayır, amma məhdudiyyətdir
+_generic = lambda w: w.startswith(_GENERIC_HEAD) and not w.startswith(("rəqəmsal", "rəqəmli", "результативн"))
+_MINMAX = re.compile(r"minim|maksim|maxim|миним|максим")
 _RANK_WORDS = {"rank", "ranking", "yer", "yeri", "sıra", "sırası", "mövqe", "mövqeyi", "место", "позиция"}   # kiçik ədəd yaxşıdır
 _ALL_TIME = re.compile(r"\b(?:tarix(?:də|ində|inin)|bütün (?:dövr|zaman)\w*|indiyədək|ever|all[- ]time|in history|on record|"
                        r"tarixi (?:maksimum|minimum)\w*|historic(?:al)?[ -](?:high|low)|историческ\w+ (?:максимум|минимум)\w*|"
@@ -139,7 +147,7 @@ _SUBYEAR = re.compile(r"\b(?:%s|may(?:da|ın\w*| ay\w*| (?:19|20)\d\d)|(?:in|of|
 _NEUTRAL = V._CONFLICT_STOPWORDS | set(
     # az
     "isə da də ki bu bütün hər arasında sırasında içində idi olub olmuş olmuşdur oldu olur çatıb çatmışdır çatdı edib edir təşkil "
-    "qeydə alınıb müşahidə olunub bəri qədər dövr dövrdə dövründə dövrün tarixdə tarixində tarixinin tarixi indiyədək dünya dünyada "
+    "yeniləmə yeniləməsi yeniləməsində update bülleten bülletenində qeydə alınıb müşahidə olunub bəri qədər dövr dövrdə dövründə dövrün tarixdə tarixində tarixinin tarixi indiyədək dünya dünyada "
     "dünyanın ölkə ölkədə illər illərdə illərin illəri ildən ilə ilədək dərəcədə "
     # en
     "is are was were be been being has have had it its this that these those there all any ever from during between since through "
@@ -154,6 +162,13 @@ _NEUTRAL = V._CONFLICT_STOPWORDS | set(
 _CLAUSE = re.compile(r"[;,]|\b(?:və|amma|lakin|isə|and|but|while|whereas|и|а|но|ve|ama|ise)\b")
 # İlli kod (CVE-2025-30693) ayrıca obyektin nömrəsidir: il kodun özündədir, tapıntının dövrü isə yalnız dərc tarixidir
 _YEAR_CODE = re.compile(r"\b([^\W\d_]{2,})-((?:19|20)\d{2})-\d{3,}\b")
+_FULL_DATE = re.compile(r"\b(?:19|20)\d{2}-\d\d-\d\d\b|\b\d{1,2}\.\d{1,2}\.(?:19|20)\d{2}\b")
+_MONTHS = {w: "ay%d" % n for n, ws in enumerate((
+    "yanvar january jan январь января ocak", "fevral february feb февраль февраля şubat", "mart march mar март марта",
+    "aprel april apr апрель апреля nisan", "may май мая mayıs", "iyun june jun июнь июня haziran", "iyul july jul июль июля temmuz",
+    "avqust august aug август августа ağustos", "sentyabr september sep sept сентябрь сентября eylül",
+    "oktyabr october oct октябрь октября ekim", "noyabr november nov ноябрь ноября kasım",
+    "dekabr december dec декабрь декабря aralık"), 1) for w in ws.split()}
 _PERIOD_FILLER = {"il", "ili", "ildə", "ilin", "cü", "ci", "cı", "cu", "year", "fy", "г", "год", "yıl", "yılı"}
 _NEUTRAL |= _PERIOD_FILLER
 _SUFFIX = re.compile(r"(?:l[əea]r)?(?:(?:[nsy]?[ıiuü])?(?:n?[ıiuü]n)?|[nsy]?[aəe]|(?:s?[ıiuü]n?)?d[aəe]n?|(?:s?[ıiuü])?[dt][ıiuü]r)|e?s|[а-яё]{1,2}")
@@ -186,7 +201,8 @@ def _sup_card(f):
     # "90,500" iki cür oxunur (90 500 / 90,5): hər iki oxunuş saxlanır, ziddiyyət hamısında olmalıdır
     reads = [base] if base is not None else sorted(v * scale for v in V._angle_value_interps(f))
     # mənfidə "ən böyük azalma" istiqaməti dəyişir
-    if not reads or bad or re.match(r"\s*-", val) or min(reads) < 0 or V._angle_range_bounds(f) is not None:
+    # ">10 000", "10,000+": sərhəddir, dəqiq rəqəm deyil
+    if not reads or bad or re.match(r"\s*-", val) or re.search(r"[<>≤≥]|\d\s*\+", val) or min(reads) < 0 or V._angle_range_bounds(f) is not None:
         return None
     ind = _fold(f.get("indicator"))
     codes = {m.group(): m.group(2) for m in _YEAR_CODE.finditer(ind)}
@@ -216,8 +232,9 @@ def _worse(a, b, sign):
         pairs = [(x, y) for x in a["reads"] for y in b["reads"]]
     if not all((y - x) * sign > _SUP_ROUND * abs(x) for x, y in pairs):
         return False
-    # Eyni göstərici, ölkə və dövr üçün yaxın rəqəm rəqib yox, ikinci mənbənin ölçməsidir (corroboration ilə eyni hədd)
-    same = all(a[k] == b[k] for k in ("toks", "digits", "code", "country", "years", "rest"))
+    # Eyni göstərici, ölkə və dövr üçün yaxın rəqəm rəqib yox, ikinci mənbənin ölçməsidir (corroboration ilə eyni hədd).
+    # Ölkəsi yazılmayan tapıntılar ayrı obyektlər ola bilər (iki CVE balı, iki bankın faizi), ona görə onlarda xəbərdarlıq qalır
+    same = a["country"] and all(a[k] == b[k] for k in ("toks", "digits", "code", "country", "years", "rest"))
     return not (same and all(max(p) <= min(p) * (1 + V.AGREE_TOLERANCE) for p in pairs))
 
 
@@ -231,15 +248,17 @@ def _comparable(a, b, sent, scope_years, span, subyear):
         both = all(re.fullmatch(r"[A-Z]{2}", c["country"]) and c["country"] != "EU" for c in (a, b))
         if not both or not (_WORLD.search(sent) or any(w in _COUNTRIES for w in re.findall(r"\w+", sent))):
             return False
-    if subyear and (not a["rest"] or (a["years"], a["rest"]) != (b["years"], b["rest"])):
-        return False   # ay və ya rüb yazılıb: yalnız eyni ayın / rübün tapıntısı
+    if subyear:   # ay və ya rüb yazılıb: yalnız eyni ayın / rübün tapıntısı; dəqiq gün yazılıbsa, yalnız həmin günün
+        n = 1 if a["rest"] and a["rest"][0].startswith("ay") and not _FULL_DATE.search(sent) else None
+        if not a["rest"] or a["years"] != b["years"] or a["rest"][:n] != b["rest"][:n]:
+            return False
     if b["code"] and (a["code"] or a["sup"]):
         if scope_years:
             return bool(b["years"]) and b["years"] <= scope_years and a["years"] <= scope_years
         return a["code"] or b["years"] <= a["years"]
     if a["code"] or b["code"]:
         return False
-    if (a["years"], a["rest"]) == (b["years"], b["rest"]):
+    if subyear or (a["years"], a["rest"]) == (b["years"], b["rest"]):
         return bool(a["years"] or a["rest"])
     if a["rest"] or b["rest"] or len(a["years"]) != 1 or len(b["years"]) != 1:
         return False   # rüb, ay və çoxillik dövr illik rəqəmlə müqayisə olunmur
@@ -273,7 +292,7 @@ def _known(w, a):
 
 def _neutral(w, a):
     cur = V._shared_currency(w)
-    return (w in _NEUTRAL or V._shared_token_scale(w) is not None or ("-" not in w and w.startswith(_GENERIC_HEAD))
+    return (w in _NEUTRAL or V._shared_token_scale(w) is not None or ("-" not in w and _generic(w))
             or (cur in a["names"] and not w.startswith("europ")))   # köməkçi "european"-ı da avro sayır
 
 
@@ -295,6 +314,8 @@ def _claims_top(clause, a):
     """Cümlə hissəsindəki üstünlük dərəcəsi məhz bu tapıntının göstəricisinə aiddirsə +1 / -1, deyilsə 0."""
     hits = [(m, s, lvl) for s, lvl, rx in _SUP for m in rx.finditer(clause)]
     hits = [h for h in hits if not any(o is not h and o[0].start() <= h[0].start() and h[0].end() < o[0].end() for o in hits)]
+    if a["sup"]:   # "minimum əməkhaqqı" göstəricinin adıdır, birincilik iddiası deyil
+        hits = [h for h in hits if not _MINMAX.match(h[0].group())]
     if len(hits) != 1:
         return 0
     m, sign, level = hits[0]
@@ -308,7 +329,7 @@ def _claims_top(clause, a):
     # "ən yüksəkdir", "the highest is ...", "a record high of ..."; "maksimum 8,8" isə "ən çoxu" deməkdir, sayılmır
     predicate = bool(re.search(r"(?:dır|dir|dur|dür|tır|tir|yi|ği)$", m.group())) or (
         not word and ("\x00" not in clause[m.end():] or _ALL_TIME.search(clause)))
-    if level and (predicate or word in _NEUTRAL or word.startswith(_GENERIC_HEAD)) and any(_known(w, a) for w in _words(clause)):
+    if level and (predicate or word in _NEUTRAL or _generic(word)) and any(_known(w, a) for w in _words(clause)):
         return sign
     return 0
 

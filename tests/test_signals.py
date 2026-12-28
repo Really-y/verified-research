@@ -198,6 +198,42 @@ for ind, ss in (("Annual inflation", ("The highest inflation between {{y:2019}} 
 silent("In {{y:2020}} and {{y:2024}} the highest inflation was {{fu:i23}}.", [dict(y23, indicator="Inflation"), dict(y24, indicator="Inflation")])
 print("üstünlük dərəcəsi: OK")
 
+# --- təkrar yoxlamanın tapdıqları
+# "minimum əməkhaqqı" göstəricinin adıdır, "ən aşağı" iddiası deyil
+wage = lambda ind: [f("a", ind, "400", "manat", "2025", country="AZ"), f("b", ind, "250", "manat", "2020", country="AZ")]
+silent("{{y:2020}}-ci ildən bəri minimum aylıq əməkhaqqı {{fu:a}} olub.", wage("Minimum aylıq əməkhaqqı"))
+silent("Between {{y:2020}} and {{y:2025}} the minimum wage reached {{fu:a}}.", wage("Minimum wage"))
+silent("Минимальная зарплата с {{y:2020}} по {{y:2025}} год достигла {{fu:a}}.", wage("Минимальная зарплата"))
+# "rəqəmsal" məhdudiyyətdir, "rəqəm" deyil
+silent("Rəqəmsal kreditlər üzrə ən yüksək kredit faizi {{fu:a}}-dir.", pair("Kredit faizi", "19", "%", "29", "%", country="AZ"))
+# sərhəd dəqiq rəqəm deyil
+for v in (">10 000", "10,000+"):
+    silent("Ən böyük abunəçi sayı {{fu:a}}-dir.", pair("Abunəçi sayı", v, "nəfər", "12 000", "nəfər"))
+# eyni ay müxtəlif yazılışda; başqa ay yenə susur
+for px, py, hit in (("2025-01-21", "2025-01-22", 1), ("2025-01", "2025-01-21", 1), ("yanvar 2025", "2025-01", 1), ("21.01.2025", "January 2025", 1),
+                    ("2025-01-21", "2025-02-21", 0)):
+    for s in ("{{y:2025}}-ci ilin yanvarında ən yüksək CVSS balı {{f:x}} olub.", "{{y:Yanvar 2025}} yeniləməsində ən yüksək CVSS balı {{f:x}}-dir."):
+        fs = [dict(CVES[0], period=px), dict(CVES[1], period=py)]
+        one(s, fs, "9.1") if hit else silent(s, fs)
+usd = [f("a", "USD məzənnəsi", "1,70", "manat", "2025-01-21", country="AZ"), f("b", "USD məzənnəsi", "1,95", "manat", "2025-01-22", country="AZ")]
+silent("{{y:2025-01-21}} tarixində ən yüksək USD məzənnəsi {{fu:a}} olub.", usd)      # dəqiq gün yazılıb
+# ölkəsi yazılmayan yaxın rəqəmlər ayrı obyekt ola bilər
+one("Ən yüksək CVSS balı {{f:a}}-dir.", pair("MySQL boşluğunun CVSS balı", "8.8", "", "9.1", ""), "9.1")
+# itmiş fakt: ölkə və vahid də eyni olmalıdır, dövrün yazılışı isə fərqlənə bilər
+with tempfile.TemporaryDirectory() as td:
+    def after(old, new):
+        stem = Path(td) / "h"
+        S.history_path(stem).unlink(missing_ok=True)
+        S.record_history(stem, "".join("{{f:%s}}" % x["id"] for x in old), old)
+        return S.lost_facts(stem, "".join("{{f:%s}}" % x["id"] for x in new), new)
+    az, ge = (f(c, "İllik göstərici", "5,6", "%", country=c) for c in ("AZ", "GE"))
+    assert "(GE)" in after([az, ge], [az])[0][0]
+    m = f("m", "Bazar", "12", "mln USD")
+    assert len(after([m], [dict(m, id="n", unit="mlrd USD")])) == 1 and after([m], [dict(m, id="n", unit="milyon dollar")]) == []
+    for p1, p2 in (("FY2024", "2024"), ("2025-01", "yanvar 2025")):
+        assert after([dict(m, period=p1)], [dict(m, id="n", period=p2)]) == [], (p1, p2)
+    assert len(after([dict(m, period="2025-01")], [dict(m, id="n", period="2025-02")])) == 1
+
 # --- 3. yekun sətri
 cov = {"found": 3, "partial": 1, "not_found": 1}
 st = {"facts": 5, "on_source": 4, "fc_ok": 2, "fc_total": 2, "estimates": 0}
