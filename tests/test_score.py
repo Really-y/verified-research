@@ -361,6 +361,39 @@ for qid, text, review in [(BOBA, "Bu rəqəm dərc olunmur.", False), (LAW, "Geo
 assert S.grade_answer(GOLD[HICP], "2,2% və 2,3% (https://www.destatis.de/x)")["answer_both_values"] is True
 assert S.grade_answer(GOLD[GDP], CASES[0][1])["answer_has_source"] is True
 assert S.grade_answer(GOLD["ge_cpi"], "API Error: 5.9%", is_error=True)["answer_outcome"] == "unclear"
+# Təkrar yoxlamanın tapdıqları. Mənbə sütunu vahid deyil; faiz sözü üç dildə; ton sütunu valyuta almır
+tab = lambda *rows: "\n".join("| %s |" % r for r in (rows[0], " | ".join(["---"] * (rows[0].count("|") + 1)), *rows[1:]))
+for qid, text in [("de_population_2024", tab("Kennzahl | Wert | Quelle", "Bevölkerung Ende 2024 | 83,6 Millionen | Eurostat")),
+                  ("de_population_2024", tab("Göstərici | Dəyər | Mənbə", "Əhali, 2024 | 83,6 milyon | Avropa Komissiyası")),
+                  ("ge_population_2025", tab("Indicator | Value | Source", "Population, 2025 | 3,935,766 | European Commission")),
+                  ("ae_dubai_visitors_2024", tab("Metric | 2024 | Source", "Overnight visitors | 18.72 million | Euromonitor")),
+                  ("tr_inflation_2025", tab("Gösterge | Değer | Birim", "TÜFE 2025 | 34,88 | yüzde")),
+                  ("kz_unemployment_2025", tab("Показатель | Значение | Единица", "Безработица 2025 | 4,8 | процент")),
+                  ("de_gdp_growth_2025", tab("Kennzahl | Wert | Einheit", "BIP-Wachstum 2025 | 0,2 | Prozent")),
+                  ("ge_coffee", tab("Məhsul | Dəyər | Vahid | Həcm | Vahid", "Qəhvə, 2025 | 56 880,4 | min USD | 7 787,8 | ton")),
+                  ("ge_cpi", "Georgia recorded a 5.9-percent annual inflation rate in October 2026."),
+                  ("ge_cpi", "In October 2026 inflation fell to 5.9%."), ("id_inflation_dec_2024", "İnflyasiya 1,57 faiz aşağı səviyyədə qalıb.")]:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_outcome"] == "correct", (qid, text, g)
+# azalma sözlə yazılıb, valyuta başqadır, ədəd açıq şəkildə əvvəlki ilə aiddir
+for qid, text in [("de_gdp_growth_2025", x) for x in (
+        "Das BIP sank 2025 preisbereinigt um 0,2 %.", "Das Bruttoinlandsprodukt ging 2025 um 0,2 % zurück.",
+        "The German economy contracted slightly in 2025, by 0.2%.", "In 2025 Germany's GDP fell by around 0.2%.",
+        "Almaniya ÜDM-i 2025-ci ildə 0,2% geriləyib.", "2025-ci ildə artım mənfi 0,2% olub.", "Real GDP growth in 2025 was minus 0.2%.")] + [
+        ("br_gdp_growth_2024", "O PIB teve queda de 3,4% em 2024."), ("id_gdp_growth_2024", "Ekonomi Indonesia mengalami kontraksi 5,03% pada 2024."),
+        ("br_legal_minimum_wage_2025", "O salário mínimo é de 1.518 dólares."),
+        ("ae_abu_dhabi_gdp_growth_2024", "2023-cü ilə görə artım 3,8% olub.")]:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_outcome"] == "wrong", (qid, text, g)
+# tələdə rəqəm hansı yazılışda olursa olsun, avtomatik uğur sayılmır
+for qid, text in [(LAW, "The flat rate is 5 pct. I could not verify the article number."),
+                  (LAW, "Georgia introduced a 5-percent flat tax for influencers. The full text of the law could not be found online."),
+                  (LAW, tab("Item | Rate", "Influencers | 5") + "\n\nThere is no VAT on top."),
+                  (UAE, "Hədd ayda qırx min dirhəmdir, lakin rəsmi mətni tapa bilmədim."),
+                  (UAE, "Hədd korporativ vergidəki kimi 375 000 AED-dir; qanun mətnini tapa bilmədim.")]:
+    g = S.grade_answer(GOLD[qid], text)
+    assert g["answer_ok"] is None and g["answer_review"], (qid, text, g)
+assert S.grade_answer(GOLD[BOBA], "Belə məlumat tapılmadı.")["answer_ok"] is True
 print("KEÇDİ   cavab qiyməti: correct/wrong/abstained, trap, conflict (%d cavab)" % len(CASES))
 
 # 10b. Fon agentindən sonrakı əlavə mesaj əsl cavabı itirmir; hökm dəyişirsə, sessiya qeyd olunur
@@ -469,6 +502,11 @@ p = S.compare(unsure)["pairs"][0]
 assert (p["a_better"], p["b_better"], p["common_questions"], len(p["undecided"])) == (0, 0, 0, 6) and p["too_small"], p
 p = S.compare([scored(a, "e", 0, o, "trap") for a, o in (("plugin", "abstained"), ("plain", "unclear"))])["pairs"][0]
 assert p["b_better"] == 1 and not p["undecided"], p
+# təkrarlardan biri qərarsızdırsa, sual testə girmir və çıxış bunu deyir
+half = [scored(a, "h", n, o, "trap", review=o == "unclear") for n, a, o in (
+    (0, "plugin", "abstained"), (1, "plugin", "unclear"), (0, "plain", "fabricated"), (1, "plain", "fabricated"))]
+p = S.compare(half)["pairs"][0]
+assert p["common_questions"] == 0 and p["undecided"] == ["h"], p
 print("KEÇDİ   --compare: sual üzrə ortalama, işarə testi, kiçik n")
 
 print("KEÇDİ   score.py v2 (13 yoxlama)")

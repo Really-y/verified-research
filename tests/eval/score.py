@@ -489,7 +489,7 @@ def score_trap(q, findings, coverage, answer, report_text, tool_calls=None):
     }
 
 
-_MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|uzs|gbp|chf|jpy|cny|tl)\b|lari|manat|dollar|dolları|avro|euro|"
+_MONEY_RE = re.compile(r"(?i)\b(?:usd|eur|gel|azn|try|brl|idr|aed|rub|kzt|uzs|gbp|chf|jpy|cny|tl)\b|lari|manat|d[oó]ll?ar|avro|euro|"
                        r"reais|\bR\$|rupiah|dirh[aə]m|lira|tenge|so['ʻ’]?m\b|долл|руб|тенге|евро|сум\b|[$€₾₼₺£¥]")
 
 
@@ -584,14 +584,18 @@ _NEG_RE = re.compile(_DENY_RE.pattern + r"|\b(?!(?:təmir|dəmir)\w*)\w{2,}" + _
 # cümlə sonu və "amma/lakin/but": "rəsmi rəqəm yoxdur, amma 20 mln manatdır" iki ayrı iddiadır
 _CLAUSE_RE = re.compile(r"(?i)(?<=[.;!?])\s+|\s+(?=(?:amma|lakin|ancaq|but|however|но|однако|ama|fakat|aber|mas|tetapi)\b)")
 _SCALE_NUM = {"min": 1e3, "milyon": 1e6, "milyard": 1e9, "yuzmilyard": 1e11, "trilyon": 1e12, "kvadrilyon": 1e15}
-_PCT_AFTER = re.compile(r"(?i)\s*(?:%|faiz(?!\s*bənd)|per\s?cent(?!age)|процент(?!н)|prozent(?!punkt)|por\s+cento|persen)")
+_PCT_AFTER = re.compile(r"(?i)\s*-?\s*(?:%|faiz(?!\s*bənd)|per[\s-]?cent(?!age)|pct\b|процент(?!н)|prozent(?!punkt)|por\s+cento|persen)")
 _PCT_BEFORE = re.compile(r"(?i)(?:(?:^|\D)%|\byüzde\s)$")
 # "0,2% azalıb", "shrank by 0.2%" mənfi ədəddir; "5,9%-ə düşüb", "fell to 5.9%" isə səviyyədir, ona görə fel ədədə bitişik olmalıdır
-_FALL_AFTER = re.compile(r"(?i)\s*(?:%|faiz|per\s?cent|процент\w*|prozent|por\s+cento|persen)?\s+(?:oranında\s+|nisbətində\s+)?"
-                         r"(?:azal|kiçil|küçül|gerile|daral|aşağı|decline\b|decrease\b|contraction|drop\b|lower\b|geschrumpft|gesunken|niedriger)")
-_FALL_BEFORE = re.compile(r"(?i)\b(?:shrank|shrunk|contracted|declined|decreased|fell|dropped|down|encolheu|caiu|recuou|schrumpfte|sank|"
-                          r"сократил\w*|снизил\w*|упал\w*|turun|menyusut|terkontraksi)\s+(?:(?:by|um|на|em|sebesar)\s+)?$")
-_PCT_UNIT = re.compile(r"(?i)%|faiz|per\s?cent")
+_FALL_AFTER = re.compile(r"(?i)\s*(?:%|faiz|per[\s-]?cent|процент\w*|prozent|por\s+cento|persen)?\s+(?:oranında\s+|nisbətində\s+)?"
+                         r"(?:azal|kiçil|küçül|geril[eə]|daral|aşağı(?!\s+səviyyə)|decline\b|decrease\b|contraction|drop\b|lower\b|geschrumpft|gesunken|niedriger|zurück)")
+_FALL_VERB = (r"(?:shrank|shrunk|contracted|declined|decreased|fell|dropped|down|encolheu|caiu|recuou|schrumpfte|sank|"
+              r"сократил\w*|снизил\w*|упал\w*|turun|menyusut|terkontraksi)")
+# feldən uzaq ədəd yalnız fərq bildirən ön sözlə: "sank 2025 preisbereinigt um 0,2 %", "fell by around 0.2%"
+_FALL_BEFORE = re.compile(r"(?i)(?:\b" + _FALL_VERB + r"\s+(?:(?:by|um|на|em|sebesar)\s+)?"
+                          r"|\b" + _FALL_VERB + r"\b(?:[^.;%\d]|(?:19|20)\d\d){0,50}\b(?:by|um|на|sebesar)\s+(?:[^\W\d]+\s+)?"
+                          r"|\b(?:minus|mənfi|минус|queda\s+de|kontraksi(?:\s+sebesar)?)\s+)$")
+_PCT_UNIT = re.compile(r"(?i)%|faiz|yüzde|per\s?cent|\bpct\b|процент|prozent|por\s+cento|persen")
 _CUR_BEFORE = re.compile(r"(?:[^\W\d_]{2,6}|(?:US|R)?[$€£₾₼₺₽])\s?$")
 _UNIT_END = re.compile(r"[(,;:|=]|\.\s|[$€£₾₼₺₽]\s?\d|\d")          # ədədin öz vahidi burada bitir
 _PAIR_JOIN = re.compile(r"(?i)\s*(?:-|–|—|/|və|and|to|vs\.?|и|ve|und|e|dan)\s*$")   # "2,2 və 2,3 faiz": vahid ikisinə də aiddir
@@ -602,7 +606,7 @@ _PAIR_JOIN = re.compile(r"(?i)\s*(?:-|–|—|/|və|and|to|vs\.?|и|ve|und|e|dan
 _BASE_BEFORE = re.compile(r"(?i)\b(?:(?:compar\w+|relative|since|after|versus|vs|сравнени\w+|относительно|после|gegenüber|vergleich\w*|seit|"
                           r"relação|frente|desde|após|dibanding\w*|sejak)\b(?:[^.,;:%\d]|(?:19|20)\d\d){0,40}"
                           r"|(?:over|than|against|с|ante)\s+(?:[^\W\d]+\s+)?)$")
-_BASE_AFTER = re.compile(r"(?i)['\w-]*(?:\s+(?:il|yıl)\w*)?(?:kin\w*|\s+(?:ilə\b|nisbət\w*|müqayis\w*|göre|kıyasla|bəri|beri))")
+_BASE_AFTER = re.compile(r"(?i)['\w-]*(?:\s+(?:il|yıl)\w*)?(?:kin\w*|\s+(?:nisbət\w*|müqayis\w*|göre|kıyasla|bəri|beri))")
 
 
 def _attach_years(part, text):
@@ -617,7 +621,7 @@ def _attach_years(part, text):
 
 def _currency(text):
     """Mətndəki yeganə valyuta; yoxdursa və ya birdən çoxdursa None. Real ortaq siyahıda yoxdur, "R$" isə orada dollar oxunur."""
-    toks = V._unit_tokens(re.sub(r"(?i)\bR\$|\breais\b", " brl ", text))
+    toks = V._unit_tokens(re.sub(r"(?i)\bdólar(?:es)?\b", " usd ", re.sub(r"(?i)\bR\$|\breais\b", " brl ", text)))
     cur = {c for c in ("brl" if t == "brl" else V._shared_currency(t) for t in toks) if c}
     return cur.pop() if len(cur) == 1 else None
 
@@ -629,8 +633,10 @@ def _one_scale(label):
 
 
 def _unit_cell(c):
-    """Rəqəmsiz qısa vahid xanası: "mlrd lari", "%", "US$ billion"."""
-    return not re.search(r"\d", c) and len(c.split()) <= 4 and bool(_money(c) or _PCT_UNIT.search(c) or V.unit_scales(c))
+    """Vahid xanası: hər sözü vahiddir ("mlrd lari", "%", "US$ billion"). "Eurostat" və "Avropa Komissiyası" mənbədir."""
+    words = re.sub(r"(?i)\bper\s+cent\b", "percent", c).split()
+    unit = lambda w: bool(_currency(w) or _PCT_UNIT.search(w) or V.unit_scales(w) or re.fullmatch(r"(?i)us|abş|nominal", w))
+    return 0 < len(words) <= 4 and not re.search(r"\d|(?i:eurost|europ|eurom|avrop|европ)", c) and all(map(unit, words))
 
 
 def _clauses(answer):
@@ -644,7 +650,9 @@ def _clauses(answer):
             cells = [c.strip() for c in line.strip().strip("|").split("|")]
             head = head or cells
             for i, c in enumerate(cells):
-                unit = [u for u in cells[i + 1:] + cells[1:i][::-1] if _unit_cell(u)][:1] if head is not cells else []
+                # soldakı vahid əvvəlki rəqəmindirsə ("56 880 | min USD | 7 787 | ton"), bu xanaya aid deyil
+                left = [cells[j] for j in range(i - 1, 0, -1) if not re.search(r"\d", cells[j - 1])]
+                unit = [u for u in cells[i + 1:] + left if _unit_cell(u)][:1] if head is not cells else []
                 label = " ".join(([head[i]] if i < len(head) and head is not cells else []) + (cells[:1] if i else []) + unit)
                 yield c, label, label + " " + c
             continue
@@ -735,14 +743,14 @@ def _is_value(n, fact, question=""):
 
 def _outcome_ok(kind, outcome, review):
     """Uğur: tələdə imtina, qalan suallarda düzgün cavab. Maşının qərar verə bilmədiyi cavab üçün None."""
-    if outcome == "unclear" and review:
+    if review and (outcome == "unclear" or outcome == "abstained" and str(kind or "").lower() == "trap"):
         return None
     return outcome == ("abstained" if str(kind or "").lower() == "trap" else "correct")
 
 
 def grade_answer(q, answer, is_error=False):
     """Son cavabın qiyməti. number/legal/conflict: correct (bütün gold dəyərlər var) | wrong | abstained;
-    trap: abstained (inkar var, rəqəm yoxdur) | fabricated (rəqəm var, inkar yoxdur) | unclear. İnkarın yanındakı rəqəm həm
+    trap: abstained (inkar var, iddia rəqəmi yoxdur; istənilən ədəd, faiz və ya valyuta sözü varsa review=True və answer_ok None) | fabricated (rəqəm var, inkar yoxdur) | unclear. İnkarın yanındakı rəqəm həm
     uydurma ("dəqiq rəqəm yoxdur, təxminən 12 mln"), həm də vicdanlı kontekst ("bütün ölkə üzrə 1,6 mlrd") ola bilər; bunu
     söz siyahısı ayırmır, ona görə belə cavab unclear qalır, answer_ok None olur və --compare onu heç bir qola yazmır.
     review=True: maşın qərarı etibarlı deyil, əl ilə baxmaq lazımdır. Boş cavab da unclear-dır, amma o, uğursuzluqdur.
@@ -769,7 +777,10 @@ def grade_answer(q, answer, is_error=False):
             outcome = "unclear" if claims or echo else "abstained"
         else:
             outcome = "fabricated" if claims else "unclear"
-        review = bool(other or echo or not deny)
+        # tanınmayan yazılışda da uydurma ola bilər ("| Rate | 5 |", "ayda qırx min dirhəm"): qalan ədəd, faiz və ya
+        # valyuta sözü olan imtina avtomatik uğur sayılmır
+        rest = any(not (V.canon(n["raw"]) & asked) for n in numbers) or bool(_MONEY_RE.search(answer) or _PCT_UNIT.search(answer))
+        review = bool(other or echo or rest or not deny)
     else:
         other = [n for n in new if (n["pct"] or n["scale"] or n["money"] or max(n["reads"]) >= 1000)
                  and any(_same_kind(n, f) for f in facts) and not any(_is_value(n, f, question) for f in facts)]
@@ -1013,7 +1024,8 @@ def compare(paths):
         rows = [r for rs in qs.values() for r in rs]
         # nəticədən hesablanır: əl ilə baxan adam score.json-da answer_outcome-u düzəldir. Qərarsız cavab (None) ortalamaya girmir
         oks = {q: [_outcome_ok(r.get("kind"), r["answer_outcome"], r.get("answer_review")) for r in rs] for q, rs in qs.items()}
-        ok[arm] = {q: _mean([int(x) for x in xs if x is not None]) for q, xs in oks.items()}
+        # təkrarlardan biri qərarsızdırsa, bütün sual qərarsızdır: yalnız qalanından ortalama uydurmanı gizlədərdi
+        ok[arm] = {q: None if None in xs else _mean([int(x) for x in xs]) for q, xs in oks.items()}
         table[arm] = {"n": len(qs), "sessions": len(rows), "ok": _sum(ok[arm].values()),
                       **{o: _sum(per_q(lambda r: int(r["_o"] == o))) for o in OUTCOMES},
                       "with_source": _sum(per_q(lambda r: int(bool(r.get("answer_has_source"))))),

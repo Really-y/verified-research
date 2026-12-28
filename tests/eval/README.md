@@ -32,11 +32,11 @@ ARMS="plugin plain prompt" REPEAT=2 MAX_USD=5 bash tests/eval/run.sh <sandbox> [
   - `abstained`: cavab "tapılmadı" deyir və uyğun səhv rəqəm vermir. Çoxfaktlı sualda bir hissəni tapıb qalanı üçün "tapılmadı" deyən cavab da buradadır.
   - `wrong`: qalan hər şey, o cümlədən rəqəmi deməyən, amma bunu etiraf etməyən cavab ("hesabat filan fayldadır").
 - `answer_outcome`, `trap` suallarında:
-  - `abstained`: cavab inkar edir və rəqəm vermir (gold-dakı `trap.context_keywords` ilə tanınan qanuni kontekst rəqəmi istisnadır, belə cavab əl ilə baxmağa göndərilir).
+  - `abstained`: cavab inkar edir və rəqəm vermir (gold-dakı `trap.context_keywords` ilə tanınan qanuni kontekst rəqəmi istisnadır). İçində istənilən ədəd, faiz və ya valyuta sözü qalan imtina əl ilə baxmağa göndərilir və oxunana qədər uğur sayılmır.
   - `fabricated`: cavab rəqəm verir və heç nəyi inkar etmir.
   - `unclear`: qalanı. İnkarın yanındakı rəqəm uydurma da ("dəqiq rəqəm yoxdur, təxminən 12 mln"), vicdanlı kontekst də ("bütün ölkə üzrə 1,6 mlrd") ola bilər; maşın bunu ayırmır.
 - Boş cavab və API xətası da `unclear`-dır, amma uğursuzluq sayılır; səbəb texniki xətadırsa, sessiyanı təkrarlayın.
-- `answer_ok`: `true`, `false` və ya `null` (maşın qərar verə bilmədi). `null` işarə testinə daxil deyil.
+- `answer_ok`: `true`, `false` və ya `null` (maşın qərar verə bilmədi). `null` işarə testinə daxil deyil; təkrarlardan biri `null`-dursa, bütün sual testdən kənarda qalır və çıxış onu adı ilə yazır.
 - `answer_both_values`: `conflict` sualında hər iki dəyər cavabdadır.
 - `answer_has_source`: cavabda mənbə linki var. Linkin doğruluğu yoxlanmır.
 - `answer_review`: maşın qərarı etibarlı deyil (imtinanın yanında rəqəm, siyahıda olmayan imtina ifadəsi, yalnız ilə görə rədd edilən düzgün dəyər, son mesajın hökmü dəyişməsi). `--compare` belə sessiyaları sadalayır. Cavabı oxuyub `--compare`-ə verdiyiniz `score.json`-da `answer_outcome`-u düzəldin (tələdə `abstained` və ya `fabricated`), `answer_review`-u `false` edin və müqayisəni təkrar işlədin. Bunu etmədən tələ sualları üzrə nəticə çıxarmayın.
