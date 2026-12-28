@@ -1,6 +1,6 @@
 ---
 name: multi-angle
-description: Use whenever a single research question risks a one-sided answer ("how big is the X market?", "why is Y growing?", "is company Z reliable?"): reframe it into several DIFFERENT questions, each researched with a different approach (top-down, bottom-up, analogue, historical, stakeholder, mechanism, inverse, definitional, extreme, supply-side, demand-side), then compare the answers and dig deeper where they disagree. Always used together with research-method, and usually before or with research-types for the question type. Produces the skeleton reports/<name>.angles.json (scripts/reframe.py) and the report section "## Fərqli yanaşmalar" ({{angles}} token).
+description: Audit-grade runs only (loaded by research-method, not needed for a normal research run). Use whenever a single research question risks a one-sided answer ("how big is the X market?", "why is Y growing?", "is company Z reliable?"): reframe it into several DIFFERENT questions, each researched with a different approach (top-down, bottom-up, analogue, historical, stakeholder, mechanism, inverse, definitional, extreme, supply-side, demand-side), then compare the answers and dig deeper where they disagree. Used together with research-method, and usually before or with research-types for the question type. Produces the skeleton reports/<name>.angles.json (scripts/reframe.py) and the report section "## Fərqli yanaşmalar" ({{angles}} token).
 ---
 
 # Fərqli yanaşmalar (multi-angle)

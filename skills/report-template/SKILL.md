@@ -1,6 +1,6 @@
 ---
 name: report-template
-description: Use when writing the final research or analysis report. Gives the standard structure and the sourcing rules the verification script checks.
+description: Audit-grade runs only (research-method). Use when writing the final research or analysis report. Gives the standard structure and the sourcing rules the verification script checks.
 ---
 
 # Hesabat şablonu

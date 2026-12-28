@@ -1,6 +1,6 @@
 ---
 name: research-types
-description: Use at the start of every research task to classify it (market, business, target markets, company or financial, academic literature, legal or regulatory, technical or product, policy or socioeconomic, due diligence, or a mix) and pick the matching coverage checklist, evidence standard, analysis method and specialist subagents. Always used together with research-method.
+description: Audit-grade runs only (loaded by research-method, not needed for a normal research run). Use at the start of every research task to classify it (market, business, target markets, company or financial, academic literature, legal or regulatory, technical or product, policy or socioeconomic, due diligence, or a mix) and pick the matching coverage checklist, evidence standard, analysis method and specialist subagents. Used together with research-method.
 ---
 
 # Araşdırma növləri

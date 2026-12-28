@@ -1,6 +1,6 @@
 ---
 name: deep-research
-description: Use when the user asks for deep, exhaustive or wide research ("deep research", "look at thousands of sources", "find everything", "dərin araşdırma", "minlərlə mənbə"), or when a normal run left many coverage sections partial. Orchestrates a script-driven harvest of thousands of sources into a local corpus, parallel specialist subagents per section, gap rounds and cross-source corroboration. Always used together with research-method.
+description: Use only when the user explicitly asks to collect hundreds or thousands of sources ("look at thousands of sources", "minlərlə mənbə"); an ordinary "deep research" request goes to research. Orchestrates a script-driven harvest of thousands of sources into a local corpus, parallel specialist subagents per section, gap rounds and cross-source corroboration. Audit-grade runs only, together with research-method.
 allowed-tools: Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/harvest.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/corpus_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/searx_search.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/fetch_text.py" *), Bash(python3 "${CLAUDE_PLUGIN_ROOT}/scripts/verify_report.py" *)
 ---
 

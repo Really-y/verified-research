@@ -1,11 +1,11 @@
 ---
 name: global-regional-research
-description: Use for research that spans the world or a region instead of one country - global market size and structure, regional markets (GCC, EU, EAEU, CIS, South Caucasus, Central Asia, ASEAN, MENA, Africa, Latin America), cross-country rankings, or "where in the world / region is the opportunity". Always used together with research-method.
+description: Use for research that spans the world or a region instead of one country - global market size and structure, regional markets (GCC, EU, EAEU, CIS, South Caucasus, Central Asia, ASEAN, MENA, Africa, Latin America), cross-country rankings, or "where in the world / region is the opportunity". Used together with research, which holds the fact and citation rules.
 ---
 
 # Qlobal və regional araşdırma
 
-> **Əvvəlcə `research-method`.** Tapıntı formatı, sitat qaydası və yoxlama oradadır. O yüklənməyibsə, indi çağır.
+> **Əvvəlcə `verified-research:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Tək ölkə araşdırmasından fərqi: rəqəmlər **toplanır və müqayisə olunur**. Səhvlərin çoxu toplama zamanı yaranır.
 

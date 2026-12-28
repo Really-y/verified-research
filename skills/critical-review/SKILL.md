@@ -1,6 +1,6 @@
 ---
 name: critical-review
-description: Use before finalising any report that draws conclusions or makes recommendations, and whenever the user asks for critique, a devil's advocate view, risks, weaknesses or a second opinion on an idea or plan.
+description: Use in audit-grade runs (research-method) before finalising the report, and whenever the user asks for critique, a devil's advocate view, risks, weaknesses or a second opinion on an idea or plan.
 ---
 
 # Tənqidi baxış

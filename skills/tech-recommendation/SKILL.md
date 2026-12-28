@@ -1,11 +1,11 @@
 ---
 name: tech-recommendation
-description: Use when the user asks which technology, tool, vendor, stack, architecture or equipment to choose, or asks for a technical recommendation, comparison, migration or build-vs-buy decision ("which database should we use", "X or Y for our case", "hansı texnologiyanı seçək"). Always used together with research-method.
+description: Use when the user asks which technology, tool, vendor, stack, architecture or equipment to choose, or asks for a technical recommendation, comparison, migration or build-vs-buy decision ("which database should we use", "X or Y for our case", "hansı texnologiyanı seçək"). Used together with research, which holds the fact and citation rules.
 ---
 
 # Texnologiya tövsiyəsi
 
-> **Əvvəlcə `research-method`.** Tapıntı formatı, sitat qaydası və yoxlama oradadır. O yüklənməyibsə, indi çağır.
+> **Əvvəlcə `verified-research:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Texniki müqayisə (`technical`) faktları toplayır. Tövsiyə isə **qərardır**: tələblərdən başlayır və şərtlidir ("əgər A, onda X").
 

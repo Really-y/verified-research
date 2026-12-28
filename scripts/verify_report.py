@@ -1229,7 +1229,10 @@ def snap_dir_for(path):
     for d in ([p] if p.is_dir() else []) + list(p.parents):
         if (d / "reports").is_dir():
             return d / "research-data" / "pages"
-    return (p if p.is_dir() else p.parent) / "research-data" / "pages"
+    base = p if p.is_dir() else p.parent
+    if (base / "research").is_dir() and not (base / "research-data").is_dir():
+        return base / "research" / ".pages"   # yüngül axın (evidence.py): research-data/ ağır yoxlamanın hook-larını işə salır
+    return base / "research-data" / "pages"
 LIVE = False      # True: arxivə baxmadan yenidən yüklə (təhvildən əvvəlki son yoxlama, --live)
 SNAP_MAX_DAYS = 14   # köhnə arxiv canlı yoxlanır
 SNAP_USED = {}    # url -> arxiv tarixi (bu yoxlamada arxivdən oxunanlar)

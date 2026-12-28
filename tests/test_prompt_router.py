@@ -31,7 +31,7 @@ for prompt, want in cases:
     got = bool(r.stdout.strip())
     if got:
         ctx = json.loads(r.stdout)["hookSpecificOutput"]
-        assert ctx["hookEventName"] == "UserPromptSubmit" and "research-method" in ctx["additionalContext"]
+        assert ctx["hookEventName"] == "UserPromptSubmit" and "verified-research:research " in ctx["additionalContext"]
     ok = got == want and r.returncode == 0
     bad += not ok
     print(("  ✔ " if ok else "  ✘ ") + prompt[:60])
@@ -42,6 +42,6 @@ assert r.returncode == 0 and not r.stdout
 import os
 r = subprocess.run([sys.executable, str(SCRIPT)], input=json.dumps({"prompt": "what is the tax rate in UAE"}),
                    capture_output=True, text=True, env=dict(os.environ, PYTHONIOENCODING="cp1252"))
-assert r.returncode == 0 and "research-method" in r.stdout, r.stderr
+assert r.returncode == 0 and "verified-research:research " in r.stdout, r.stderr
 print("prompt_router: %s" % ("KEÇDİ" if not bad else "%d UĞURSUZ" % bad))
 sys.exit(1 if bad else 0)
