@@ -47,7 +47,7 @@ Məqsəd: 2-ci turun kiçik üstünlüyünün 1-ci turda uduzduğumuz sahələrd
 
 ## 4-cü tur (qayda sessiyalardan əvvəl yazılıb, 2026-12-29), versiya 0.16.0
 
-2 və 3-cü turun tapşırıqları 0.16.0 üçün inkişaf materialıdır: itirilən ballar onlarda oxunub. Dəyişiklik yalnız ümumi qaydalardır (təkrar, zəif mənbə, kök səbəb, açıq hökm, icra oluna bilən tövsiyə); heç bir tapşırığın rəqəmi və ya mövzusu plugin-ə yazılmayıb.
+2 və 3-cü turun tapşırıqları 0.16.0 üçün inkişaf materialıdır: itirilən ballar onlarda oxunub. Sessiyalardan əvvəl 0.16.0-a hazır mətnin öz faktları ilə tutuşdurulması (`wording`) da əlavə olunub. Dəyişiklik yalnız ümumi qaydalardır (təkrar, zəif mənbə, kök səbəb, açıq hökm, icra oluna bilən tövsiyə); heç bir tapşırığın rəqəmi və ya mövzusu plugin-ə yazılmayıb.
 - **Tapşırıqlar:** eyni düsturla General Knowledge, Law və Shopping sahələrinin ikinci tapşırığı. Meyarları oxunmayıb.
 - **Qollar:** `ours` və əvvəlki turların ən güclü üç rəqibi: `skill199`, `plain`, `hyper` (rejimini özü seçir). Zəif çıxan `deerflow` və `gptr` xərcə görə buraxılır; onlar haqqında yeni iddia edilmir.
 - **Xərc:** ümumi hədd 75 USD; sessiya həddi 8 USD, `hyper` üçün 15 USD.

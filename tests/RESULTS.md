@@ -6,6 +6,8 @@
 
 **Tavan.** 2 və 3-cü turun 6 tapşırığında bütün üsulların (STORM-suz) hər meyar üzrə ən yaxşı nəticəsini birləşdirən xəyali cavab orta hesabla **89,1** bal alır. `skill199`-dan "2 qat yaxşı" olmaq üçün 89,3 lazımdır (`plain` üçün 88,7, `deerflow` üçün 86,7). Bizim bal 79,5-dir. Deməli, ən güclü rəqibə qarşı bu hədəf bütün üsulların birləşmiş nəticəsindən də yuxarıdır. Bu, riyazi qadağa deyil, amma praktik tavandır.
 
+**Pis rəqəmlər haradan gəlir (2 və 3-cü tur, `ours`, 31 hal).** 8-i hesabatın özü haqqında cümlədir, 6-sı sualda verilmiş faktdır, 4-ü canlı bilet qiymətidir, qalanları əsl səhvdir. Hesabatın özü haqqında cümlələr və hüquq tapşırığının linksiz faktları bütün qollarda eyni qayda ilə çıxarılsa: ours 4,5%, skill199 7,3%, plain 18,3%, deerflow 23,0% (nəticələrdən sonra hesablanıb, hökm deyil). Bəzi səhvlər fakt düz toplanandan sonra, mətn yazılanda yaranır. Yeni `wording` yoxlaması köhnə iki hesabatda 17 və 15 belə yer göstərib; bir qismi mübahisəlidir, səhv payını nə qədər azaltdığı hələ ölçülməyib.
+
 **Qərar.** 4-cü tur (hədd 75 USD) işlədilməyib: inkişaf sınağında artım yoxdur. Qayda `PROTOCOL.md`-də qalır, tapşırıqların meyarları oxunmayıb.
 
 ## 2026-12-29, DRACO 3-cü (son) tur: 7 üsul, 3 yeni tapşırıq: yenə birinci, amma fərq 0,3 bal

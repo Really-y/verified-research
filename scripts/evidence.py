@@ -4,6 +4,7 @@
   evidence.py verify research/<ad>/ev/<bölmə>.json     # araşdıran yazdığı siyahını yoxlayır, id verir, problemləri göstərir
   evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
   evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
+  evidence.py wording research/<ad>                    # wording.json: hesabatın sətri + faktları; checker cümlənin faktı təhrif etdiyini tapır
   evidence.py render research/<ad>/report.src.md [--lang az|en|ru|tr]   # report.md + evidence.md
 
 ev/<bölmə>.json: [{"claim": "...", "value": "983,1", "unit": "mlrd tenge", "period": "2025", "url": "...", "quote": "mənbədən hərfi",
@@ -274,6 +275,20 @@ SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH +
                       r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
 
 
+def cmd_wording(folder):
+    """Hesabatın hər istinadlı sətri öz faktları ilə yanaşı: checker cümlənin faktı təhrif edib-etmədiyinə baxır."""
+    rows, out = load_all(folder), []
+    for line in (Path(folder) / "report.src.md").read_text(encoding="utf-8").splitlines():
+        ids = dict.fromkeys(x.strip() for m in REF_RE.finditer(line) for x in m.group(1).split(","))
+        facts = [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in ids if i in rows]
+        if facts:
+            out.append({"text": line, "facts": facts})
+    p = Path(folder) / "wording.json"
+    p.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
+    print("yazıldı: %s, %d sətir" % (p, len(out)))
+    return 0
+
+
 def loose_numbers(seg):
     """Cümlədəki yoxlanmalı ədədlər: illər və ölçü vahidi olmayan kiçik saylar (3 addım) sayılmır."""
     s, out = SKIP_NUM.sub(" ", REF_RE.sub(" ", seg)), []
@@ -424,12 +439,13 @@ def main():
     sp.add_parser("verify").add_argument("path")
     sp.add_parser("table").add_argument("folder")
     sp.add_parser("context").add_argument("folder")
+    sp.add_parser("wording").add_argument("folder")
     p = sp.add_parser("render")
     p.add_argument("path")
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_render(a.path, a.lang)
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1

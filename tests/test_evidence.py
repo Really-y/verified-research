@@ -111,6 +111,10 @@ with tempfile.TemporaryDirectory() as t:
     now = E.load_all(d)
     assert now["s3"]["status"] == "doubt" and now["s2"]["status"] == "ok", "şübhə işləmir və ya düzəldilmiş sətirdə qalır"
     assert E.V.snap_dir_for(Path(tempfile.mkdtemp())).parts[-2:] == ("research", ".pages"), "ilk axtarış research-data/ yaradır"
+    (d / "report.src.md").write_text("Giriş.\nEksport 488,7 min ton [[s3, own]].\n", encoding="utf-8")
+    run(E.cmd_wording, d)
+    w = json.loads((d / "wording.json").read_text(encoding="utf-8"))
+    assert len(w) == 1 and [f["id"] for f in w[0]["facts"]] == ["s3"] and "488,740" in w[0]["facts"][0]["quote"], w
     os.chdir("/")
 assert E.close("1,9", 1.887) and not E.close("2,1", 1.887) and E.close("145", 144.9) and E.close("4 522", 4522)
 for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.nvidia.com/t/1", 1), ("https://x.com.az/blog/a", 1), ("https://stat.gov.kz/a", 0), ("https://notreddit.com/a", 0), ("https://bloggers-law.org/a", 0)):
