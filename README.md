@@ -158,7 +158,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 - `researcher` (audit-grade mode; one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
-- `questioner` (invents the questions you did not ask: four independent lenses before the search, one more after the first findings; skipped when one figure, date, name or rule is the whole answer)
+- `questioner` (invents the questions you did not ask: two lenses before the search in the default flow, four in audit mode, one more after the first findings; skipped when one figure, date, name or rule is the whole answer)
 - `report-editor`
 - `attribution-judge` (sentence ↔ quote check; sees only the claims file)
 

@@ -22,7 +22,9 @@ Tapşırıqda `wording` sözü varsa, yuxarıdakının əvəzinə `wording.json`
 - şərt, cihaz, model, yer, tarix, istiqamət, sinif və ya miqdar şərti əlavə edilib, dəyişdirilib və ya atılıb;
 - aralığın bir ucu, "ən çoxu" və ya "-dən başlayaraq" tək qiymət kimi verilib;
 - bir halın rəqəmi ümumi yazılıb və ya bir hədd başqa hədd kimi adlandırılıb;
-- cədvəl başlığı və ya qeydi sətrin öz şərtinə ziddir.
+- cədvəl başlığı və ya qeydi sətrin öz şərtinə ziddir;
+- `NƏTİCƏ:` ilə başlayan sətirdə nəticə, səbəb və ya hökm verilən faktlardan çıxmır və ya onlardan güclüdür (əlaqə səbəb kimi, "ola bilər" "belədir" kimi);
+- iki sətir bir-birinə ziddir (eyni göstərici, fərqli rəqəm və ya hökm).
 
 Üslub, yuvarlaqlaşdırma, düz hesablama və sənin öz biliyin təhrif deyil. `drift.json` yaz: `[{"id": "bazar3", "text": "cümlədən qısa parça", "problem": "bir cümlə"}]`, yoxdursa `[]`. Cavabın: say və hər hal bir sətirdə.
 

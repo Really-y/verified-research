@@ -4,6 +4,7 @@
   evidence.py verify research/<ad>/ev/<bölmə>.json     # araşdıran yazdığı siyahını yoxlayır, id verir, problemləri göstərir
   evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
   evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
+  evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
   evidence.py wording research/<ad>                    # wording.json: hesabatın sətri + faktları; checker cümlənin faktı təhrif etdiyini tapır
   evidence.py render research/<ad>/report.src.md [--lang az|en|ru|tr]   # report.md + evidence.md
 
@@ -275,6 +276,52 @@ SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH +
                       r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
 
 
+PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2))   # ən tez-tez unudulan növlər: kök səbəb, risk, rəqib izah və ya seçim
+SYNTH_FIELDS = ("conclusion", "cause", "conflict", "verdict", "changes_if")
+
+
+def gate(folder):
+    """plan.json və sintez.json-dakı boşluqlar. Skript yalnız doldurulduğunu görür, düşüncənin düzlüyünü yox: onu checker yoxlayır."""
+    folder, rows, out = Path(folder), load_all(folder), []
+    good = {i for i, r in rows.items() if r["status"] in GOOD}
+    if not (folder / "plan.json").exists():
+        return ["plan.json yoxdur"]
+    plan = load(folder / "plan.json")
+    for p in plan:
+        name, facts = str(p.get("item") or "?")[:90], set(p.get("facts") or [])
+        if facts - set(rows):
+            out.append("PLAN | %s | belə fakt yoxdur: %s" % (name, ", ".join(sorted(facts - set(rows)))))
+        elif not facts & good and len(set(p.get("searched") or [])) < 2 and not p.get("skip"):
+            out.append("PLAN | %s | təsdiqlənmiş fakt yoxdur və 2 fərqli axtarış yazılmayıb" % name)
+        if p.get("kind") == "rival" and p.get("result") not in ("kept", "rejected", "open"):
+            out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
+    for kind, n in PLAN_NEED:
+        have = [p for p in plan if p.get("kind") == kind]
+        if len(have) < n and not any(p.get("skip") for p in have):
+            out.append("PLAN | %s bəndi %d-dir, ən azı %d lazımdır (mövzuya aid deyilsə, bir bəndə \"skip\": \"səbəb\" yaz)" % (kind, len(have), n))
+    if not (folder / "sintez.json").exists():
+        return out + ["SİNTEZ | sintez.json yoxdur"]
+    synth = load(folder / "sintez.json")
+    if len(synth) < 3:
+        out.append("SİNTEZ | %d nəticə var, ən azı 3 lazımdır" % len(synth))
+    for s in synth:
+        name, facts = str(s.get("conclusion") or "?")[:90], set(s.get("facts") or [])
+        empty = [k for k in SYNTH_FIELDS if not str(s.get(k) or "").strip()]
+        if empty:
+            out.append("SİNTEZ | %s | boşdur: %s" % (name, ", ".join(empty)))
+        if len(facts & good) < 2:
+            out.append("SİNTEZ | %s | ən azı 2 təsdiqlənmiş fakta söykənməlidir" % name)
+        elif len({str(x.get("url")) for x in leaves({"formula": " ".join(facts & good)}, rows)}) < 2:
+            out.append("SİNTEZ | %s | bütün faktlar bir səhifədəndir: bu, sintez deyil" % name)
+    return out
+
+
+def cmd_gate(folder):
+    bad = gate(folder)
+    print("\n".join(bad) if bad else "plan və sintez tamdır")
+    return 1 if bad else 0
+
+
 def cmd_wording(folder):
     """Hesabatın hər istinadlı sətri öz faktları ilə yanaşı: checker cümlənin faktı təhrif edib-etmədiyinə baxır."""
     rows, out = load_all(folder), []
@@ -283,6 +330,9 @@ def cmd_wording(folder):
         facts = [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in ids if i in rows]
         if facts:
             out.append({"text": line, "facts": facts})
+    for s in load(Path(folder) / "sintez.json") if (Path(folder) / "sintez.json").exists() else []:
+        out.append({"text": "NƏTİCƏ: %s | SƏBƏB: %s | HÖKM: %s" % tuple(str(s.get(k) or "") for k in ("conclusion", "cause", "verdict")),
+                    "facts": [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in s.get("facts") or [] if i in rows]})
     p = Path(folder) / "wording.json"
     p.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
     print("yazıldı: %s, %d sətir" % (p, len(out)))
@@ -425,6 +475,10 @@ def cmd_render(path, lang):
         print("ZƏİF MƏNBƏ (ensiklopediya, forum, bloq): %d. İlkin sənədlə əvəz et; yoxdursa, cümlədə mənbənin növünü de və qərarı ona söykəmə" % len(weak))
         for r in weak:
             print("   %s | %s | %s" % (r["id"], V.host_of(str(r["url"])), str(r.get("claim"))[:110]))
+    if (path.parent / "plan.json").exists():
+        lost = [str(s.get("conclusion"))[:110] for s in load(path.parent / "sintez.json") if not set(s.get("facts") or []) & set(cited)] if (path.parent / "sintez.json").exists() else []
+        for x in gate(path.parent) + ["SİNTEZ | %s | hesabatda yoxdur" % x for x in lost]:
+            print("⚠ " + x)
     unused = [r for i, r in rows.items() if i not in cited and r["status"] in GOOD]
     if unused:
         print("HESABATA DÜŞMƏYƏN təsdiqlənmiş fakt: %d / %d. Hər birinə bax: suala aiddirsə, uyğun cümləyə və ya cədvələ əlavə et" % (len(unused), len(rows)))
@@ -440,12 +494,13 @@ def main():
     sp.add_parser("table").add_argument("folder")
     sp.add_parser("context").add_argument("folder")
     sp.add_parser("wording").add_argument("folder")
+    sp.add_parser("gate").add_argument("folder")
     p = sp.add_parser("render")
     p.add_argument("path")
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_render(a.path, a.lang)
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1

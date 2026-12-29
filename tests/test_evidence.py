@@ -115,6 +115,22 @@ with tempfile.TemporaryDirectory() as t:
     run(E.cmd_wording, d)
     w = json.loads((d / "wording.json").read_text(encoding="utf-8"))
     assert len(w) == 1 and [f["id"] for f in w[0]["facts"]] == ["s3"] and "488,740" in w[0]["facts"][0]["quote"], w
+    # plan və sintez qapısı: boş bənd, çatmayan növ, bir səhifəyə söykənən nəticə tutulur; tam olanda keçir
+    J = lambda n, v: (d / n).write_text(json.dumps(v), encoding="utf-8")
+    assert run(E.cmd_gate, d)[0] == 1
+    J("plan.json", [{"item": "boş", "kind": "figure"}, {"item": "r", "kind": "rival", "facts": ["s2"]}, {"item": "yox", "kind": "cause", "facts": ["zz9"]}])
+    rc, out = run(E.cmd_gate, d)
+    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "zz9" in out and "risk bəndi 0" in out and "sintez.json yoxdur" in out, out
+    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected"}] * 2)
+    S = dict(conclusion="n", facts=["s2", "s6"], cause="c", conflict="k", verdict="h", changes_if="i")
+    J("sintez.json", [S] * 3)
+    rc, out = run(E.cmd_gate, d)
+    assert rc == 1 and "bir səhifədəndir" in out and "PLAN" not in out, out
+    e2 = json.loads(p.read_text(encoding="utf-8")) + [base(claim="başqa səhifə", value="471", url=A, quote="471 аптека")]
+    p.write_text(json.dumps(e2, ensure_ascii=False), encoding="utf-8"); run(E.cmd_verify, p)
+    new = [r["id"] for r in E.load(p) if r["claim"] == "başqa səhifə"][0]
+    J("sintez.json", [dict(S, facts=["s2", new])] * 3)
+    assert run(E.cmd_gate, d)[0] == 0, run(E.cmd_gate, d)[1]
     os.chdir("/")
 assert E.close("1,9", 1.887) and not E.close("2,1", 1.887) and E.close("145", 144.9) and E.close("4 522", 4522)
 for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.nvidia.com/t/1", 1), ("https://x.com.az/blog/a", 1), ("https://stat.gov.kz/a", 0), ("https://notreddit.com/a", 0), ("https://bloggers-law.org/a", 0)):
