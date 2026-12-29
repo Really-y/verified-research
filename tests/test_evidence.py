@@ -120,8 +120,8 @@ with tempfile.TemporaryDirectory() as t:
     assert run(E.cmd_gate, d)[0] == 1
     J("plan.json", [{"item": "boş", "kind": "figure"}, {"item": "r", "kind": "rival", "facts": ["s2"]}, {"item": "yox", "kind": "cause", "facts": ["zz9"]}])
     rc, out = run(E.cmd_gate, d)
-    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "zz9" in out and "risk bəndi 0" in out and "sintez.json yoxdur" in out, out
-    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 3 + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected"}] * 2)
+    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "rival sınanmayıb" in out and "zz9" in out and "risk bəndi 0" in out and "sintez.json yoxdur" in out, out
+    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 3 + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2)
     S = dict(conclusion="n", facts=["s2", "s6"], cause="c", conflict="k", verdict="h", changes_if="i")
     J("sintez.json", [S] * 3)
     rc, out = run(E.cmd_gate, d)
@@ -157,6 +157,15 @@ except ImportError:
 row = lambda q, **k: dict(quote=q, value="121,280", claim="x", **k)
 assert E.in_table(row("# of farms mapped: Total Active 16,267 9,561 121,280")) and any("--table" in x for x in E.warnings(row("Total Active 16,267 9,561 121,280")))
 assert not any("--table" in x for x in E.warnings(row("Total Active 16,267 9,561 121,280", column="On behalf of clients")))
+with tempfile.TemporaryDirectory() as t2:   # cədvəl şübhəsi yalnız ifadə dəyişəndə bağlanmır, sütun yazılanda bağlanır
+    d2 = Path(t2) / "x"; (d2 / "ev").mkdir(parents=True)
+    f = dict(row("Total Active 16,267 9,561 121,280"), id="t1", status="ok", url="u")
+    put = lambda **k: (d2 / "ev" / "t.json").write_text(json.dumps([dict(f, **k)]), encoding="utf-8")
+    (d2 / "check.json").write_text(json.dumps([{"id": "t1", "sig": E.sig(f)}]), encoding="utf-8"); (d2 / "doubt.json").write_text('{"t1": "sütun"}', encoding="utf-8")
+    st = lambda: E.load_all(d2)["t1"]["status"]
+    put(); assert st() == "doubt"
+    put(claim="başqa ifadə"); assert st() == "doubt"
+    put(claim="başqa ifadə", column="On behalf of clients"); assert st() == "ok"
 assert not E.in_table(row("ratified on August 18, 1920, the 19th amendment granted women the right to vote")) and not E.in_table(row('"date":"22-12-2026","nav":"20.33190"'))
 long = "söz " * 130
 S = "## A\n" + long + "[[a1]] [[a2]] [[a3]]\n## B\n" + long + "[[b1]] [[b2]] [[b3]]\n## C\nqısa [[b1]] [[b2]] [[b3]]\n"

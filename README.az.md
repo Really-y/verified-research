@@ -9,7 +9,7 @@ Claude Code üçün qlobal araşdırma plugini: istənilən ölkə və mövzu (b
 Marketplace kimi (GitHub-dan):
 
 ```
-/plugin marketplace add Really-y/deepsearch-harness
+/plugin marketplace add Really-y/verified-research
 /plugin install deepsearch-harness@deepsearch-harness
 ```
 
@@ -92,10 +92,10 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir /yol/deepsearch-harness
 
 ## Komanda ilə paylaşma
 
-1. **Git repo + marketplace (tövsiyə olunur).** Repoda `.claude-plugin/marketplace.json` var. Komanda üzvləri `/plugin marketplace add Really-y/deepsearch-harness` və `/plugin install deepsearch-harness@deepsearch-harness` yazır; yeniləmələr `/plugin marketplace update` ilə gəlir.
+1. **Git repo + marketplace (tövsiyə olunur).** Repoda `.claude-plugin/marketplace.json` var. Komanda üzvləri `/plugin marketplace add Really-y/verified-research` və `/plugin install deepsearch-harness@deepsearch-harness` yazır; yeniləmələr `/plugin marketplace update` ilə gəlir.
 2. **Layihəyə bağlamaq.** Layihənin `.claude/settings.json` faylına marketplace-i və plugin-i əlavə edin ki, repo-nu açan hər kəsə avtomatik təklif olunsun:
    ```json
-   {"extraKnownMarketplaces": {"deepsearch-harness": {"source": {"source": "github", "repo": "Really-y/deepsearch-harness"}}},
+   {"extraKnownMarketplaces": {"deepsearch-harness": {"source": {"source": "github", "repo": "Really-y/verified-research"}}},
     "enabledPlugins": {"deepsearch-harness@deepsearch-harness": true}}
    ```
 3. **Arxiv.** `claude --plugin-dir deepsearch-harness.zip` da işləyir; qapalı mühitlər üçün qovluğu zip kimi paylaşın.

@@ -16,6 +16,7 @@ report.src.md-də istinad: [[bazar1]] və ya [[bazar1, pay2]]. Öz fərziyyən o
 Ayrıca sətirdə {{sources}} və {{check}} yazılmayıbsa, sona özü əlavə olunur.
 """
 import argparse
+import hashlib
 import json
 import re
 import sys
@@ -51,6 +52,11 @@ def load(path):
     return rows
 
 
+def sig(r):
+    """Faktın qısa izi: checker-dən sonra düzəldilib-düzəldilmədiyini göstərir."""
+    return hashlib.sha1("\x1f".join(str(r.get(k) or "") for k in FIELDS + ("column",)).encode("utf-8")).hexdigest()[:8]
+
+
 def load_all(folder):
     """Bütün bölmələrin sübutları: {id: sətir}. Yoxlanmamış (id-siz) sətir varsa, xəta."""
     out = {}
@@ -64,8 +70,10 @@ def load_all(folder):
     read = lambda n, d: json.loads((Path(folder) / n).read_text(encoding="utf-8")) if (Path(folder) / n).exists() else d
     seen = {c["id"]: c for c in read("check.json", [])}
     for i, why in read("doubt.json", {}).items():   # sətir sonra düzəldilibsə, köhnə şübhə ona aid deyil
-        if i in out and i in seen and all(str(out[i].get(k) or "") == str(seen[i].get(k) or "") for k in FIELDS):
+        if i in out and i in seen and sig(out[i]) == seen[i].get("sig"):
             out[i].update(status="doubt", why=str(why))
+        elif i in out and i in seen and in_table(out[i]) and not out[i].get("column"):   # yalnız ifadəni dəyişmək cədvəl şübhəsini bağlamır
+            out[i].update(status="doubt", why="%s (sütun hələ yazılmayıb)" % why)
     for r in out.values():
         if r.get("kind") == "calc" and r["status"] == "calc_ok" and any(x["status"] != "ok" for x in leaves(r, out)):
             r.update(status="calc_weak", why="girişlərdən biri təsdiqlənməyib")
@@ -143,6 +151,12 @@ def check_source(r, page):
     if mine and there and None not in there and mine not in there:
         return "scale_mismatch", "miqyas fərqlidir: sən %s yazmısan, sitatda %s" % (mine, ", ".join(sorted(there)))
     return "ok", ""
+
+
+def write_rows(path, rows):
+    """Hər sətir bir obyekt: agent Read ilə oxuyanda boşluq və sətir nömrəsi üçün pul getmir. Boş sahələr yazılmır."""
+    slim = [{k: v for k, v in r.items() if v not in (None, "", [])} for r in rows]
+    path.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in slim) + "\n]\n", encoding="utf-8")
 
 
 def in_table(r):
@@ -276,12 +290,13 @@ def cmd_context(folder):
         text = re.sub(r"\s+", " ", V.norm_text(V.fetch_snap(r["url"], render=bool(r.get("render")))[1]))
         q = V.norm_text(str(r.get("quote")))
         k = text.find(q)
-        around = text[max(0, k - 220):k + len(q) + 120] if k >= 0 else near(r.get("value"), str(r.get("claim")), text)
-        c = dict({f: r.get(f) for f in ("id",) + FIELDS}, page_start=text[:100], around=around)
+        around = "%s «%s» %s" % (text[max(0, k - 220):k].strip(), q, text[k + len(q):k + len(q) + 120].strip()) if k >= 0 else near(r.get("value"), str(r.get("claim")), text)
+        c = dict({f: r.get(f) for f in ("id",) + FIELDS if f != "quote" or k < 0}, sig=sig(r), page_start=text[:100], around=around)   # sitat «» içindədir
         if in_table(r):
-            c.update(column=r.get("column"), table=V.table_view(r["url"], r.get("value") or r.get("quote"), bool(r.get("render")))[:4000])
+            view = re.sub(r" {4,}", "   ", V.table_view(r["url"], r.get("value") or r.get("quote"), bool(r.get("render")))) if r.get("column") else ""
+            c.update(column=r.get("column") or "yazılmayıb", table=view[:1800])
         out.append(c)
-    Path(folder, "check.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
+    write_rows(Path(folder, "check.json"), out)
     print("%s: %d fakt. İndi deepsearch-harness:checker agentini çağır." % (Path(folder, "check.json"), len(out)))
     return 0
 
@@ -329,8 +344,13 @@ def gate(folder):
             out.append("PLAN | %s | belə fakt yoxdur: %s" % (name, ", ".join(sorted(facts - set(rows)))))
         elif not facts & good and len(set(p.get("searched") or [])) < 2 and not p.get("skip"):
             out.append("PLAN | %s | təsdiqlənmiş fakt yoxdur və 2 fərqli axtarış yazılmayıb" % name)
-        if p.get("kind") == "rival" and p.get("result") not in ("kept", "rejected", "open"):
-            out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
+        if p.get("kind") == "rival" and not p.get("skip"):
+            if p.get("result") not in ("kept", "rejected", "open"):
+                out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
+            if not str(p.get("killer") or "").strip() or not p.get("searched"):
+                out.append("PLAN | %s | rival sınanmayıb: `killer` (hansı sübut onu yıxardı) və həmin sübut üçün `searched` yaz" % name)
+            if p.get("result") in ("kept", "rejected") and not facts & good:
+                out.append("PLAN | %s | %s hökmü faktsızdır: təsdiqlənmiş fakt göstər və ya open yaz" % (name, p["result"]))
     if len([p for p in plan if p.get("by") in ("insider", "skeptic", "after_findings")]) < 3:
         out.append("PLAN | questioner-in sualları plana düşməyib (\"by\": insider, skeptic, after_findings; ən azı 3)")
     for kind, n in PLAN_NEED:
@@ -384,7 +404,7 @@ def cmd_wording(folder):
         out.append({"text": "NƏTİCƏ: %s | SƏBƏB: %s | ƏKS TƏRƏF: %s | HÖKM: %s" % tuple(str(s.get(k) or "") for k in ("conclusion", "cause", "conflict", "verdict")),
                     "facts": [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in s.get("facts") or [] if i in rows]})
     p = Path(folder) / "wording.json"
-    p.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
+    write_rows(p, [dict(x, facts=[{k: v for k, v in f.items() if v} for f in x["facts"]]) for x in out])
     print("yazıldı: %s, %d sətir" % (p, len(out)))
     return 0
 

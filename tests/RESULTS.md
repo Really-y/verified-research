@@ -2,6 +2,16 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-29, v0.20.0: xərc və rəqib izahların sınağı (real sessiyada SINANMAYIB)
+
+**Xərcin bölgüsü (4-cü tur, `ours`, sessiya qeydlərindən təxmin):** əsas model və toplayıcılar ən böyük iki paydır, `checker` 0,24–0,54 USD. Dəyişiklik:
+- `checker`-in oxuduğu fayllar üç hazır hesabatda 6, 15 və 17% kiçilib (sitat bir dəfə yazılır, boş sahə və format boşluğu yoxdur). Xərcə təsiri azdır.
+- Dar sualda yığcam yol: 2 toplayıcı, 10–15 bəndlik plan, ikinci dalğa yalnız boşluq olanda. Əsas qənaət buradan gözlənilir; nə qədər olacağı və keyfiyyətə təsiri **ölçülməyib**.
+
+**Rəqib izahlar:** hər biri üçün onu yıxacaq sübut (`killer`) və həmin sübutun axtarışı yazılmadan `gate` keçmir; `kept` və `rejected` faktsız qəbul olunmur.
+
+**Bağlanan boşluq:** cədvəl rəqəminə yazılmış şübhə iddianın ifadəsini dəyişməklə itirdi (4-cü turdakı 4 səhv belə keçmişdi). İndi yalnız sütun yazılanda bağlanır.
+
 ## 2026-12-29, v0.18.0: cədvəl sütunu və nəticəyə bağlanmayan bölmələr (real sessiyada SINANMAYIB)
 
 **Cədvəl.** 4-cü turda `ours`-un 4 səhvinin kökü: PDF sətrində boş xana vardı, düz mətndə rəqəm "Since 2018" sütununa düşdü, əslində "On behalf of clients" idi. `checker` şübhə yazmışdı, amma quruluşu görə bilmirdi; şübhə iddianın ifadəsi dəyişdirilərək bağlanmışdı. İndi `fetch_text.py --table` sütunları göstərir, `verify` cədvəl sətrinə oxşayan sitatda `column` istəyir, `checker` cədvəli görür. Həmin PDF-də düzgün sütun və ölkə adı görünür. Köhnə 2060 faktdan 367-si cədvəl sətri sayılır.

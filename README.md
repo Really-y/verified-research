@@ -10,7 +10,7 @@ Claude cites a source and a **verbatim quote** for every number, and a determini
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-1f6feb.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Tests](https://github.com/Really-y/deepsearch-harness/actions/workflows/tests.yml/badge.svg)](tests/RESULTS.md)
+[![Tests](https://github.com/Really-y/verified-research/actions/workflows/tests.yml/badge.svg)](tests/RESULTS.md)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)](#requirements)
 [![Made by Azedev](https://img.shields.io/badge/made_by-Yusif_Ezizov_%2F_Azedev-8957e5.svg)](https://github.com/Really-y)
 
@@ -75,7 +75,7 @@ not produce a better report ([tests/RESULTS.md](tests/RESULTS.md)), so it is no 
 ## 🚀 Install
 
 ```text
-/plugin marketplace add Really-y/deepsearch-harness
+/plugin marketplace add Really-y/verified-research
 /plugin install deepsearch-harness@deepsearch-harness
 ```
 
@@ -84,8 +84,8 @@ not produce a better report ([tests/RESULTS.md](tests/RESULTS.md)), so it is no 
 Or for one session from a local clone:
 
 ```bash
-git clone https://github.com/Really-y/deepsearch-harness
-claude --plugin-dir ./deepsearch-harness
+git clone https://github.com/Really-y/verified-research
+claude --plugin-dir ./verified-research
 ```
 
 Then ask in any language:
@@ -111,7 +111,7 @@ returned 127 distinct URLs from 90 domains. Without it the plugin uses Claude's 
 container if Docker is available, otherwise in a separate Python virtual environment (Python 3.10+, about 200 MB,
 downloaded from GitHub and PyPI). After that the plugin starts it at the beginning of every Claude Code session
 and finds it at `127.0.0.1:8888` without any config. If setup fails, research continues with built-in search.
-To opt out, set `VERIFIED_RESEARCH_SEARXNG=off`. To set it up by hand: `python3 ./deepsearch-harness/scripts/searxng_setup.py`. Check with `python3 ./deepsearch-harness/scripts/searxng_setup.py --status`. Details: [docs/searxng.md](docs/searxng.md).
+To opt out, set `VERIFIED_RESEARCH_SEARXNG=off`. To set it up by hand: `python3 ./verified-research/scripts/searxng_setup.py`. Check with `python3 ./verified-research/scripts/searxng_setup.py --status`. Details: [docs/searxng.md](docs/searxng.md).
 
 The same step also sets up [RustXNG](https://github.com/sahenjp/rustxng) (a Rust port of SearXNG, `full` profile, `127.0.0.1:29484`) as a second source: via Docker, or from source if Rust (cargo) is installed. Every search goes to it too. Benchmark: [tests/RESULTS.md](tests/RESULTS.md). Opt out: `VERIFIED_RESEARCH_RUSTXNG=off`.
 
@@ -124,7 +124,7 @@ To keep the system Python clean:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pypdf reportlab   # reportlab is only needed for the tests
-PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./deepsearch-harness
+PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ```
 
 ## 🧩 What's inside
@@ -263,7 +263,7 @@ Copyright © 2026 **Yusif Ezizov / Azedev**. Licensed under the [Apache License 
 If you use, fork, modify or redistribute this project, you **must**:
 
 1. keep the [`NOTICE`](NOTICE) file and the copyright line;
-2. credit the original author visibly: *"Based on deepsearch-harness by Yusif Ezizov / Azedev (https://github.com/Really-y/deepsearch-harness)"*;
+2. credit the original author visibly: *"Based on deepsearch-harness by Yusif Ezizov / Azedev (https://github.com/Really-y/verified-research)"*;
 3. mark every file you changed.
 
 <div align="center">
