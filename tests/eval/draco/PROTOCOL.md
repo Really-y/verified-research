@@ -52,7 +52,7 @@ Məqsəd: 2-ci turun kiçik üstünlüyünün 1-ci turda uduzduğumuz sahələrd
 - **Qollar:** `ours` və əvvəlki turların ən güclü üç rəqibi: `skill199`, `plain`, `hyper` (rejimini özü seçir). Zəif çıxan `deerflow` və `gptr` xərcə görə buraxılır; onlar haqqında yeni iddia edilmir.
 - **Xərc:** ümumi hədd 75 USD; sessiya həddi 8 USD, `hyper` üçün 15 USD.
 - **Hökm:** "hamısından yaxşı" və "2 qat yaxşı" 1-ci turun qaydası ilə, hər rəqib üçün ayrıca. Əlavə olaraq 2–4-cü turun birləşmiş balı yazılır (versiya fərqi qeyd olunur).
-- **Rəqəm dəqiqliyi:** seçilmiş üç tapşırıqdan ilk ikisində (General Knowledge, Law). Hesabatın özü haqqında cümlələr (neçə fakt yoxlanıb, neçə mənbə açılıb, söz sayı) **bütün qollar üçün** çıxarılmır: 3-cü turda bu, qollar arasında fərqli tətbiq olunmuşdu.
+- **Rəqəm dəqiqliyi:** seçilmiş üç tapşırıqdan ilk ikisində (General Knowledge, Law). Hesabatın özü haqqında cümlələr (neçə fakt yoxlanıb, neçə mənbə açılıb, söz sayı) **heç bir qolda** rəqəm siyahısına salınmır: 3-cü turda bu, qollar arasında fərqli tətbiq olunmuşdu.
 - Nəticə necə çıxsa, elə yazılır; bu versiya üçün tur təkrarlanmır.
 
 **Məhdudiyyətlər.** Az tapşırıq: istiqamət göstərir. Qiymətləndirən model yarışan modellə eyni ailədəndir. Meyarlar 2025-ci ilin sonuna görədir. Başqalarının dərc etdiyi DRACO balları (məsələn, hyperresearch 77,7) başqa hakim və başqa tapşırıqlarladır, bu nəticələrlə müqayisə olunmur. Bu turda olmayanlar: `hyperresearch` (bir tam işi 1,5–2,5 saat çəkir, ayrıca büdcə istəyir), GPT Researcher və STORM (ayrıca model və axtarış API açarları istəyir).
