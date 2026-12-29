@@ -1,5 +1,33 @@
 # Sınaq nəticələri
 
+## 2026-12-29, v0.17.1, 4-cü tur (müstəqil): üç bacarıqda birinci, DRACO balında ikinci
+
+Qayda: `tests/eval/draco/PROTOCOL.md`, "4-cü tur" (sessiyalardan əvvəl). Üç toxunulmamış tapşırıq, dörd qol, hamısı bitib. Xərc 65,13 USD.
+
+**Əsas ölçü: üç bacarıq (0–10, hər tapşırıqda üç kor hakim).**
+
+| Qol | Toplama | Sintez | Beyin fırtınası | Xərc, 3 iş |
+|---|---|---|---|---|
+| **ours** | **9,0** | **8,22** | **8,61** | 26,19 USD |
+| skill199 | 7,89 | 8,11 | 7,89 | 12,48 USD |
+| plain | 6,61 | 6,78 | 6,94 | 9,83 USD |
+| hyper (qısa rejim) | 6,78 | 7,11 | 6,06 | 16,63 USD |
+
+Əvvəlcədən yazılmış qayda ilə "yaxşı": bəli, üçündə də ən yüksək. Sintezdə `skill199` ilə fərq (0,11) təsadüfdən seçilmir; hüquq tapşırığında (`d1a4c3ea`) üç hakimin üçü də sintezdə onu üstün tutub (9,0-a qarşı 7,8). Meyarları biz yazmışıq, toplama və beyin fırtınası plugin-in yeni addımları ilə eyni məqsədə baxır.
+
+**İkinci ölçü: DRACO balı.** skill199 71,6; **ours 68,8**; plain 67,0; hyper 63,2. Hakim razılaşması 152/153. `614a5d4c`-də hamı 41–48 bal alıb. **2–4-cü tur birlikdə (9 tapşırıq):** skill199 76,2; **ours 75,9**; plain 74,0. Tapşırıq üzrə `skill199`-a qarşı 3 qalib, 5 məğlub, 1 bərabər; `plain`-ə qarşı 5/3/1. Yəni DRACO balında birinci deyilik və "2 qat" ödənmir.
+
+**Rəqəm dəqiqliyi (`614a5d4c`, `d1a4c3ea`; hüquq tapşırığında rəqəm azdır):**
+
+| Qol | Səhv + mənbəsiz | Təsdiqlənib | Açılmadı |
+|---|---|---|---|
+| hyper | **2,3%** (3/132) | 118 | 11 |
+| **ours** | 3,0% (6/198) | **190** | 2 |
+| skill199 | 5,4% (8/148) | 115 | 25 |
+| plain | 7,5% (11/146) | 119 | 16 |
+
+"2 qat dəqiq": `plain`-ə qarşı bəli; `skill199` (2,7% lazım idi) və `hyper`-ə qarşı xeyr. Bizim 6 halın 2-si sualda verilmiş faktdır, 4-ü bir cədvəldən eyni səhvdir: "müştərilər adından" sütunu şirkətin ümumi göstəricisi kimi yazılıb. 2 və 3-cü turda pay 8,0% idi, amma tapşırıqlar başqadır, ona görə azalmanın nə qədəri versiyadandır, bilinmir.
+
 ## 2026-12-29, v0.17.0: plan, sintez və beyin fırtınası addımları, inkişaf sınağı
 
 Müstəqil nəticə deyil: iki tapşırıq əvvəldən məlum idi, hərəsi bir sessiya (6,52 və 9,25 USD).

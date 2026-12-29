@@ -53,18 +53,17 @@ flowchart LR
 - **Calculations are recomputed** from the facts they use.
 - `evidence.md` holds the quote, link and status of every fact.
 
-**How it compares** (independent [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) tasks, graded blind; 6 tasks, one run each, figures checked on 4 of them, so treat it as a direction, not proof):
+**How it compares** (version 0.17.1; 3 tasks nobody had tuned for, one run each, graded blind, so treat it as a direction, not proof):
 
-| | Score /100 | Wrong or unsourced figures | Confirmed figures | Cost of 6 runs |
-|---|---|---|---|---|
-| **verified-research** | **79.5** | **8.0%** | **351** | $38.40 |
-| claude-deep-research-skill | 78.5 | 9.5% | 278 | $20.93 |
-| Claude without plugins | 77.5 | 20.8% | 194 | $16.10 |
-| DeerFlow deep-research skill | 73.3 | 24.6% | 173 | $18.23 |
+| | Gathering /10 | Synthesis /10 | Brainstorming /10 | Wrong or unsourced figures (2 tasks) | Confirmed figures | Cost of 3 runs |
+|---|---|---|---|---|---|---|
+| **verified-research** | **9.0** | **8.2** | **8.6** | 3.0% | **190** | $26.19 |
+| claude-deep-research-skill | 7.9 | 8.1 | 7.9 | 5.4% | 115 | $12.48 |
+| Claude without plugins | 6.6 | 6.8 | 6.9 | 7.5% | 119 | $9.83 |
+| hyperresearch (light mode, limited by our $11 cap) | 6.8 | 7.1 | 6.1 | **2.3%** | 118 | $16.63 |
 
-The score lead over the first two rivals is within noise. The gain is in checkable figures, at more than twice the price of plain Claude.
-Two more tools ran on 3 of these tasks, where this plugin scored 77.0 with 6.8% bad figures: hyperresearch, held to its light mode by our $15 cap on two of the three, scored 73.9 but had fewer bad figures (0.7%), and GPT Researcher scored 65.6 (15.2%).
-An earlier version lost the first round of this test. All rounds: [tests/RESULTS.md](tests/RESULTS.md).
+We wrote the three ability criteria ourselves. On the independent [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) rubrics, over 9 tasks and three versions, this plugin is second: claude-deep-research-skill 76.2, this plugin 75.9, plain Claude 74.0. It costs over twice as much as either.
+All rounds, including the ones we lost: [tests/RESULTS.md](tests/RESULTS.md).
 
 A single-figure question skips all this: Claude opens the source and answers with the link and a quote.
 
