@@ -2,6 +2,22 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-29, v0.24.0: çox mənbə və sintez, oflayn A/B (tam sessiyada SINANMAYIB)
+
+**Material:** 4-cü turun iki hazır araşdırması (hüquq `d1a4c3ea`, kakao `614a5d4c`). Süpürmə açılmamış ünvanlardan +24 və +27 fakt verib, 51-i də mənbədə sözbəsöz təsdiqlənib. Eyni sual və eyni faktlardan 700–1100 sözlük sintezlər yazılıb, kor hakimlər cüt-cüt müqayisə edib. Hər şərtdə 1–2 yazan var, yazan təsadüfü tam ayrılmayıb; hakimlər Claude-dur.
+
+| Müqayisə | Hüquq | Kakao | Nəticə |
+|---|---|---|---|
+| Hamısını bir oturuma qarışdırmaq, köhnə dəstə qarşı | 2/3 | 0/3 | götürülmədi |
+| Hər bəndə hökm kartı, sonra sintez | 0/3 | 1/3 | götürülmədi: ən güclü əks sübut itir |
+| Özək sintez + yeni faktlarla sınaq, sınaqsız özəyə qarşı | 4/4 | 4/4 | **götürüldü** |
+| Yeni faktlarla sınaq, yalnız köhnə işlədilməmiş faktlarla sınağa qarşı | 3/3 | 0/3 | mənbə yox, sınaq addımı da kömək edir |
+| Bütün işlədilməmiş faktlarla sınaq, eyni nəzarətə qarşı | 3/3 | 0/3 | yeni mənbə hüquqda kömək edir, kakaoda yox |
+
+**Nəticə.** (1) Sabit qazanc quruluşdandır: az, güclü sübutdan özək sintez, sonra işlədilməmiş faktlarla sınaq və yerində düzəliş. (2) Daha çox mənbə yalnız ilk axtarış əks sübutu qaçıranda kömək edir (hüquqda Texas və FedEx işləri); zəngin dəstdə faydası görünmür. Ona görə süpürmədən ən çox 12 fakt götürülür, əvvəl nəticəyə qarşı olanlar. Bu hədd özü ayrıca sınanmayıb.
+
+`gate` indi `challenge.json` olmadan keçmir, nəticəyə qarşı fakt sintezdə və hesabatda yoxdursa, göstərir. Tam sessiyada xərc, vaxt və axının işləkliyi hələ yoxlanmayıb.
+
 ## 2026-12-29, v0.23.0: süpürmə və sübut xəritəsi (real sessiyada hələ sınanmayıb)
 
 **Problem ölçülüb.** 4-cü turun üç sessiyasında (`ours`) axtarış 2627 ünvan tapıb, 287-si açılıb (11%).

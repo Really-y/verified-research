@@ -130,6 +130,7 @@ with tempfile.TemporaryDirectory() as t:
     p.write_text(json.dumps(e2, ensure_ascii=False), encoding="utf-8"); run(E.cmd_verify, p)
     new = [r["id"] for r in E.load(p) if r["claim"] == "başqa səhifə"][0]
     J("sintez.json", [dict(S, facts=["s2", new])] * 3)
+    J("challenge.json", [])
     assert run(E.cmd_gate, d)[0] == 0, run(E.cmd_gate, d)[1]
     PAGES[A] = (200, PAGES[A][1] + " Keep it cold. Do not use extension cords, battery packs, or surge protectors. Battery life is long.", "", "")
     _, out = run(E.cmd_against, d, ["battery"])

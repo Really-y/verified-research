@@ -5,6 +5,7 @@
   evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
   evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
   evidence.py map research/<ad>                        # plan bəndi üzrə mənbələr yan-yana: müstəqil mənbə sayı, razılaşmayan rəqəmlər
+  evidence.py challenge research/<ad>                  # sintezin toxunmadığı faktlar: hansı nəticəni yıxır və ya məhdudlaşdırır
   evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
   evidence.py recall research/<ad> "kakao" "gəlir"     # əvvəlki araşdırmaların təsdiqlənmiş faktları
   evidence.py against research/<ad> "battery" "UPS"    # tövsiyə etdiyin şey oxunmuş sənədlərdə qadağan və ya şərtlidirmi
@@ -308,6 +309,7 @@ SENT_RE = re.compile(r"(?<=[.!?])\s+(?=[^\W\d_a-zəöüçşığа-я]|\*\*)", re
 MONTH = (r"(?:yan|fev|mar|apr|may|iyun|iyul|avq|sen|okt|noy|dek|jan|feb|jun|jul|aug|sep|oct|nov|dec|oca|şub|nis|haz|tem|ağu|eyl|eki|kas|ara|"
          r"янв|фев|мар|апр|мая|май|июн|июл|авг|сен|окт|ноя|дек)[^\W\d_]*")
 SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH + r"|\b" + MONTH + r"\s+\d{1,2}(?:,?\s+(?:19|20)\d{2})?(?!\d)|(?<!\d)\d{1,2}\.\d{1,2}\.\d{4}(?!\d)|№\s*[\d-]+|\b(?:ISO|IEC|IEEE|RFC|EN|NIST|SP|HS|CVE|FIPS|ETSI|GOST|ГОСТ)(?:/IEC)?[\s-]*[A-Z]*\s*\d[\w.:/-]*|"
+                      r"(?:§+|\b(?:Prop(?:osition)?|MDL|Section|Sec|Rule|Article|Art|Chapter|No|HB|SB|AB|маддə|maddə|статья|madde)\b\.?)\s*\d[\w.()-]*|"
                       r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
 
 
@@ -416,25 +418,76 @@ def cmd_map(folder):
     folder, rows = Path(folder), load_all(folder)
     V.SNAP_DIR = V.snap_dir_for(folder.resolve().parent.parent)
     group = copies(sorted({str(r["url"]) for r in rows.values() if r.get("url")}))
-    seen, plan = set(), load(folder / "plan.json")
+    seen, plan, out, short = set(), load(folder / "plan.json"), [], []
     show = lambda i: "   %s%s | %s %s | %s | %s | %s" % (i, "" if rows[i]["status"] in GOOD else "°", rows[i].get("value", ""), rows[i].get("unit", ""), rows[i].get("period", ""),
-                                                     str(rows[i].get("claim"))[:170], "hesab" if rows[i].get("kind") == "calc" else V.host_of(str(rows[i].get("url") or "")))
+                                                     str(rows[i].get("claim"))[:300], "hesab" if rows[i].get("kind") == "calc" else V.host_of(str(rows[i].get("url") or "")))
     for p in plan:
         ids = plan_facts(p, rows)
         seen |= set(ids)
         src = {V.registrable(V.host_of(group[str(x["url"])])) for x in leaves({"formula": " ".join(ids)}, rows) if x.get("url")}
         mark = "BOŞ" if not ids and not p.get("skip") else "bağlanıb: %s" % p["skip"] if p.get("skip") else "TƏK MƏNBƏ" if len(src) < 2 else "%d müstəqil mənbə" % len(src)
-        print("## [%s] %s (%s) — %s" % (p.get("id") or "-", p.get("item"), p.get("kind"), mark))
-        for i in ids:
-            print(show(i))
+        out.append("## [%s] %s (%s) — %s" % (p.get("id") or "-", p.get("item"), p.get("kind"), mark))
+        if mark in ("BOŞ", "TƏK MƏNBƏ"):
+            short.append(out[-1][3:])
+        out += [show(i) for i in ids]
         for i, j in clashes(ids, rows):
-            print("   ⚡ RAZI DEYİL: %s (%s) və %s (%s) — tərif, əhatə, yoxsa səhv?" % (i, rows[i].get("value"), j, rows[j].get("value")))
+            out.append("   ⚡ RAZI DEYİL: %s (%s) və %s (%s) — tərif, əhatə, yoxsa səhv?" % (i, rows[i].get("value"), j, rows[j].get("value")))
+            short.append(out[-1].strip())
     rest = [i for i in rows if i not in seen]
     if rest:
-        print("## PLANA DÜŞMƏYƏN FAKTLAR: %d — bəndə bağla və ya yeni bənd aç" % len(rest))
-        for i in rest:
-            print(show(i))
+        out.append("## PLANA DÜŞMƏYƏN FAKTLAR: %d — bəndə bağla və ya yeni bənd aç" % len(rest))
+        short.append(out[-1][3:])
+        out += [show(i) for i in rest]
+    (folder / "map.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    print("yazıldı: %s (%d bənd, %d fakt, %d sayt). Read ilə bütöv oxu." % (folder / "map.md", len(plan), len(rows), len({V.host_of(str(r["url"])) for r in rows.values() if r.get("url")})))
+    print("\n".join(short))
     return 0
+
+
+EFFECTS = ("overturns", "limits", "supports", "cause")
+
+
+def used_ids(synth):
+    """Sintezin toxunduğu faktlar: dayaqlar və mətn sahələrində adı çəkilən id-lər."""
+    text = " ".join(str(s.get(k) or "") for s in synth for k in SYNTH_FIELDS)
+    return {i for s in synth for i in s.get("facts") or []} | set(ID_RE.findall(text))
+
+
+def cmd_challenge(folder):
+    """Sintezin toxunmadığı bütün təsdiqlənmiş faktlar, bənd-bənd: hər biri nəticəni yıxır, məhdudlaşdırır, müstəqil gücləndirir, səbəb verir, yoxsa heç nə?"""
+    folder, rows = Path(folder), load_all(folder)
+    used = used_ids(load(folder / "sintez.json"))
+    out, n, done = [], 0, set()
+    for p in load(folder / "plan.json") + [{"item": "plana düşməyən"}]:
+        ids = plan_facts(p, rows) if p.get("kind") else [i for i in rows if i not in done]
+        done |= set(ids)
+        left = [i for i in ids if i not in used and rows[i]["status"] in GOOD]
+        if left:
+            out.append("## %s" % p.get("item"))
+            for i in left:
+                r = rows[i]
+                out.append("- %s | %s %s | %s | %s | %s" % (i, r.get("value", ""), r.get("unit", ""), r.get("period", ""), str(r.get("claim"))[:400], V.host_of(str(r.get("url") or "")) or "hesab"))
+            n += len(left)
+    (folder / "challenge.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    print("yazıldı: %s, %d işlədilməmiş fakt. Bütöv oxu, təsiri olanları challenge.json-a yaz: [{\"id\", \"hits\", \"effect\": %s, \"why\"}]" % (folder / "challenge.md", n, "|".join(EFFECTS)))
+    return 0
+
+
+def challenge_gaps(folder, rows, synth):
+    """Sınaq edilməyibsə və ya nəticəyə qarşı fakt sintezdə yoxdursa."""
+    p = folder / "challenge.json"
+    if not p.exists():
+        return ["SINAQ | sintez işlədilməmiş faktlarla sınanmayıb: `evidence.py challenge %s`, sonra challenge.json" % folder]
+    out, used = [], used_ids(synth)
+    if (folder / "sweep.md").exists() and p.stat().st_mtime < (folder / "sweep.md").stat().st_mtime:
+        out.append("SINAQ | challenge.json süpürmədən köhnədir: yeni faktlar sınanmayıb")
+    for c in load(p):
+        i, e = str(c.get("id") or ""), c.get("effect")
+        if i not in rows or e not in EFFECTS:
+            out.append("SINAQ | %s | belə fakt yoxdur və ya effect səhvdir (%s)" % (i or "?", "|".join(EFFECTS)))
+        elif e in ("overturns", "limits") and i not in used:
+            out.append("SINAQ | %s nəticəyə qarşıdır (%s), amma sintez.json-da yoxdur: hökmü dəyiş və ya `conflict`-də id-si ilə izah et" % (i, str(c.get("hits"))[:60]))
+    return out
 
 
 def gate(folder):
@@ -472,6 +525,7 @@ def gate(folder):
         return out + ["SİNTEZ | sintez.json yoxdur"]
     synth = load(folder / "sintez.json")
     V.SNAP_DIR = V.snap_dir_for(folder.resolve().parent.parent)
+    out += challenge_gaps(folder, rows, synth)
     if len(synth) < 3:
         out.append("SİNTEZ | %d nəticə var, ən azı 3 lazımdır" % len(synth))
     for s in synth:
@@ -670,6 +724,10 @@ def cmd_render(path, lang):
         lost = [str(s.get("conclusion"))[:110] for s in load(path.parent / "sintez.json") if not set(s.get("facts") or []) & set(cited)] if (path.parent / "sintez.json").exists() else []
         for x in gate(path.parent) + ["SİNTEZ | %s | hesabatda yoxdur" % x for x in lost]:
             print("⚠ " + x)
+        if (path.parent / "challenge.json").exists():
+            for c in load(path.parent / "challenge.json"):
+                if c.get("effect") in ("overturns", "limits") and c.get("id") in rows and c["id"] not in cited:
+                    print("⚠ ƏKS SÜBUT HESABATDA YOXDUR: %s | %s | %s" % (c["id"], str(rows[c["id"]].get("claim"))[:110], str(c.get("why"))[:90]))
         idle = idle_sections(src, load(path.parent / "sintez.json")) if (path.parent / "sintez.json").exists() else []
         if idle:
             print("NƏTİCƏYƏ BAĞLANMAYAN BÖLMƏ: %d. Hər biri üçün: hansı hökmü dəyişir? Dəyişirsə, nəticəni sintez.json-a yaz və bölmədə de; dəyişmirsə və istifadəçi soruşmayıbsa, 1–2 cümləyə yığ və ya çıxar" % len(idle))
@@ -692,6 +750,7 @@ def main():
     sp.add_parser("wording").add_argument("folder")
     sp.add_parser("gate").add_argument("folder")
     sp.add_parser("map").add_argument("folder")
+    sp.add_parser("challenge").add_argument("folder")
     for c in ("against", "recall"):
         p = sp.add_parser(c)
         p.add_argument("folder")
@@ -701,7 +760,7 @@ def main():
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_map(a.folder) if a.cmd == "map" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_map(a.folder) if a.cmd == "map" else cmd_challenge(a.folder) if a.cmd == "challenge" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1

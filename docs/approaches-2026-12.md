@@ -33,6 +33,17 @@ Məqsəd: daha çox aid məlumat toplamaq, onu düzgün sintez etmək, fərqli b
 | 3 qaralama, 4 tənqidçi, yamaqçı | götürülmədi: xərc və məna sürüşməsi |
 | 250+ mənbə | götürülmədi: mənbə sayı artdıqca istinad dəqiqliyi düşə bilər (yuxarıda) |
 
+**Çox mənbədən sintez: indiki arxitektura (0.24.0).**
+
+1. **Topla:** `collector` agentləri ana sənədləri bütöv oxuyur; hook hər axtarışın bütün nəticələrini yadda saxlayır.
+2. **Xəritə:** `evidence.py map` mənbələri plan bəndi üzrə yan-yana qoyur (müstəqil mənbə sayı, razılaşmayan rəqəmlər).
+3. **Özək sintez:** 3–6 nəticə, yalnız ən güclü sübutdan.
+4. **Süpürmə:** `sweep.py` heç kimin açmadığı səhifələri pulsuz oxuyur; ən çox 12 fakt, əvvəl nəticəyə qarşı olanlar.
+5. **Sınaq:** `evidence.py challenge` sintezin toxunmadığı hər faktı göstərir; nəticə yerində düzəlir, yenidən yazılmır.
+6. **Qapı:** əks sübut sintezdə və ya hesabatda yoxdursa, `gate`, `render` və Stop hook bunu deyir.
+
+Niyə belə: A/B nəticələri `tests/RESULTS.md`, v0.24.0.
+
 **Götürülmədi:** üç tam qaralama və dörd tənqidçi (bahadır, hər yenidən yazma təhrif riski yaradır); "suggests"-i "shows"-a çevirən cilalama (mənanı dəyişir); sərbəst təkrar redaktə (yaxşı məzmunun 16–28%-ni pozur, [Mr Dre](https://arxiv.org/abs/2601.13217)).
 
 **Bilinməyən:** dərc olunmuş təsirlərin çoxu 0,5–3 baldır və müəlliflərin öz sistemlərindədir. Mənbə sayı artdıqca istinad dəqiqliyi düşə bilər (2-dən 150 alət çağırışına: 80%→58%, [Cited but Not Verified](https://arxiv.org/abs/2605.06635)), ona görə hər fakt ayrıca yoxlanmağa davam edir.

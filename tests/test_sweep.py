@@ -62,13 +62,33 @@ with tempfile.TemporaryDirectory() as t:
     b = io.StringIO()
     with contextlib.redirect_stdout(b):
         E.cmd_map(d)
-    out = b.getvalue()
+    out = (d / "map.md").read_text(encoding="utf-8")
+    assert "RAZI DEYİL" in b.getvalue() and "BOŞ" in b.getvalue() and len(b.getvalue()) < 900, b.getvalue()
     assert "2 müstəqil mənbə" in out and "RAZI DEYİL: a1 (31) və a2 (18)" in out and "BOŞ" in out and "PLANA DÜŞMƏYƏN FAKTLAR: 1" in out, out
     S = dict(conclusion="n", facts=["a1", "a3"], cause="c", conflict="k", verdict="h", changes_if="i")
     (d / "sintez.json").write_text(json.dumps([S] * 3), encoding="utf-8")
     assert any("a1-ə zidd fakt (a2)" in x for x in E.gate(d)), E.gate(d)
     (d / "sintez.json").write_text(json.dumps([dict(S, conflict="a2 yalnız rübü ölçür")] * 3), encoding="utf-8")
     assert not any("zidd fakt" in x for x in E.gate(d))
+    # sınaq: sintezin toxunmadığı fakt siyahıya düşür, nəticəyə qarşı fakt sintezdən kənarda qala bilmir
+    rows = json.loads((d / "ev" / "a.json").read_text(encoding="utf-8")) + [F("a4", "7", "https://q.kz/", claim="Əks hal", plan="p2")]
+    (d / "ev" / "a.json").write_text(json.dumps(rows), encoding="utf-8")
+    assert any("sınanmayıb" in x for x in E.gate(d))
+    with contextlib.redirect_stdout(io.StringIO()):
+        E.cmd_challenge(d)
+    ch = (d / "challenge.md").read_text(encoding="utf-8")
+    assert "a4 |" in ch and "a1 |" not in ch and "a2 |" not in ch, ch
+    put = lambda *r: (d / "challenge.json").write_text(json.dumps(list(r)), encoding="utf-8")
+    put({"id": "a4", "effect": "limits", "hits": "n"}); assert any("a4 nəticəyə qarşıdır" in x for x in E.gate(d))
+    put({"id": "zz", "effect": "limits"}); assert any("belə fakt yoxdur" in x for x in E.gate(d))
+    put({"id": "a4", "effect": "limits", "hits": "n"})
+    (d / "sintez.json").write_text(json.dumps([dict(S, conflict="a2 yalnız rübü ölçür; a4 əksini göstərir")] * 3), encoding="utf-8")
+    assert not any("SINAQ" in x for x in E.gate(d)), E.gate(d)
+    (d / "report.src.md").write_text("Gəlir 31% düşdü [[a1]].", encoding="utf-8")
+    b = io.StringIO()
+    with contextlib.redirect_stdout(b):
+        E.cmd_render(d / "report.src.md", "az")
+    assert "ƏKS SÜBUT HESABATDA YOXDUR: a4" in b.getvalue(), b.getvalue()
 s.shutdown()
 rows = {"x": F("x", "31", "https://a.kz", claim="Cargill payı 2022"), "y": F("y", "18", "https://b.kz", claim="Olam payı 2022")}
 assert not E.clashes(["x", "y"], rows), "fərqli şirkətlər ziddiyyət sayılır"

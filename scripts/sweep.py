@@ -213,7 +213,7 @@ def rank(docs, items, per_item):
             df.update(c.keys())
     n, avg = len(parts) or 1, sum(p[4] for p in parts) / (len(parts) or 1) or 1
     idf = {w: math.log(1 + (n - d + .5) / (d + .5)) for w, d in df.items()}
-    out = []
+    out, page_n, host_n = [], collections.Counter(), collections.Counter()   # bir səhifə və ya sayt bütün siyahını tutmasın
     for it in items:
         want = {w for w in it["want"] if w in idf and df[w] <= 0.35 * n}
         core = set(sorted(want, key=lambda w: -idf[w])[:max(2, len(want) // 2)])
@@ -229,9 +229,11 @@ def rank(docs, items, per_item):
         hosts, sigs, take = set(), set(), []
         for s, p in scored:
             sig = " ".join(words(" ".join(p[2]))[60:90])
-            if V.host_of(p[0]) in hosts or sig in sigs or s < 0.45 * scored[0][0]:
+            if V.host_of(p[0]) in hosts or sig in sigs or s < 0.45 * scored[0][0] or page_n[p[0]] >= 2 or host_n[V.host_of(p[0])] >= 4:
                 continue
             hosts.add(V.host_of(p[0])); sigs.add(sig)
+            page_n[p[0]] += 1
+            host_n[V.host_of(p[0])] += 1
             take.append((p[0], p[1], best_window(p[2], want, idf)))
             if len(take) >= per_item:
                 break

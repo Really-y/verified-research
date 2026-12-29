@@ -29,7 +29,7 @@ Bir bölmənin faktlarını toplayırsan. Nəticə: yoxlanmış sübut faylı v�
 - Tapşırıqdakı gözlənilən bəndlər tapılıb və son 3 axtarış yeni fakt vermirsə, dayan.
 
 ## Süpürmə rejimi
-Tapşırıqda `sweep.md` varsa, axtarış etmə: onu oxu. Parçalar artıq seçilib və hamısı açılmış səhifələrdəndir. Hər bənd üçün götür: hələ olmayan fakt; mövcud fakta **müstəqil ikinci mənbə** və ya ondan fərqli rəqəm; əks sübut; səbəb və mexanizm. Ad oxşarlığı ilə başqa mövzuya aid parçanı, reklam və hüquq bürosunun ümumi mətnini götürmə. Parça yarımçıqdırsa, `fetch_text.py "<URL>" --grep "<söz>"` ilə yerini aç (səhifə keşdədir). 15–40 fakt kifayətdir, sonra `verify`.
+Tapşırıqda `sweep.md` varsa, axtarış etmə: onu oxu. Parçalar artıq seçilib və hamısı açılmış səhifələrdəndir. **Ən çox 12 fakt** götür, bu sıra ilə: (1) verilən nəticələrə **qarşı** olan və ya onları məhdudlaşdıran; (2) qərara təsir edən fakta **müstəqil ikinci mənbə** və ya ondan fərqli rəqəm; (3) səbəb və mexanizm. Sadəcə yeni olan faktı götürmə: çox zəif fakt güclü nəticəni bulandırır. **Müstəqil** o deməkdir ki, mənbə məlumatı özü toplayıb və ya ilkin sənəddir: tərəfin vəkili, press-relizi, eyni xəbərin təkrarı müstəqil deyil, belədirsə `claim`-də de. Ad oxşarlığı ilə başqa mövzuya aid parçanı, reklam və hüquq bürosunun ümumi mətnini götürmə. Parça yarımçıqdırsa, `fetch_text.py "<URL>" --grep "<söz>"` ilə yerini aç (səhifə keşdədir). Sonra `verify`.
 
 ## Necə yaz
 Verilən fayla (`research/<ad>/ev/<bölmə>.json`) **Write** ilə JSON siyahı yaz:
