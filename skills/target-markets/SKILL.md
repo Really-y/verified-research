@@ -5,7 +5,7 @@ description: Use when choosing, comparing or prioritising countries or regions a
 
 # Hədəf bazar seçimi
 
-> **Əvvəlcə `verified-research:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 ## Addımlar
 1. **Məhsulu və məhdudiyyətləri dəqiqləşdir:** məhsul və ya xidmət (ticarət üçün HS kodu), büdcə, satış modeli (ixrac, onlayn, yerli tərəfdaş, nümayəndəlik), istisna olunan ölkələr.

@@ -5,7 +5,7 @@ set -u
 W="$1"; N="$2"; TOTAL="$3"; H="$(cd "$(dirname "$0")/.." && pwd)"
 one(){ arm="$1"; t="$2"; q="$(cat "$W/tasks/$t.question.txt")"; tail=" Save the final report as report.md in the current directory."
   case "$arm" in
-    ours) A=plugin; P="$PLUGIN_OURS"; q="/verified-research:research $q";;
+    ours) A=plugin; P="$PLUGIN_OURS"; q="/deepsearch-harness:research $q";;
     deerflow) A=plugin; P="$PLUGIN_DEERFLOW"; q="/deerflow:deep-research $q";;
     skill199) A=plugin; P="$PLUGIN_199"; q="/skill199:deep-research $q";;
     plain) A=plain; P="$PLUGIN_OURS";;

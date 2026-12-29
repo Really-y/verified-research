@@ -5,7 +5,7 @@ description: Use for marketing research - audience and segments, positioning, co
 
 # Marketinq araşdırması
 
-> **Əvvəlcə `verified-research:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Marketinq araşdırmasında rəqəmlərin çoxu **təxmini alətlərdən** gəlir (trafik, axtarış həcmi, reklam xərci). Qayda: alətin rəqəmini ölçülmüş fakt kimi yazma; mənbə səviyyəsini və ölçmə üsulunu göstər.
 

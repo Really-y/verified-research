@@ -43,7 +43,7 @@ def main():
 
 
 def research_workspace(cwd):
-    """Yalnız verified-research iş qovluğunda (research-data/ və ya sidecar-lı reports/) jurnal yazılır:
+    """Yalnız deepsearch-harness iş qovluğunda (research-data/ və ya sidecar-lı reports/) jurnal yazılır:
     hook istifadəçinin bütün sessiyalarında işləyir, başqa layihələrə fayl qoymamalıdır."""
     root = Path(cwd)
     if (root / "research-data").is_dir():
@@ -78,7 +78,7 @@ def log_websearch(data):
         return 0   # jurnal köməkçidir; xətası heç vaxt axtarışı pozmamalıdır
     if sid:
         print(json.dumps({"hookSpecificOutput": {"hookEventName": "PostToolUse", "additionalContext":
-              "verified-research axtarış jurnalı: bu axtarış %s kimi yazıldı (tapılmayan/qismən bəndlərdə "
+              "deepsearch-harness axtarış jurnalı: bu axtarış %s kimi yazıldı (tapılmayan/qismən bəndlərdə "
               "coverage.json searched_refs-ə yaz)." % sid}}, ensure_ascii=False))
     return 0
 
@@ -91,7 +91,7 @@ def in_reports(p):
 
 
 def is_workspace(report):
-    """Hesabat verified-research iş qovluğundadırmı. Başqa layihələrin reports/ qovluğuna toxunulmur
+    """Hesabat deepsearch-harness iş qovluğundadırmı. Başqa layihələrin reports/ qovluğuna toxunulmur
     (müstəqil Opus tənqidi: hook əlaqəsiz layihədə Bash-dan sonra işə düşüb .attempts faylı yazırdı və "dayan" deyirdi)."""
     r = Path(report)
     stem = r.name[:-len(r.suffix)] if r.suffix else r.name
@@ -159,7 +159,7 @@ def guard_factcheck(data):
     low = fp.lower()
     if low.endswith((".factcheck.json.receipt", ".attribution.json.receipt", ".critique.json.receipt")):
         Path(fp).unlink(missing_ok=True)
-        sys.stderr.write("verified-research: qəbz faylını yalnız hook yazır; silindi.\n")
+        sys.stderr.write("deepsearch-harness: qəbz faylını yalnız hook yazır; silindi.\n")
         return 2
     if low.endswith(".critique.json") and Path(fp).exists():
         # critic yazanda imzalanır; müəllif yalnız response sahələrini doldurur (imza onları əhatə etmir),
@@ -177,8 +177,8 @@ def guard_factcheck(data):
             getattr(verify_report, receipt_fn)(Path(fp))
             return 0
         verify_report.receipt_path(fp).unlink(missing_ok=True)
-        sys.stderr.write("verified-research: %s %s subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
-                         "Faylı özün yazma; verified-research:%s-i çağır.\n" % (Path(fp).name, agent, agent))
+        sys.stderr.write("deepsearch-harness: %s %s subagenti tərəfindən yazılmayıb, hökmlər etibarsız sayıldı. "
+                         "Faylı özün yazma; deepsearch-harness:%s-i çağır.\n" % (Path(fp).name, agent, agent))
         return 2
     return 0
 
@@ -187,17 +187,17 @@ def merge_verdicts(part, agent, writer):
     """Agentin qısa hökm faylını tam fayla birləşdirib imzalayır; başqasının yazdığı hissə silinir, əvvəlki imzalı fayl qalır."""
     if writer != agent:
         part.unlink(missing_ok=True)
-        sys.stderr.write("verified-research: %s yalnız %s subagenti yaza bilər; silindi. verified-research:%s-i çağır.\n"
+        sys.stderr.write("deepsearch-harness: %s yalnız %s subagenti yaza bilər; silindi. deepsearch-harness:%s-i çağır.\n"
                          % (part.name, agent, agent))
         return 2
     try:
         full, missing = verdicts.merge_part(part)
     except (OSError, ValueError, KeyError, TypeError, AttributeError) as e:
-        sys.stderr.write("verified-research: %s qəbul edilmədi: %s. Düzəldib yenidən yaz.\n" % (part.name, e))
+        sys.stderr.write("deepsearch-harness: %s qəbul edilmədi: %s. Düzəldib yenidən yaz.\n" % (part.name, e))
         return 2
     (verify_report.factcheck_receipt if agent == "fact-checker" else verify_report.attribution_receipt)(full)
     if missing:
-        sys.stderr.write("verified-research: hökmlər %s faylına yazıldı, amma bunların hökmü yoxdur: %s. Faylı onlarla birlikdə "
+        sys.stderr.write("deepsearch-harness: hökmlər %s faylına yazıldı, amma bunların hökmü yoxdur: %s. Faylı onlarla birlikdə "
                          "yenidən yaz.\n" % (full.name, ", ".join(missing)))
         return 2
     part.unlink(missing_ok=True)
@@ -296,7 +296,7 @@ def check_one(p, skips=None):
         summary = cached.get("summary") or ("YOXLAMA KEÇDİ" if cached.get("ok") else "YOXLAMA UĞURSUZ")
         if not cached.get("ok"):
             # Uğursuz nəticə dəyişməyib: yenidən yükləmədən eyni bloklayıcı siqnalı ver (cəhd sayılmır)
-            sys.stderr.write("verified-research: %s dəyişməyib, əvvəlki yoxlamanın nəticəsi qüvvədədir "
+            sys.stderr.write("deepsearch-harness: %s dəyişməyib, əvvəlki yoxlamanın nəticəsi qüvvədədir "
                              "(cəhd sayılmadı):\n%s\n" % (p.name, summary))
             return 2
         pass_context(summary, skips)
@@ -305,7 +305,7 @@ def check_one(p, skips=None):
     try:
         rc = verify(p, delay=0.25, out=buf)   # hook-un vaxt həddinə sığmaq üçün qısa fasilə (domen başına keş var)
     except Exception as e:  # skript xətası yoxlamanı səssiz ötürməməlidir
-        sys.stderr.write("verified-research yoxlaması işləmədi (%s: %s). Hesabat yoxlanılmamış sayılır; "
+        sys.stderr.write("deepsearch-harness yoxlaması işləmədi (%s: %s). Hesabat yoxlanılmamış sayılır; "
                          "bunu istifadəçiyə bildir.\n" % (type(e).__name__, e))
         return 2
     counter = p.with_name("." + p.stem + ".attempts")
@@ -320,7 +320,7 @@ def check_one(p, skips=None):
         # Qaralama: rəqəmlər qaydasındadır, yalnız tənqid mərhələsi qalıb. Cəhd sayılmır.
         msg = failures_only(buf.getvalue())
         save_state(p, False, msg)
-        sys.stderr.write("verified-research: qaralama yoxlandı, rəqəmlər qaydasındadır (cəhd sayılmadı). "
+        sys.stderr.write("deepsearch-harness: qaralama yoxlandı, rəqəmlər qaydasındadır (cəhd sayılmadı). "
                          "Növbəti addım: critical-review (critic subagenti, critique.json, tənqid bölməsi).\n%s\n"
                          % msg)
         return 2
@@ -338,7 +338,7 @@ def check_one(p, skips=None):
     counter.write_text("%d %d" % (n, nprob))
     msg = failures_only(buf.getvalue())
     save_state(p, False, msg)
-    sys.stderr.write("verified-research yoxlaması (cəhd %d/%d%s): %s\n%s\n"
+    sys.stderr.write("deepsearch-harness yoxlaması (cəhd %d/%d%s): %s\n%s\n"
                      % (n, MAX_ATTEMPTS, ", irəliləyiş var: %d -> %d problem, cəhd sayılmadı" % (prev, nprob) if progress else "",
                         p.name, msg))
     if n >= MAX_ATTEMPTS:

@@ -1,4 +1,4 @@
-# verified-research
+# deepsearch-harness
 
 [English](README.md) · **Azərbaycanca**
 
@@ -9,17 +9,19 @@ Claude Code üçün qlobal araşdırma plugini: istənilən ölkə və mövzu (b
 Marketplace kimi (GitHub-dan):
 
 ```
-/plugin marketplace add Really-y/verified-research
-/plugin install verified-research@verified-research
+/plugin marketplace add Really-y/deepsearch-harness
+/plugin install deepsearch-harness@deepsearch-harness
 ```
+
+**Əvvəl `verified-research` adı ilə quraşdırmısınız?** Plugin-in adı dəyişib: yuxarıdakı iki əmrlə yenidən quraşdırın, köhnəsini silin (`/plugin uninstall verified-research@verified-research`). Bilik bazanız və ayarlarınız qalır.
 
 Və ya yerli qovluqdan, yalnız bu sessiya üçün:
 
 ```bash
-claude --plugin-dir /yol/verified-research
+claude --plugin-dir /yol/deepsearch-harness
 ```
 
-Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?", "Which three Gulf countries are the best export targets for hazelnuts?") və ya skill-i birbaşa çağırın: `/verified-research:research` (audit səviyyəsi üçün `/verified-research:research-method`). Hesabat sualın dilində yazılır.
+Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?", "Which three Gulf countries are the best export targets for hazelnuts?") və ya skill-i birbaşa çağırın: `/deepsearch-harness:research` (audit səviyyəsi üçün `/deepsearch-harness:research-method`). Hesabat sualın dilində yazılır.
 
 ## Tərkibi
 
@@ -73,7 +75,7 @@ Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır 
 
 Kompüterinizdə [SearXNG](https://github.com/searxng/searxng) işləyəndə hər sorğu Yandex, Bing, DuckDuckGo, Naver və regional motorlara da gedir (API açarı lazım deyil). Sınaqda gürcü, rus və ingilis dilində 3 sorğu 90 saytdan 127 fərqli səhifə verdi. SearXNG olmadan plugin yalnız Claude-un daxili axtarışından istifadə edir.
 
-**Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./verified-research/scripts/searxng_setup.py`. Yoxlama: `python3 ./verified-research/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
+**Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./deepsearch-harness/scripts/searxng_setup.py`. Yoxlama: `python3 ./deepsearch-harness/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
 
 Eyni addım ikinci mənbə kimi [RustXNG](https://github.com/sahenjp/rustxng)-ni (SearXNG-in Rust versiyası, `full` profili, `127.0.0.1:29484`) də qurur: Docker varsa konteyner, yoxdursa Rust (cargo) varsa mənbədən. Hər axtarış ona da gedir. Benchmark: [tests/RESULTS.md](tests/RESULTS.md). İmtina: `VERIFIED_RESEARCH_RUSTXNG=off`.
 
@@ -85,18 +87,18 @@ Python 3.9+ və `pypdf` (bir çox statistika qurumu datanı PDF kimi yayır). S�
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pypdf reportlab
-PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir /yol/verified-research
+PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir /yol/deepsearch-harness
 ```
 
 ## Komanda ilə paylaşma
 
-1. **Git repo + marketplace (tövsiyə olunur).** Repoda `.claude-plugin/marketplace.json` var. Komanda üzvləri `/plugin marketplace add Really-y/verified-research` və `/plugin install verified-research@verified-research` yazır; yeniləmələr `/plugin marketplace update` ilə gəlir.
+1. **Git repo + marketplace (tövsiyə olunur).** Repoda `.claude-plugin/marketplace.json` var. Komanda üzvləri `/plugin marketplace add Really-y/deepsearch-harness` və `/plugin install deepsearch-harness@deepsearch-harness` yazır; yeniləmələr `/plugin marketplace update` ilə gəlir.
 2. **Layihəyə bağlamaq.** Layihənin `.claude/settings.json` faylına marketplace-i və plugin-i əlavə edin ki, repo-nu açan hər kəsə avtomatik təklif olunsun:
    ```json
-   {"extraKnownMarketplaces": {"verified-research": {"source": {"source": "github", "repo": "Really-y/verified-research"}}},
-    "enabledPlugins": {"verified-research@verified-research": true}}
+   {"extraKnownMarketplaces": {"deepsearch-harness": {"source": {"source": "github", "repo": "Really-y/deepsearch-harness"}}},
+    "enabledPlugins": {"deepsearch-harness@deepsearch-harness": true}}
    ```
-3. **Arxiv.** `claude --plugin-dir verified-research.zip` da işləyir; qapalı mühitlər üçün qovluğu zip kimi paylaşın.
+3. **Arxiv.** `claude --plugin-dir deepsearch-harness.zip` da işləyir; qapalı mühitlər üçün qovluğu zip kimi paylaşın.
 4. **Nəticələri paylaşmaq.** `reports/*.md` + `*.quality.md` + `*.findings.json` birlikdə paylaşılır: oxucu hər rəqəmin mənbəsini və skriptin hökmünü görür. `data/research.db` komandanın ortaq tarixçəsidir; onu ortaq qovluqda saxlayın və ya hər araşdırmadan sonra CSV-ni ixrac edin.
 
 ## Looker Studio-ya CSV qoşmaq
@@ -128,10 +130,10 @@ Claude Code-da üç yol var (sənəd: code.claude.com/docs/en/scheduled-tasks, /
 cd /yol/is-qovlugu                       # reports/, data/research.db burada
 export PATH="/yol/is-qovlugu/.venv/bin:$PATH"
 claude -p "$(cat watch-prompt.txt)" \
-  --plugin-dir /yol/verified-research \
+  --plugin-dir /yol/deepsearch-harness \
   --permission-mode acceptEdits --permission-prompts none \
   --allowedTools "WebSearch" "WebFetch" "Read" "Write" "Edit" "Glob" "Grep" "Skill" "Agent" \
-    "Bash(python3 *verified-research/scripts/*)" \
+    "Bash(python3 *deepsearch-harness/scripts/*)" \
   --max-turns 150 --output-format json > "logs/watch-$(date +%F).json" 2>&1
 ```
 

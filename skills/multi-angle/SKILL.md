@@ -5,7 +5,7 @@ description: Audit-grade runs only (loaded by research-method, not needed for a 
 
 # Fərqli yanaşmalar (multi-angle)
 
-> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `verified-research:research-method`-dadır. Araşdırma növünü (`research-types`) də əvvəlcədən müəyyən et: standart yanaşmalar dəsti ondan asılıdır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
+> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `deepsearch-harness:research-method`-dadır. Araşdırma növünü (`research-types`) də əvvəlcədən müəyyən et: standart yanaşmalar dəsti ondan asılıdır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
 
 ## Məqsəd
 
@@ -17,7 +17,7 @@ Token rejimli tam hesabatda (`reports/<ad>.src.md` varsa) `reports/<ad>.angles.j
 
 1. **Skeleti yarat:** `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/reframe.py" "<sual>" --type <növ> --out reports/<ad>.angles.json` (`--lang az|en|ru|tr`, standart `az`). Skript növə uyğun 4–6 yanaşma seçir, hər birinə şablon sual yazır və hər bucaq üçün 2–3 axtarış nümunəsi çap edir. Bax: `angles.json` bölməsi.
 2. **Şablonları öz sualına düzəlt** (hər skelet sualı `[YENİDƏN YAZ]` işarəsi ilə başlayır; işarə qalsa və ya sual "şablon + orijinal sual" kimi qalsa, yoxlama rədd edir). Skelet başlanğıc nöqtəsidir, yekun sual deyil: ölkəni, dövrü, seqmenti dəqiqləşdir, lazımsız yanaşmanı uyğun başqası ilə əvəz et və ya əlavə et — amma aşağıdakı qaydaları pozma.
-3. **Hər bucağı ayrıca araşdır.** Mümkünsə hər bucaq üçün bir `verified-research:researcher` subagentini paralel işə sal (`research-method`-dəki paralel subagent addımı kimi; tapşırıqda bucağın yenidən qurulmuş sualını və yanaşma adını yaz). Hər bucağın tapıntıları öz faylında toplanır, əsas sessiya onları yenidən yazmır.
+3. **Hər bucağı ayrıca araşdır.** Mümkünsə hər bucaq üçün bir `deepsearch-harness:researcher` subagentini paralel işə sal (`research-method`-dəki paralel subagent addımı kimi; tapşırıqda bucağın yenidən qurulmuş sualını və yanaşma adını yaz). Hər bucağın tapıntıları öz faylında toplanır, əsas sessiya onları yenidən yazmır.
 4. **Hər bucağı doldur:** `findings` (tapıntı id-ləri), qısa `answer`, rəqəm cavabı varsa `answer_id`, `status` və lazım olduqda `note`. Yalnız `answered` olmayan bucaqda `note` məcburidir.
 5. **Cavabları müqayisə et.** Eyni vahidə gətirilmiş rəqəm cavabları (`answer_id`-li bucaqlar) `scripts/triangulate.py`-dəki `triangulate(items)` ilə yoxlanılır (`items`: `[{"id": "A1", "value": 123.4, "tier": 1}]`). **Ayrılma:** `spread_pct > 30` və ya hər hansı outlier. Onda səbəbi tap (fərqli tərif, dövr, valyuta, metod) və dərinləşdirmə raundu yaz (aşağıda). Aralıq cavab (`"3–4"` kimi `value`) sükutla atılmır: trianqulyasiya onun orta nöqtəsindən istifadə edir və sərhədlərini `spread_pct`-ə daxil edir — geniş aralıq ayrılma sayılır. Vahid sinonimləri eynidir: mn/million(s)/milyon, bn/billion(s)/milyard, thousand(s)/min/bin/k, `m`/`b` yalnız valyuta yanında (`USD m`, `$m`); `%` = `percent` = `faiz`; `ton` = `tonnes` = `tons` = `t`.
 6. **Triangulyasiyanı yaz:** `triangulation.converged` və `explanation` — bucaqlar harada razılaşır, harada ayrılır və niyə.

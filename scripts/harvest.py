@@ -37,7 +37,7 @@ import searx_search as SX  # noqa: E402
 import logging
 logging.getLogger("pypdf").setLevel(logging.CRITICAL)
 
-UA = "verified-research/0.7 (+research harvest; respects robots.txt)"
+UA = "deepsearch-harness/0.7 (+research harvest; respects robots.txt)"
 SCHEMA = """
 create table if not exists docs(id integer primary key, url text unique, domain text, title text, kind text,
   status integer, note text, text_len integer, fetched_at real);
@@ -213,7 +213,7 @@ class Polite:
             except Exception:
                 rp.parse(["User-agent: *", "Disallow: /"])  # sayt cavab vermir: ehtiyatla qadağa sayılır
             try:
-                cd = rp.crawl_delay("verified-research")
+                cd = rp.crawl_delay("deepsearch-harness")
                 if cd:
                     with self.lock:
                         self.host_delay[host] = min(float(cd), 30.0)
@@ -221,7 +221,7 @@ class Polite:
                 pass
             with self.lock:
                 self.robots[host] = rp
-        return rp.can_fetch("verified-research", url)
+        return rp.can_fetch("deepsearch-harness", url)
 
     def wait(self, url):
         host = urllib.parse.urlsplit(url).netloc

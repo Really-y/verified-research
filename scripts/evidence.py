@@ -282,7 +282,7 @@ def cmd_context(folder):
             c.update(column=r.get("column"), table=V.table_view(r["url"], r.get("value") or r.get("quote"), bool(r.get("render")))[:4000])
         out.append(c)
     Path(folder, "check.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
-    print("%s: %d fakt. İndi verified-research:checker agentini çağır." % (Path(folder, "check.json"), len(out)))
+    print("%s: %d fakt. İndi deepsearch-harness:checker agentini çağır." % (Path(folder, "check.json"), len(out)))
     return 0
 
 

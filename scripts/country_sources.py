@@ -47,7 +47,7 @@ import urllib.request
 from pathlib import Path
 
 SPARQL_ENDPOINT = "https://query.wikidata.org/sparql"
-USER_AGENT = "verified-research-country-sources/0.1 (research tool)"
+USER_AGENT = "deepsearch-harness-country-sources/0.1 (research tool)"
 HTTP_TIMEOUT = 15
 SPARQL_TIMEOUT = 90
 # WDQS limiti: iki sorğu arası azı 65 saniyə, 429-da 65+ saniyə gözləyib

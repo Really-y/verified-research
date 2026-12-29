@@ -2,7 +2,7 @@
 
 Status: `işləyir` / `qeydiyyat lazımdır` / `əlçatmaz` / `yoxlanılmayıb`. Format: data hansı şəkildə gəlir (HTML, PDF, API JSON/XML/CSV).
 
-**Yoxlanılıb: 2026-11-26**, `curl` ilə, `verified-research/0.4` User-Agent-i ilə (yoxlama skriptinin göndərdiyi). Brauzer User-Agent-i ilə də sınanıb; "əlçatmaz" yazılan saytlar ikisində də 403 qaytarır. `robots.txt` hər birində oxunub; qadağan olunan yol istifadə edilmir.
+**Yoxlanılıb: 2026-11-26**, `curl` ilə, `deepsearch-harness/0.4` User-Agent-i ilə (yoxlama skriptinin göndərdiyi). Brauzer User-Agent-i ilə də sınanıb; "əlçatmaz" yazılan saytlar ikisində də 403 qaytarır. `robots.txt` hər birində oxunub; qadağan olunan yol istifadə edilmir.
 
 **Vacib:** "əlçatmaz" o deməkdir ki, `verify_report.py` həmin domendəki səhifədən sitat yoxlaya bilmir. Rəqəmi oradan götürürsənsə, eyni rəqəmi işləyən API-dən və ya güzgü mənbədən (məsələn, IMF WEO rəqəmi Dünya Bankı API-dən) götür; yoxsa tapıntı yoxlamadan keçmir.
 

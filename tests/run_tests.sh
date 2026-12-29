@@ -540,7 +540,7 @@ fcw() { echo "{\"tool_name\":\"Write\",$1\"tool_input\":{\"file_path\":\"$FC\"}}
 exp "əsas agent factcheck.json yazır: qəbz silinir" "$(fcw "")" 2
 [ ! -f "$W/reports/.azmap.factcheck.json.receipt" ] && echo "KEÇDİ   qəbz silindi" || { echo "UĞURSUZ qəbz qaldı"; FAIL=1; }
 check azmap 1 "FACT-CHECKER-DƏN DEYİL"
-exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"deepsearch-harness:fact-checker",')" 0
 check azmap 0 "YOXLAMA KEÇDİ"
 echo "--- token rejimi məcburidir"
 grep -q "verified-research: test " reports/azmap.quality.md && echo "KEÇDİ   sınaq rejimi nəticəsi 'ok' deyil" || { echo "UĞURSUZ sınaq rejimi markeri"; FAIL=1; }

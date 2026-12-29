@@ -32,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import search_log as SL  # noqa: E402
 
-UA = "verified-research/0.5 (+report verification)"
+UA = "deepsearch-harness/0.5 (+report verification)"
 SPACES = "\u00a0\u2009\u202f\u2007"
 KEY_HEADINGS = ["Əsas rəqəmlər", "Key figures", "Ключевые показатели", "Temel rakamlar"]
 EST_MARKS = ["TƏXMİN", "ESTIMATE", "ОЦЕНКА", "TAHMİN"]
@@ -2519,7 +2519,7 @@ def check_factcheck(R, stem, findings):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        R.bad("FAKT YOXLAMASI FAYLI YOXDUR: %s. Əsas rəqəmləri verified-research:fact-checker subagentinə yoxlat; "
+        R.bad("FAKT YOXLAMASI FAYLI YOXDUR: %s. Əsas rəqəmləri deepsearch-harness:fact-checker subagentinə yoxlat; "
               "o hər tapıntı üçün hökmü bu fayla yazır" % path.name)
         return 0, len(keyf)
     except ValueError as e:
@@ -2527,7 +2527,7 @@ def check_factcheck(R, stem, findings):
         return 0, len(keyf)
     if not receipt_ok(path):
         R.bad("FAKT YOXLAMASI FACT-CHECKER-DƏN DEYİL: %s fact-checker subagentinin Write aləti ilə yazılmayıb və ya sonra dəyişib. "
-              "Faylı özün yazma və dəyişmə; verified-research:fact-checker-i yenidən çağır" % path.name)
+              "Faylı özün yazma və dəyişmə; deepsearch-harness:fact-checker-i yenidən çağır" % path.name)
         return 0, len(keyf)
     items = data.get("checked") if isinstance(data, dict) else data
     by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
@@ -2677,7 +2677,7 @@ def check_attribution(R, stem, findings, src_text):
     apath = Path(str(stem) + ".attribution.json")
     if not apath.exists():
         if key_ids:
-            R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ YOXDUR: %s. verified-research:attribution-judge-i çağır; "
+            R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ YOXDUR: %s. deepsearch-harness:attribution-judge-i çağır; "
                   "o hər əsas tapıntılı cümlə üçün hökmü bu fayla yazır" % apath.name)
         return info
     try:
@@ -2687,7 +2687,7 @@ def check_attribution(R, stem, findings, src_text):
         return info
     if not receipt_ok(apath):
         R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ ATTRIBUTION-JUDGE-DƏN DEYİL: %s attribution-judge subagentinin Write aləti ilə "
-              "yazılmayıb, sonra dəyişib və ya hökmdən sonra claims.json yenilənib (sübut dəyişib). Faylı özün yazma və dəyişmə; verified-research:attribution-judge-i "
+              "yazılmayıb, sonra dəyişib və ya hökmdən sonra claims.json yenilənib (sübut dəyişib). Faylı özün yazma və dəyişmə; deepsearch-harness:attribution-judge-i "
               "yenidən çağır" % apath.name)
         return info
     verdicts = _sidecar_list(adata, ("verdicts", "checked", "attribution", "judgements", "judgments"))
@@ -4522,10 +4522,10 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     # shortcut: "by" əsas agentin öz bəyanıdır, questioner-in işlədiyini sübut etmir; saxtalaşdırma görünsə, hook qəbzi lazımdır
     if len(lenses - {"after_findings"}) < 3 or len(lenses_used) < 3:
         R.bad("SUAL BAXIŞLARI AZDIR: ideyalar ən azı 3 fərqli baxışdan gəlməli və ən azı 3 baxışdan sual seçilməlidir "
-              "(\"by\" sahəsi; indiki: %s; seçilən: %s). verified-research:questioner-i asker, skeptic, insider, outsider "
+              "(\"by\" sahəsi; indiki: %s; seçilən: %s). deepsearch-harness:questioner-i asker, skeptic, insider, outsider "
               "baxışları ilə paralel çağır" % (", ".join(sorted(lenses)) or "yoxdur", ", ".join(sorted(lenses_used)) or "yoxdur"))
     if "after_findings" not in lenses:
-        R.bad("TAPINTILARDAN DOĞAN SUAL YOXDUR: ilk tapıntılardan sonra verified-research:questioner-i after_findings baxışı ilə "
+        R.bad("TAPINTILARDAN DOĞAN SUAL YOXDUR: ilk tapıntılardan sonra deepsearch-harness:questioner-i after_findings baxışı ilə "
               "çağır və suallarını brainstorm.json-a əlavə et")
     if len(kinds) < BRAIN_MIN_KINDS:
         R.bad("BEYİN FIRTINASI NÖVLƏRİ AZDIR: ən azı %d fərqli kind lazımdır (indiki: %d: %s)"
@@ -6226,7 +6226,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         crit["author"] = author
         if author != "critic":
             R.bad("TƏNQİD MÜSTƏQİL DEYİL: critique.json-u hesabatın müəllifi yazıb (author: %s). "
-                  "verified-research:critic subagentini işə sal" % author)
+                  "deepsearch-harness:critic subagentini işə sal" % author)
         elif token_mode and not critique_receipt_ok(critique_path):
             R.bad("TƏNQİD İMZASIZDIR: %s critic subagenti tərəfindən yazılmayıb və ya sonra etirazların mətni, "
                   "ciddiliyi, fərziyyələr və ya əks mövqe dəyişdirilib/silinib. critic faylı özü yazır (hook imzalayır); "

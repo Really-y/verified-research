@@ -5,7 +5,7 @@ description: Audit-grade runs only (loaded by research-method, not needed for a 
 
 # Araşdırma növləri
 
-> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `verified-research:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
+> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `deepsearch-harness:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
 
 ## 1. Növü müəyyən et
 Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarışıq sualda (məsələn, "Gürcüstanda su bazarı nə qədərdir və hansı icazələr lazımdır?") **hər iki növü** götür: `"type": ["market", "legal"]`. Skript bütün növlərin bölmələrini birlikdə tələb edir.

@@ -19,7 +19,7 @@ def write(p, doc, agent):
 def check(): r = R(); return V.check_factcheck(r, d / "r", F), r.p
 OK = {"indicator": True, "period": True, "unit": True, "country": True}
 ver = lambda *ids, v="confirmed": [{"id": i, "verdict": v, "checks": OK, "note": "", "quote": "SAXTA"} for i in ids]
-FC = "verified-research:fact-checker"
+FC = "deepsearch-harness:fact-checker"
 g = prep(); assert [x["id"] for x in g["items"]] == ["a", "b"]
 assert write(part, {"batch": g["batch"], "checked": ver("a", "b")}, "") == 2 and not part.exists() and not full.exists(), "əsas agent yaza bilməz"
 assert write(part, {"batch": "yanlis", "checked": ver("a", "b")}, FC) == 2 and not full.exists()

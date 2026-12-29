@@ -1,5 +1,7 @@
 # Sınaq nəticələri
 
+**Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
+
 ## 2026-12-29, v0.18.0: cədvəl sütunu və nəticəyə bağlanmayan bölmələr (real sessiyada SINANMAYIB)
 
 **Cədvəl.** 4-cü turda `ours`-un 4 səhvinin kökü: PDF sətrində boş xana vardı, düz mətndə rəqəm "Since 2018" sütununa düşdü, əslində "On behalf of clients" idi. `checker` şübhə yazmışdı, amma quruluşu görə bilmirdi; şübhə iddianın ifadəsi dəyişdirilərək bağlanmışdı. İndi `fetch_text.py --table` sütunları göstərir, `verify` cədvəl sətrinə oxşayan sitatda `column` istəyir, `checker` cədvəli görür. Həmin PDF-də düzgün sütun və ölkə adı görünür. Köhnə 2060 faktdan 367-si cədvəl sətri sayılır.

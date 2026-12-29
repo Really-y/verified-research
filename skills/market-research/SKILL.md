@@ -5,7 +5,7 @@ description: Use for any full market study of a product, sector or country marke
 
 # Tam bazar araşdırması
 
-> **Əvvəlcə `verified-research:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Bazar araşdırması on iki bölmənin hamısını əhatə etməlidir. Araşdırmadan **əvvəl** `reports/<ad>.coverage.json` yarat, işlədikcə yenilə. Skript on iki açarın hamısını tələb edir.
 

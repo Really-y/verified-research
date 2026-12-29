@@ -44,7 +44,7 @@ CHAT_RE = re.compile(r"^\s*(?:davam|ok|okay|hə|yox|sağ ?ol|təşəkkür\w*|tha
 SLASH_RE = re.compile(r"^\s*/[\w:.-]+(?:\s|$)")   # /komanda (yol yox: "/home/..." birinci sözdə ikinci "/" saxlayır)
 
 NOTE = (
-    "verified-research: əgər bu mesaj fakt, rəqəm, qiymət və ya qanun soruşursa, cavab verməzdən əvvəl verified-research:research "
+    "deepsearch-harness: əgər bu mesaj fakt, rəqəm, qiymət və ya qanun soruşursa, cavab verməzdən əvvəl deepsearch-harness:research "
     "skill-ini işlət (audit səviyyəsi açıq istənilibsə, research-method). Belə halda rəqəmi, dərəcəni və ya qanunu yaddaşdan "
     "vermə, hətta sualın əsası (premise) yanlış görünsə belə: yanlışlığı da mənbə ilə göstər. Ölkə və qurum qısaltmalarını "
     "açıq yaz (məsələn BƏƏ = Birləşmiş Ərəb Əmirlikləri, ABŞ = Amerika Birləşmiş Ştatları) və cavabın həmin ölkəyə aid "

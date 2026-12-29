@@ -1,6 +1,6 @@
 <div align="center">
 
-# 🔎 verified-research
+# 🔎 deepsearch-harness
 
 ### Research you can audit. Every figure is checked against its source.
 
@@ -10,7 +10,7 @@ Claude cites a source and a **verbatim quote** for every number, and a determini
 
 [![License: Apache 2.0](https://img.shields.io/badge/License-Apache_2.0-1f6feb.svg)](LICENSE)
 [![Claude Code plugin](https://img.shields.io/badge/Claude_Code-plugin-d97757.svg)](https://code.claude.com/docs/en/plugins)
-[![Tests](https://github.com/Really-y/verified-research/actions/workflows/tests.yml/badge.svg)](tests/RESULTS.md)
+[![Tests](https://github.com/Really-y/deepsearch-harness/actions/workflows/tests.yml/badge.svg)](tests/RESULTS.md)
 [![Python](https://img.shields.io/badge/python-3.9%2B-3776ab.svg)](#requirements)
 [![Made by Azedev](https://img.shields.io/badge/made_by-Yusif_Ezizov_%2F_Azedev-8957e5.svg)](https://github.com/Really-y)
 
@@ -23,9 +23,9 @@ Claude cites a source and a **verbatim quote** for every number, and a determini
 ## ✨ Why
 
 Ask an AI "*How big is the coffee market in Baku?*" and you will get a confident number. Often it has no source,
-or the source says something else. **verified-research** turns that number into a finding you can check:
+or the source says something else. **deepsearch-harness** turns that number into a finding you can check:
 
-| Without the plugin | With verified-research |
+| Without the plugin | With deepsearch-harness |
 |---|---|
 | "The market is worth about 500 million." | `500 mln` → source URL → verbatim quote → **the script opens the page and checks the quote** |
 | The link is missing, or sits at the bottom of the page | Every figure gets its own link, written by the script |
@@ -57,7 +57,7 @@ flowchart LR
 
 | | Gathering /10 | Synthesis /10 | Brainstorming /10 | Wrong or unsourced figures (2 tasks) | Confirmed figures | Cost of 3 runs |
 |---|---|---|---|---|---|---|
-| **verified-research** | **9.0** | **8.2** | **8.6** | 3.0% | **190** | $26.19 |
+| **deepsearch-harness** | **9.0** | **8.2** | **8.6** | 3.0% | **190** | $26.19 |
 | claude-deep-research-skill | 7.9 | 8.1 | 7.9 | 5.4% | 115 | $12.48 |
 | Claude without plugins | 6.6 | 6.8 | 6.9 | 7.5% | 119 | $9.83 |
 | hyperresearch (light mode, limited by our $11 cap) | 6.8 | 7.1 | 6.1 | **2.3%** | 118 | $16.63 |
@@ -67,7 +67,7 @@ All rounds, including the ones we lost: [tests/RESULTS.md](tests/RESULTS.md).
 
 A single-figure question skips all this: Claude opens the source and answers with the link and a quote.
 
-**Audit-grade mode** (`/verified-research:research-method`, or ask for an "audit") is the older, much slower pipeline:
+**Audit-grade mode** (`/deepsearch-harness:research-method`, or ask for an "audit") is the older, much slower pipeline:
 competing hypotheses, independent approaches, a separate critic, sentence-by-sentence judging and a hook that blocks
 `reports/*.md` until `verify_report.py` passes. In our own test it cost six times more than plain Claude and did
 not produce a better report ([tests/RESULTS.md](tests/RESULTS.md)), so it is no longer the default.
@@ -75,15 +75,17 @@ not produce a better report ([tests/RESULTS.md](tests/RESULTS.md)), so it is no 
 ## 🚀 Install
 
 ```text
-/plugin marketplace add Really-y/verified-research
-/plugin install verified-research@verified-research
+/plugin marketplace add Really-y/deepsearch-harness
+/plugin install deepsearch-harness@deepsearch-harness
 ```
+
+**Installed it as `verified-research`?** The plugin was renamed, so install it again with the two commands above and remove the old one: `/plugin uninstall verified-research@verified-research`. Your knowledge base and settings are kept.
 
 Or for one session from a local clone:
 
 ```bash
-git clone https://github.com/Really-y/verified-research
-claude --plugin-dir ./verified-research
+git clone https://github.com/Really-y/deepsearch-harness
+claude --plugin-dir ./deepsearch-harness
 ```
 
 Then ask in any language:
@@ -93,7 +95,7 @@ Then ask in any language:
 > *Azərbaycanda son 3 ildə pərakəndə ticarət dövriyyəsi necə dəyişib?*
 
 The report is written in the language of the question. You can also call the method directly with
-`/verified-research:research`.
+`/deepsearch-harness:research`.
 
 > **Run Claude from a separate working folder, not from inside the plugin folder.** Reports, findings and
 > country source maps are written to the folder you start Claude in. Claude Code treats writes inside a
@@ -109,7 +111,7 @@ returned 127 distinct URLs from 90 domains. Without it the plugin uses Claude's 
 container if Docker is available, otherwise in a separate Python virtual environment (Python 3.10+, about 200 MB,
 downloaded from GitHub and PyPI). After that the plugin starts it at the beginning of every Claude Code session
 and finds it at `127.0.0.1:8888` without any config. If setup fails, research continues with built-in search.
-To opt out, set `VERIFIED_RESEARCH_SEARXNG=off`. To set it up by hand: `python3 ./verified-research/scripts/searxng_setup.py`. Check with `python3 ./verified-research/scripts/searxng_setup.py --status`. Details: [docs/searxng.md](docs/searxng.md).
+To opt out, set `VERIFIED_RESEARCH_SEARXNG=off`. To set it up by hand: `python3 ./deepsearch-harness/scripts/searxng_setup.py`. Check with `python3 ./deepsearch-harness/scripts/searxng_setup.py --status`. Details: [docs/searxng.md](docs/searxng.md).
 
 The same step also sets up [RustXNG](https://github.com/sahenjp/rustxng) (a Rust port of SearXNG, `full` profile, `127.0.0.1:29484`) as a second source: via Docker, or from source if Rust (cargo) is installed. Every search goes to it too. Benchmark: [tests/RESULTS.md](tests/RESULTS.md). Opt out: `VERIFIED_RESEARCH_RUSTXNG=off`.
 
@@ -122,7 +124,7 @@ To keep the system Python clean:
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pypdf reportlab   # reportlab is only needed for the tests
-PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
+PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./deepsearch-harness
 ```
 
 ## 🧩 What's inside
@@ -261,7 +263,7 @@ Copyright © 2026 **Yusif Ezizov / Azedev**. Licensed under the [Apache License 
 If you use, fork, modify or redistribute this project, you **must**:
 
 1. keep the [`NOTICE`](NOTICE) file and the copyright line;
-2. credit the original author visibly: *"Based on verified-research by Yusif Ezizov / Azedev (https://github.com/Really-y/verified-research)"*;
+2. credit the original author visibly: *"Based on deepsearch-harness by Yusif Ezizov / Azedev (https://github.com/Really-y/deepsearch-harness)"*;
 3. mark every file you changed.
 
 <div align="center">

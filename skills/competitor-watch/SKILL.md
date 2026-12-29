@@ -5,7 +5,7 @@ description: Use when researching or periodically monitoring competitors in any 
 
 # Rəqib izləmə
 
-> **Əvvəlcə `verified-research:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Hər rəqib üçün topla: rəsmi sayt (təklif, qiymət), illik hesabat və ya reyestr məlumatı (varsa), sosial media səhifələri, Meta Ad Library-də aktiv reklamlar, xəritə və mağaza rəyləri (reytinq, əsas şikayətlər), iş elanları (hansı istiqamətdə böyüyür), yerli elan və e-ticarət saytlarındakı təkliflər.
 

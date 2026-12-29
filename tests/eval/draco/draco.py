@@ -50,7 +50,7 @@ def answer(run):
 def anonymise(t):
     t = re.sub(r"#:~:text=[^)\s]*", "", t).replace("°", "")
     t = re.sub(r"(?im)^.*\b(?:evidence\.md|quality\.md|sources\.jsonl)\b.*$", "", t)   # yalnız alətin öz sətirləri
-    t = re.sub(r"(?i)verified-research|deer-?flow|hyper-?research|gpt-?researcher|/(?:home|root|tmp)/\S+", "", t)      # mövzunun özü (məs. "Claude") silinmir
+    t = re.sub(r"(?i)verified-research|deepsearch-harness|deer-?flow|hyper-?research|gpt-?researcher|/(?:home|root|tmp)/\S+", "", t)      # mövzunun özü (məs. "Claude") silinmir
     return re.sub(r"\n{3,}", "\n\n", t)
 
 

@@ -27,7 +27,7 @@ assert not V.critique_receipt_ok(cp)
 
 # 2) hook: critic-in Write-ı imzalanır
 ev = lambda agent: {"tool_name": "Write", "tool_input": {"file_path": str(cp)}, "agent_type": agent}
-assert H.guard_factcheck(ev("verified-research:critic")) == 0
+assert H.guard_factcheck(ev("deepsearch-harness:critic")) == 0
 assert V.critique_receipt_ok(cp)
 
 # 3) müəllif response sahələrini doldurur: imza qalır, hook qəbzi silmir

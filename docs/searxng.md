@@ -5,7 +5,7 @@
 ## Quraşdırma: bir əmr
 
 ```bash
-python3 /yol/verified-research/scripts/searxng_setup.py
+python3 /yol/deepsearch-harness/scripts/searxng_setup.py
 ```
 
 Adətən bunu agent özü ilk araşdırmada işlədir. Skript ayarları `~/.config/verified-research/searxng/settings.yml`-ə yazır (təsadüfi `secret_key` ilə); Docker varsa aşağıdakı konteyneri qurur, yoxdursa SearXNG-ni GitHub-dan yükləyib `~/.local/share/verified-research/searxng/venv`-də quraşdırır (Windows-da `%LOCALAPPDATA%`) və fon prosesi kimi işə salır. İmtina: `VERIFIED_RESEARCH_SEARXNG=off`. Plugin hər Claude Code seansının əvvəlində dayanmış `searxng` konteynerini özü başladır (`scripts/searxng_autostart.py`; heç nə quraşdırmır).
@@ -43,7 +43,7 @@ docker run -d --name searxng --restart unless-stopped -p 127.0.0.1:8888:8080 \
 
 **Hər araşdırmada avtomatik işləməsi üçün heç nə yazmaq lazım deyil:** skript `http://127.0.0.1:8888`-i özü yoxlayır. SearXNG başqa ünvandadırsa, ya iş qovluğunun `.env`-inə `SEARXNG_URL=...` yazın, ya da onu mühit dəyişəni kimi təyin edin (məsələn, `~/.zshrc` və ya `~/.bashrc`-də `export SEARXNG_URL=http://...`).
 
-Yoxlama: `python3 /yol/verified-research/scripts/searx_search.py --check` ("SearXNG işləyir: ..." çıxmalıdır).
+Yoxlama: `python3 /yol/deepsearch-harness/scripts/searx_search.py --check` ("SearXNG işləyir: ..." çıxmalıdır).
 
 Docker-də işləyib-işləmədiyini görmək: `docker ps --filter name=searxng`; dayanıbsa: `docker start searxng`.
 

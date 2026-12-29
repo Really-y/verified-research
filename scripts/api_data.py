@@ -27,7 +27,7 @@ Provayderlər (hamısı eyni müqavilə: sorğu dict -> kanonik URL -> (url, də
   bis       {dataset="<flow>", series="<key>", period, version="1.0"[, country]}
   sec       {cik, taxonomy="us-gaap", tag, period="2023"|"2023-Q2"[, unit][, form][, country="US"]}
             SEC EDGAR XBRL companyconcept; User-Agent: VERIFIED_RESEARCH_SEC_UA mühiti,
-            standart "verified-research/1.0 (research tool; contact: admin@example.invalid)"
+            standart "deepsearch-harness/1.0 (research tool; contact: admin@example.invalid)"
   gleif     CLI-YALNIZ baxış: api_data.py gleif --lei <LEI> --field <sahə>. data_query DEYİL:
             verify_report.py check_data_query yalnız ədədi dəyər + period + ölkə müqayisə edir,
             GLEIF mətn sahələri (legalName, jurisdiction, status, ...) ona görə keçə bilməz.
@@ -67,7 +67,7 @@ BIS_BASE = "https://stats.bis.org/api/v2/data/dataflow/BIS"
 SEC_BASE = "https://data.sec.gov/api/xbrl/companyconcept"
 GLEIF_BASE = "https://api.gleif.org/api/v1/lei-records"
 # SEC qaydası: User-Agent-də əlaqə olmalıdır; real şəxsi e-poçt koda yazılmır, mühitdən dəyişilir
-SEC_DEFAULT_UA = "verified-research/1.0 (research tool; contact: admin@example.invalid)"
+SEC_DEFAULT_UA = "deepsearch-harness/1.0 (research tool; contact: admin@example.invalid)"
 
 
 class ApiError(Exception):
