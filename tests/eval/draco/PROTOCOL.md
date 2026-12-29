@@ -34,4 +34,10 @@ Skill olan qollarda skill birbaşa çağırılır (`/<plugin>:<skill> <sual>`). 
 - Xərc: ümumi hədd 60 USD; bir sessiyanın həddi hər tapşırıqda dörd qol üçün eyni: `min(8, (qalan pul − qalan tapşırıqlara hərəsi 12 USD) / 4)`.
 - Nəticə necə çıxsa, elə yazılır; bu tur yenidən işlədilmir və ən yaxşısı seçilmir.
 
+## 3-cü tur (qayda sessiyalardan əvvəl yazılıb, 2026-12-29), son tur
+
+Məqsəd: 2-ci turun kiçik üstünlüyünün 1-ci turda uduzduğumuz sahələrdə də qalıb-qalmadığını yoxlamaq. Tapşırıqlar eyni düsturla (`sha256(SEED + id)`) Finance, Technology və Academic sahələrinin **ikinci** tapşırığıdır: `e179559d`, `e1f2c310`, `43c7e377`. Meyarları oxunmayıb. Qollar, əmr, kor qiymətləndirmə, düstur, hökm qaydaları və xərc qaydası (ümumi hədd 60 USD) 2-ci turla eynidir. Rəqəm dəqiqliyi: `e179559d` və `e1f2c310`.
+- **Ümumi hökm:** 2-ci və 3-cü turun 6 tapşırığı (altı fərqli sahə) birlikdə. 2-ci turdan sonra plugin-də yalnız dəqiqləşdirmə və əməli məlumat qaydaları, `checker`-in modeli dəyişib; bu fərq qeyd olunur. "Hamısından yaxşı": 6 tapşırığın orta balı hər rəqibdən yüksəkdir. Tapşırıq üzrə cüt müqayisə (qalib/məğlub sayı) da yazılır.
+- Nəticə necə çıxsa, elə yazılır; bundan sonra bu versiya üçün yeni tur işlədilmir.
+
 **Məhdudiyyətlər.** Az tapşırıq: istiqamət göstərir. Qiymətləndirən model yarışan modellə eyni ailədəndir. Meyarlar 2025-ci ilin sonuna görədir. Başqalarının dərc etdiyi DRACO balları (məsələn, hyperresearch 77,7) başqa hakim və başqa tapşırıqlarladır, bu nəticələrlə müqayisə olunmur. Bu turda olmayanlar: `hyperresearch` (bir tam işi 1,5–2,5 saat çəkir, ayrıca büdcə istəyir), GPT Researcher və STORM (ayrıca model və axtarış API açarları istəyir).

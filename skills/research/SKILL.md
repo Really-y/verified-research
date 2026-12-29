@@ -49,6 +49,9 @@ Vacib boşluq varsa, bir dalğa da topla (ən çox 2 agent). Qərarı dəyişmə
 - **Yalnız rəqəm sadalama, izah et:** nə üçün belədir, necə işləyir, hissələr bir-birinə necə bağlıdır, bundan nə çıxır. Eyni nəticəni iki yerdə təkrarlama.
 - Qərara təsir edən fakt yalnız ikinci əl mənbəyə söykənməsin; ilkin sənəd tapılmayıbsa, bunu cümlədə de.
 - Suala aid tapılmış faktları atma: rəqib siyahısı 15 addırsa, cədvəl 15 sətirdir.
+- **Rəqəmi `claim`-dəki şərti ilə yaz:** hansı ay, istiqamət, sinif, aralığın hər iki ucu. Dəyişən qiymətin yanında baxış tarixi olsun.
+- Məbləği istifadəçinin öz valyutasında və vahidində də ver (çevirmə `calc` ilə). Əməli sualda "harada və necə" da yaz: sifariş saytı, satıcı, müraciət yeri.
+- Sualdakı verilmiş şərtlərə söykənirsənsə, onları adı ilə təkrar et. Hökmü aydın de: dəlil bir tərəfi göstərirsə, "bəlkə" yazma; qeyri-müəyyənlik həqiqidirsə, bir yerdə və səbəbi ilə yaz.
 - Mənbələr fərqli rəqəm verirsə, hər ikisini və fərqin səbəbini yaz. Dövrü həmişə göstər; "eyni dövr" kimi qeyri-müəyyən söz işlətmə.
 - Fakt, sənin nəticən və tövsiyən bir-birindən seçilsin. Oxucu üçün yaz: id, JSON, "hipotez H1" kimi daxili sözlər hesabata düşmür.
 
