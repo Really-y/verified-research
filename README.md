@@ -53,17 +53,18 @@ flowchart LR
 - **Calculations are recomputed** from the facts they use.
 - `evidence.md` holds the quote, link and status of every fact.
 
-**How it compares** (independent [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) tasks, graded blind; 3 tasks, one run each, so treat it as a direction, not proof):
+**How it compares** (independent [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) tasks, graded blind; 6 tasks, one run each, figures checked on 4 of them, so treat it as a direction, not proof):
 
-| | Score /100 | Wrong or unsourced figures | Confirmed figures | Cost of 3 runs |
+| | Score /100 | Wrong or unsourced figures | Confirmed figures | Cost of 6 runs |
 |---|---|---|---|---|
-| **verified-research** | **82.1** | **9.9%** | **135** | $19.60 |
-| claude-deep-research-skill | 80.3 | 13.9% | 85 | $9.64 |
-| Claude without plugins | 80.1 | 30.1% | 48 | $6.57 |
-| DeerFlow deep-research skill | 78.3 | 24.1% | 49 | $7.12 |
+| **verified-research** | **79.5** | **8.0%** | **351** | $38.40 |
+| claude-deep-research-skill | 78.5 | 9.5% | 278 | $20.93 |
+| Claude without plugins | 77.5 | 20.8% | 194 | $16.10 |
+| DeerFlow deep-research skill | 73.3 | 24.6% | 173 | $18.23 |
 
-The score lead is small. The gain is in checkable figures, at about three times the price of plain Claude.
-An earlier version lost the first round of this test. Both rounds: [tests/RESULTS.md](tests/RESULTS.md).
+The score lead over the first two rivals is within noise. The gain is in checkable figures, at more than twice the price of plain Claude.
+Two more tools ran on 3 of these tasks, where this plugin scored 77.0 with 6.8% bad figures: hyperresearch in its light mode scored 73.9 but had fewer bad figures (0.7%), and GPT Researcher scored 65.6 (15.2%).
+An earlier version lost the first round of this test. All rounds: [tests/RESULTS.md](tests/RESULTS.md).
 
 A single-figure question skips all this: Claude opens the source and answers with the link and a quote.
 

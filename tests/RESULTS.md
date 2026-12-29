@@ -18,7 +18,23 @@ Qayda: `tests/eval/draco/PROTOCOL.md`, "3-cü tur" (sessiyalardan əvvəl). Plug
 
 **Hökm.** Əvvəlcədən yazılmış qayda ilə "hamısından yaxşı": bəli, orta bal hər rəqibdən yüksəkdir. Amma `skill199` (1,0 bal) və `plain` (2,0 bal) ilə fərq təsadüfdən seçilmir. "2 qat yaxşı" (itirilən balın yarısı) heç bir etibarlı rəqibə qarşı ödənmir. Hakim razılaşması 265/269.
 
-**Əlavə üç rəqib haqqında:** hyperresearch bu suallarda özü qısa axınını seçdi (10–16 dəqiqə, bir iş ~5,7 USD), tam 16 mərhələlik axını sınanmayıb; gizlədici brauzer söndürülüb. GPT Researcher və STORM `bridge.py` ilə işləyib. **STORM-un balı etibarlı deyil:** bölmələr birləşdiriləndə istinad nömrələri mənbə siyahısı ilə uyğunluğunu itirib (`e179559d`-də onluq kəsrli 32 cümlədən yalnız 4-ü göstərilən mənbədə tapılır, halbuki modelin öz bölmələrində 28/28 düzdür). Səbəbin STORM-un kodu, yoxsa bizim qoşulma mühiti olduğu müəyyən edilmədi. Bundan başqa, o, əvvəlki nəsil modellə işləyib və Vikipediya üslublu məqalə yazır, tapşırığın sualına birbaşa cavab vermir: bu, onun təyinatına uyğun olmayan sınaqdır.
+**Rəqəm dəqiqliyi (`e179559d`, `e1f2c310`).** 1060 mənbəli rəqəm göstərilən səhifə ilə tutuşdurulub, 54-ü mənbəsizdir, 771 hesablama yenidən aparılıb. Siyahı: `tests/eval/draco/round3-2026-12-29/figures.jsonl`.
+
+| Qol | Səhv + mənbəsiz | Təsdiqlənib | Açılmadı | 2+3-cü tur birlikdə (4 tapşırıq) |
+|---|---|---|---|---|
+| hyper | **0,7%** (1/135) | 103 | 31 | yoxdur |
+| **ours** | 6,8% (16/237) | **216** | 5 | **8,0%**, 351 təsdiq |
+| skill199 | 7,6% (17/224) | 193 | 14 | 9,5%, 278 təsdiq |
+| gptr | 15,2% (21/138) | 117 | 0 | yoxdur |
+| plain | 17,1% (32/187) | 146 | 9 | 20,8%, 194 təsdiq |
+| deerflow | 24,9% (48/193) | 124 | 21 | 24,6%, 173 təsdiq |
+
+- **Dəqiqlikdə birinci deyilik:** hyperresearch-in səhv payı bizimkindən xeyli azdır. Onun rəqəmlərinin 23%-i açılmayan səhifələrə istinad edir, təsdiqlənmiş rəqəm sayı isə bizdən iki dəfə azdır.
+- **"2 qat dəqiq" qaydası** `plain`, `deerflow` və `gptr`-a qarşı ödənir; `skill199` və `hyper`-ə qarşı ödənmir. İki tur birlikdə nəticə eynidir (`plain` və `deerflow`: bəli, `skill199`: xeyr).
+- **Mübahisəli hallar (əsas cədvələ daxil edilməyib):** bizim 16 haldan 8-i hesabatın özü haqqında cümlədir ("134 faktdan 57-si..."), 4-ü server GPU-suna "desktop GPU" deməkdir. `deerflow`-un 20 halı master fondun payını "via" qeydi ilə ana fonda yazmaqdır. Hamısı bağışlansa: ours 1,7%, deerflow 14,5%, qalanları dəyişmir. Bu variant nəticələri gördükdən sonra hesablanıb, ona görə hökm deyil. `skill199`-un 17 halından 15-i səhv ünvana istinaddır, rəqəmin özü yanlış olmaya bilər.
+- Hesablama səhvi: ours 1, plain 1, hyper 2, deerflow 3, skill199 0, gptr 0. Girişi verilmədiyi üçün yoxlanmayan: 309.
+
+**Əlavə üç rəqib haqqında:** hyperresearch bu suallarda özü qısa (`light`) axınını seçdi (öz qeydində yazılıb; 10–16 dəqiqə, bir iş ~5,7 USD), tam 16 mərhələlik axını sınanmayıb; gizlədici brauzer söndürülüb. GPT Researcher və STORM `bridge.py` ilə işləyib. **STORM-un balı etibarlı deyil:** bölmələr birləşdiriləndə istinad nömrələri mənbə siyahısı ilə uyğunluğunu itirib (`e179559d`-də onluq kəsrli 32 cümlədən yalnız 4-ü göstərilən mənbədə tapılır, halbuki modelin öz bölmələrində 28/28 düzdür). Səbəbin STORM-un kodu, yoxsa bizim qoşulma mühiti olduğu müəyyən edilmədi. Bundan başqa, o, əvvəlki nəsil modellə işləyib və Vikipediya üslublu məqalə yazır, tapşırığın sualına birbaşa cavab vermir: bu, onun təyinatına uyğun olmayan sınaqdır.
 
 ## 2026-12-29, DRACO 2-ci tur (toxunulmamış 3 tapşırıq): "hamısından yaxşı" HƏ (kiçik fərqlə), "2 qat" YOX
 
