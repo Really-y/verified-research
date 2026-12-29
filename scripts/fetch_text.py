@@ -97,6 +97,7 @@ def main():
     ap.add_argument("--hits", type=int, default=8, help="hər söz üçün maksimum uyğunluq")
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
+    ap.add_argument("--start", type=int, default=0, help="uzun səhifəni hissə-hissə oxumaq üçün başlanğıc simvol")
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
     ap.add_argument("--render", action="store_true", help="JavaScript səhifəsini brauzerlə render et")
     a = ap.parse_args()
@@ -149,9 +150,9 @@ def main():
         print(BODY_END)
         return 0
     print(BODY_START)
-    print(text[:a.max])
-    if len(text) > a.max:
-        print("\n[... %d simvoldan %d göstərildi; --grep işlət]" % (len(text), a.max))
+    print(text[a.start:a.start + a.max])
+    if len(text) > a.start + a.max:
+        print("\n[... %d simvoldan %d-%d göstərildi; davamı: --start %d, konkret yer: --grep]" % (len(text), a.start, a.start + a.max, a.start + a.max))
     print(BODY_END)
     return 0
 

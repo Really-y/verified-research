@@ -1,5 +1,33 @@
 # Sınaq nəticələri
 
+## 2026-12-29, v0.15.0: DRACO üzrə müstəqil müqayisə: "2 qat yaxşı" YOX, "yaxşı" da YOX
+
+Qayda: `tests/eval/draco/PROTOCOL.md` (sessiyalardan əvvəl). 3 tapşırıq × 4 qol, dondurulmuş commit `484978c`. Xərc 37,76 USD + yoxlama sessiyası 3,96 = 41,72 USD (hədd 52). Heç bir sessiya həddə çatmayıb, heç biri benchmarkın özünü açmayıb.
+
+| Qol | DRACO balı | itirilən bal | Finance `2aac5ef3` | Technology `ebac60ea` | Academic `e3734e91` | Xərc, USD |
+|---|---|---|---|---|---|---|
+| plain | **68,3** | 31,7 | 74 | 45 | 86 | 7,40 |
+| deerflow | 63,3 | 36,7 | 62 | 39 | 89 | 7,95 |
+| skill199 | 62,7 | 37,3 | 72 | 33 | 84 | 7,70 |
+| **ours** | **62,2** | 37,8 | 64 | 43 | 80 | 14,72 |
+
+**1-ci hökm (DRACO): "yaxşı deyil".** Orta balımız ən aşağıdır, xərcimiz təxminən 2 qatdır. Alt üç qol praktik olaraq bərabərdir; 3 tapşırıqla sıra təsadüf də ola bilər. Məşhur metodların heç biri əlavəsiz Claude-u keçmədi. Hakim razılaşması: təkrar qiymətləndirilən 4 paketdə 172/173 hökm eyni.
+
+**2-ci hökm (rəqəm dəqiqliyi, iki tapşırıq):**
+
+| Qol | təsdiq | səhv | mənbəsiz | açılmadı | (səhv + mənbəsiz) payı |
+|---|---|---|---|---|---|
+| **ours** | 141 | 1 | 0 | 1 | **0,7%** |
+| plain | 156 | 2 | 1 | 11 | 1,8% |
+| skill199 | 221 | 2 | 4 | 31 | 2,3% |
+| deerflow | 130 | 2 | 4 | 17 | 3,9% |
+
+Pay hər üç rəqibin yarısından azdır, amma qaydanın ikinci şərti (təsdiqlənmiş rəqəm sayı az olmasın) yalnız DeerFlow-a qarşı ödənir. Yəni qayda ilə "2 qat dəqiq" yalnız DeerFlow metoduna qarşı yazıla bilər. Hadisələr çox azdır (1-ə qarşı 3–6), fərq statistik əhəmiyyətli deyil (Fisher p = 0,12–0,63). Mübahisəli 4 etiket (mənbədəki məbləğlərdən düz hesablanan faizlər) `plain`-in xeyrinə dəyişdirilib, çünki başqa yoxlayanlar eyni halı təsdiq sayıb. SEC saytı 403 verdi; həmin sənədlər şirkətin saytındakı eyni nömrəli PDF-lərdə və press-relizlərdə yoxlanıb. 226 hesablamada səhv tapılmadı.
+
+**Niyə uduzduq.** Çatışmayan faktların çoxu plugin-in **açdığı səhifələrdə var idi**, sübut faylına düşməmişdi: agent səhifəni bütöv oxumur, yalnız axtardığı sözün ətrafına baxırdı (`--grep`). Qalanı: mexanizmin izahsız qalması, bir yerdə üçüncü tərəf xülasəsinə söykənmə (−25 bal), yekun cavabın hesabatı təkrarlaması.
+
+**Nə etdik (sınanmayıb):** `collector` ana mənbələri bütöv oxuyur, plan mütəxəssisin gözlədiyi bəndlərdən qurulur, hesabatdan izah tələb olunur. Bu üç tapşırıq artıq inkişaf materialıdır və bir də test kimi işlənməyəcək. Toxunulmamış qalanlar: `939cd89c`, `8e99d8d2`, `faeeb64e`.
+
 ## 2026-12-28, v0.15.0: yeni yüngül nüvə (hələ real sessiyada müqayisə olunmayıb)
 
 **Nə dəyişdi.** Standart yol `research` skill-idir: `collector` agentləri faktı tapan kimi `evidence.py verify` ilə mənbədə yoxlayır, `checker` agenti sitatın həmin iddia haqqında olduğuna baxır, `evidence.py render` linkləri özü yazır. Heç bir fakt silinmir. Köhnə ağır yol (`research-method`) yalnız audit istəyəndə işləyir. Metodun yüklənən mətni təxminən 41 KB-dan 6 KB-a endi (agentlərin öz təlimatı ayrıdır).
