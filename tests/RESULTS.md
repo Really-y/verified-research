@@ -2,6 +2,10 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-29, v0.22.0: atlanan addım qapısı, surət mənbələr, əvvəlki bilik (real sessiyada SINANMAYIB)
+
+Vahid testləri keçir. Surət axtarışı 6 köhnə araşdırmada (407 mənbə) bir qrup tapıb: eyni qurutma maşını təlimatı üç saytda. Stop hook-un canlı sessiyada davranışı və keyfiyyətə, xərcə təsiri yoxlanmayıb. Söndürmək: `VERIFIED_RESEARCH_STOP_GATE=off`.
+
 ## 2026-12-29, v0.21.0: pulsuz mənbələr sürətli yola qoşulub, plan tapıntılardan sonra yenilənir (real sessiyada SINANMAYIB)
 
 Dünya Bankı sorğusu və OpenAlex mövzu axtarışı canlı yoxlanıb, açarsız işləyir. SearXNG bu mühitdə qurulu deyil, GDELT-ə qoşulmaq alınmadı: ikisi də bu dəyişikliyə daxil deyil. Araşdırma keyfiyyətinə təsiri ölçülməyib.

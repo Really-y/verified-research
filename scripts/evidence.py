@@ -5,6 +5,7 @@
   evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
   evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
   evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
+  evidence.py recall research/<ad> "kakao" "gəlir"     # əvvəlki araşdırmaların təsdiqlənmiş faktları
   evidence.py against research/<ad> "battery" "UPS"    # tövsiyə etdiyin şey oxunmuş sənədlərdə qadağan və ya şərtlidirmi
   evidence.py wording research/<ad>                    # wording.json: hesabatın sətri + faktları; checker cümlənin faktı təhrif etdiyini tapır
   evidence.py render research/<ad>/report.src.md [--lang az|en|ru|tr]   # report.md + evidence.md
@@ -16,6 +17,7 @@ report.src.md-də istinad: [[bazar1]] və ya [[bazar1, pay2]]. Öz fərziyyən o
 Ayrıca sətirdə {{sources}} və {{check}} yazılmayıbsa, sona özü əlavə olunur.
 """
 import argparse
+import gzip
 import hashlib
 import json
 import re
@@ -331,6 +333,52 @@ PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2))   # ən tez-tez unudulan n
 SYNTH_FIELDS = ("conclusion", "cause", "conflict", "verdict", "changes_if")
 
 
+def cached_text(url):
+    """Səhifənin saxlanmış mətni; şəbəkəyə çıxmır."""
+    for render in (False, True):
+        try:
+            return str(json.loads(gzip.decompress(V.snap_path(url, render).read_bytes())).get("text") or "")
+        except (OSError, ValueError, AttributeError, TypeError):
+            continue
+    return ""
+
+
+def copies(urls, limit=0.6):
+    """{url: qrup}: fərqli saytlardakı eyni mətn (press-relizin surətləri) bir qrupdur. Ölçü: 8 sözlük ardıcıllıqların qısa mətndəki payı.
+    shortcut: yalnız sözbəsöz surəti tutur; tərcümə və ya sərbəst yenidən yazılmış xəbər tutulmur."""
+    sets, group = {}, {u: u for u in urls}
+    for u in urls:
+        w = re.findall(r"\w+", cached_text(u).lower())[:20000]
+        sets[u] = {hash(tuple(w[i:i + 8])) for i in range(len(w) - 7)}
+    us = [u for u in urls if len(sets[u]) >= 60]
+    for i, a in enumerate(us):
+        for b in us[i + 1:]:
+            if V.host_of(a) != V.host_of(b) and len(sets[a] & sets[b]) >= limit * min(len(sets[a]), len(sets[b])):
+                old, new = group[b], group[a]
+                group = {u: new if g == old else g for u, g in group.items()}
+    return group
+
+
+def cmd_recall(folder, terms):
+    """Bu iş qovluğundakı əvvəlki araşdırmaların təsdiqlənmiş faktları: yenidən axtarmazdan əvvəl bax."""
+    me, hits = Path(folder).resolve(), []
+    for d in sorted(p.parent for p in me.parent.glob("*/ev") if p.parent != me):
+        try:
+            rows = load_all(d)
+        except (OSError, ValueError):
+            continue
+        for r in rows.values():
+            text = " ".join(str(r.get(k) or "") for k in ("claim", "quote", "source")).lower()
+            n = sum(t.lower() in text for t in terms)
+            if n and r["status"] == "ok":
+                hits.append((n, d.name, r))
+    hits.sort(key=lambda x: -x[0])
+    for n, name, r in hits[:40]:
+        print("%s/%s | %s %s | %s | %s | %s" % (name, r["id"], r.get("value", ""), r.get("unit", ""), r.get("period", ""), str(r.get("claim"))[:140], r.get("url", "")))
+    print("cəmi %d fakt. Köhnələ bilər: işlədəcəyini öz ev/ faylına sitatla yaz və `verify` et" % len(hits))
+    return 0
+
+
 def gate(folder):
     """plan.json və sintez.json-dakı boşluqlar. Skript yalnız doldurulduğunu görür, düşüncənin düzlüyünü yox: onu checker yoxlayır."""
     folder, rows, out = Path(folder), load_all(folder), []
@@ -362,6 +410,7 @@ def gate(folder):
     if not (folder / "sintez.json").exists():
         return out + ["SİNTEZ | sintez.json yoxdur"]
     synth = load(folder / "sintez.json")
+    V.SNAP_DIR = V.snap_dir_for(folder.resolve().parent.parent)
     if len(synth) < 3:
         out.append("SİNTEZ | %d nəticə var, ən azı 3 lazımdır" % len(synth))
     for s in synth:
@@ -373,6 +422,10 @@ def gate(folder):
             out.append("SİNTEZ | %s | ən azı 2 təsdiqlənmiş fakta söykənməlidir" % name)
         elif len({str(x.get("url")) for x in leaves({"formula": " ".join(facts & good)}, rows)}) < 2:
             out.append("SİNTEZ | %s | bütün faktlar bir səhifədəndir: bu, sintez deyil" % name)
+        else:
+            urls = sorted({str(x.get("url")) for x in leaves({"formula": " ".join(facts & good)}, rows)})
+            if len(set(copies(urls).values())) < 2:
+                out.append("SİNTEZ | %s | mənbələr eyni mətnin surətləridir (%s): müstəqil ikinci mənbə tap və ya bir mənbə olduğunu yaz" % (name, ", ".join(V.host_of(u) for u in urls[:4])))
     return out
 
 
@@ -572,15 +625,16 @@ def main():
     sp.add_parser("context").add_argument("folder")
     sp.add_parser("wording").add_argument("folder")
     sp.add_parser("gate").add_argument("folder")
-    p = sp.add_parser("against")
-    p.add_argument("folder")
-    p.add_argument("terms", nargs="+")
+    for c in ("against", "recall"):
+        p = sp.add_parser(c)
+        p.add_argument("folder")
+        p.add_argument("terms", nargs="+")
     p = sp.add_parser("render")
     p.add_argument("path")
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_render(a.path, a.lang)
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1

@@ -23,6 +23,16 @@ Məqsəd: daha çox aid məlumat toplamaq, onu düzgün sintez etmək, fərqli b
 | Perplexity, Claude Research | qaralamadan sonra istinad yoxlaması | artıq vardı (`verify`, `checker`) |
 | Firecrawl | bot qorumasını keçmək | götürülmədi: bloklanan saytı yan keçmirik |
 
+**hyperresearch-ə ikinci, daha dərin baxış (0.22.0).** MIT lisenziyalı açıq kodu oxunub, bizdəki kod ayrıca yazılıb. Medium-dakı icmal bizim oxucuya bağlı idi (403); istifadəçinin göndərdiyi giriş hissəsinə və kodun özünə baxılıb. DRACO 77,7 və liderlik iddiaları müəllifin öz ölçməsidir.
+
+| Orada | Bizdə |
+|---|---|
+| Stop hook: addım qalıbsa, sessiyanı bitirməyə qoymur (yalnız Codex-də) | `stop_gate.py`: hesabat yazılıb, yoxlama atlanıbsa, bir dəfə davam etdirir |
+| `independence`: bir press-relizin surətləri bir mənbə çəkisindədir | `gate`: nəticənin bütün mənbələri eyni mətnin surətidirsə, keçmir (yalnız sözbəsöz surət) |
+| vault: əvvəlki araşdırmanın biliyi yeni suala qayıdır | `evidence.py recall`: eyni iş qovluğunda |
+| 3 qaralama, 4 tənqidçi, yamaqçı | götürülmədi: xərc və məna sürüşməsi |
+| 250+ mənbə | götürülmədi: mənbə sayı artdıqca istinad dəqiqliyi düşə bilər (yuxarıda) |
+
 **Götürülmədi:** üç tam qaralama və dörd tənqidçi (bahadır, hər yenidən yazma təhrif riski yaradır); "suggests"-i "shows"-a çevirən cilalama (mənanı dəyişir); sərbəst təkrar redaktə (yaxşı məzmunun 16–28%-ni pozur, [Mr Dre](https://arxiv.org/abs/2601.13217)).
 
 **Bilinməyən:** dərc olunmuş təsirlərin çoxu 0,5–3 baldır və müəlliflərin öz sistemlərindədir. Mənbə sayı artdıqca istinad dəqiqliyi düşə bilər (2-dən 150 alət çağırışına: 80%→58%, [Cited but Not Verified](https://arxiv.org/abs/2605.06635)), ona görə hər fakt ayrıca yoxlanmağa davam edir.
