@@ -4,7 +4,7 @@
 Hərfi sitatı buradan köçür: verify_report.py sitatı eyni mətndə axtarır. WebFetch səhifəni
 xülasə edir, ona görə ondan götürülən sitat çox vaxt yoxlamadan keçmir.
 
-İstifadə: fetch_text.py URL [--grep söz] [--context 200] [--render]
+İstifadə: fetch_text.py URL [--grep söz] [--table rəqəm] [--context 200] [--render]
 Səhifə mətnini research-data/pages/ arxivinə yazır (yoxlama skripti oradan oxuyur). Çıxış kodu: 0 uğurlu, 1 səhifə açılmadı.
 """
 import argparse
@@ -94,9 +94,11 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
     ap.add_argument("--grep", action="append", help="yalnız bu sözün ətrafını göstər (registrsiz); bir neçə dəfə vermək olar")
+    ap.add_argument("--table", help="cədvəldəki rəqəm və ya sətir adı: hansı sütuna aid olduğunu göstərir")
     ap.add_argument("--hits", type=int, default=8, help="hər söz üçün maksimum uyğunluq")
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
+    ap.add_argument("--start", type=int, default=0, help="uzun səhifəni hissə-hissə oxumaq üçün başlanğıc simvol")
     ap.add_argument("--live", action="store_true", help="arxivə baxmadan yenidən yüklə")
     ap.add_argument("--render", action="store_true", help="JavaScript səhifəsini brauzerlə render et")
     a = ap.parse_args()
@@ -119,7 +121,7 @@ def main():
         print("AÇILMADI: %s %s" % (status, note))
         if status in (401, 403, 429, 202):
             print("Sayt avtomatik oxumanı bloklayır; yan keçmə. Eyni rəqəmi başqa mənbədən axtar (rəsmi API, PDF, beynəlxalq təşkilat, "
-                  "başqa dildə dərc olunmuş versiya); tapmasan, coverage.json-da not_found/partial kimi yaz.")
+                  "başqa dildə dərc olunmuş versiya); tapmasan, 'tapılmadı' kimi yaz.")
         return 1
     text = re.sub(r"[ \t\r\f\v]+", " ", text)
     text = re.sub(r"\n\s*\n+", "\n", text).strip()
@@ -127,6 +129,11 @@ def main():
         print("XƏBƏRDARLIQ: səhifə JavaScript ilə yüklənir; sitat yoxlanılmaya bilər. `--render` ilə yoxla və ya statik səhifə, PDF/API axtar.")
     if detect_injection(text):
         print(INJECTION_WARNING)
+    if a.table:
+        view = V.table_view(a.url, a.table, a.render)
+        print("%s\n%s\n%s" % (BODY_START, view or "cədvəldə tapılmadı: --grep ilə yoxla", BODY_END))
+        print("Sətirdə rəqəm sayı başlıq sayından azdırsa, boş xana var: tam dolu sətirlə tutuşdur və sütunu ondan sonra seç.")
+        return 0
     if a.grep:   # bir yükləmədə bir neçə söz (xərc: hər söz üçün ayrıca çağırış kontekstə səhifəni təkrar gətirirdi)
         folded, spans = None, []
         print(BODY_START)
@@ -138,6 +145,10 @@ def main():
                 hits = sorted(m.start() for m in re.finditer("|".join(loose_pattern(x) for x in alts), folded))
                 if hits:
                     print("(hərfi uyğunluq yoxdur; rəqəm formatı/diakritika fərqli yaxın uyğunluq. Sitatı aşağıdakı mətndən HƏRFİ köçür)")
+            if len(hits) > a.hits:   # menyu və xəbər lenti uyğunluqları birinci çıxırdı: ətrafında rəqəm olanlar önə
+                hits = sorted(hits, key=lambda h: not re.search(r"\d", text[max(0, h - 80):h + 80]))
+            elif not hits and not a.render and raw.lower().count("<script") >= 3:
+                print("(səhifə JavaScript ilə dola bilər: --render ilə yenidən yoxla)")
             print("%d uyğunluq: %s%s" % (len(hits), g, "" if len(hits) <= a.hits else " (ilk %d göstərilir)" % a.hits))
             spans += [(max(0, h - a.context), h + a.context) for h in hits[:a.hits]]
         for x, y in merge_spans(spans):   # üst-üstə düşən parçalar bir dəfə göstərilir (real sessiyalarda çıxışın 20-34%-i təkrar idi)
@@ -145,9 +156,9 @@ def main():
         print(BODY_END)
         return 0
     print(BODY_START)
-    print(text[:a.max])
-    if len(text) > a.max:
-        print("\n[... %d simvoldan %d göstərildi; --grep işlət]" % (len(text), a.max))
+    print(text[a.start:a.start + a.max])
+    if len(text) > a.start + a.max:
+        print("\n[... %d simvoldan %d-%d göstərildi; davamı: --start %d, konkret yer: --grep]" % (len(text), a.start, a.start + a.max, a.start + a.max))
     print(BODY_END)
     return 0
 

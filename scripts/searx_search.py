@@ -731,7 +731,7 @@ def query_engine(base, q, engine, lang=None, timeout=40):
         params["language"] = lang
     req = urllib.request.Request(base.rstrip("/") + "/search?" + urllib.parse.urlencode(params),
                                  headers={"X-Forwarded-For": "127.0.0.1", "X-Real-IP": "127.0.0.1",
-                                          "User-Agent": "verified-research/0.7"})
+                                          "User-Agent": "deepsearch-harness/0.7"})
     with urllib.request.urlopen(req, timeout=timeout) as r:
         j = json.load(r)
     if engine == "rustxng":

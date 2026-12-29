@@ -1,5 +1,251 @@
 # Sınaq nəticələri
 
+**Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
+
+## 2026-12-29, v0.20.0: xərc və rəqib izahların sınağı (real sessiyada SINANMAYIB)
+
+**Xərcin bölgüsü (4-cü tur, `ours`, sessiya qeydlərindən təxmin):** əsas model və toplayıcılar ən böyük iki paydır, `checker` 0,24–0,54 USD. Dəyişiklik:
+- `checker`-in oxuduğu fayllar üç hazır hesabatda 6, 15 və 17% kiçilib (sitat bir dəfə yazılır, boş sahə və format boşluğu yoxdur). Xərcə təsiri azdır.
+- Dar sualda yığcam yol: 2 toplayıcı, 10–15 bəndlik plan, ikinci dalğa yalnız boşluq olanda. Əsas qənaət buradan gözlənilir; nə qədər olacağı və keyfiyyətə təsiri **ölçülməyib**.
+
+**Rəqib izahlar:** hər biri üçün onu yıxacaq sübut (`killer`) və həmin sübutun axtarışı yazılmadan `gate` keçmir; `kept` və `rejected` faktsız qəbul olunmur.
+
+**Bağlanan boşluq:** cədvəl rəqəminə yazılmış şübhə iddianın ifadəsini dəyişməklə itirdi (4-cü turdakı 4 səhv belə keçmişdi). İndi yalnız sütun yazılanda bağlanır.
+
+## 2026-12-29, v0.18.0: cədvəl sütunu və nəticəyə bağlanmayan bölmələr (real sessiyada SINANMAYIB)
+
+**Cədvəl.** 4-cü turda `ours`-un 4 səhvinin kökü: PDF sətrində boş xana vardı, düz mətndə rəqəm "Since 2018" sütununa düşdü, əslində "On behalf of clients" idi. `checker` şübhə yazmışdı, amma quruluşu görə bilmirdi; şübhə iddianın ifadəsi dəyişdirilərək bağlanmışdı. İndi `fetch_text.py --table` sütunları göstərir, `verify` cədvəl sətrinə oxşayan sitatda `column` istəyir, `checker` cədvəli görür. Həmin PDF-də düzgün sütun və ölkə adı görünür. Köhnə 2060 faktdan 367-si cədvəl sətri sayılır.
+
+**Sintez.** `render` heç bir nəticəyə dayaq olmayan uzun bölmələri göstərir. Beş hazır hesabatda 8 belə bölmə tapıb (hamısı lazımsız deyil: bəzisini istifadəçi soruşub). Hüquq hesabatında heç nə tapmayıb, oradakı zəifliyi 0.17.2-nin yan-yana cədvəli hədəfləyir. Balın dəyişməsi ölçülməyib.
+
+## 2026-12-29, v0.17.2: oxşar halların yan-yana cədvəli (real sessiyada SINANMAYIB)
+
+`d1a4c3ea`-da üç hakim 199-bio-nun sintezini üstün tutub: o, iki əks məhkəmə işini bu hadisə ilə eyni faktlar üzrə bir cədvəldə müqayisə edib, bizim hesabat işləri ayrı-ayrı sadalayıb. 0.17.2-də bu, sintez addımına və `reviewer`-ə əlavə olunub. Faydası ölçülməyib; 4-cü turun nəticələri 0.17.1-ə (`53b9e05`) aiddir. `d1a4c3ea` bundan sonra inkişaf materialıdır.
+
+## 2026-12-29, v0.17.1, 4-cü tur (müstəqil): üç bacarıqda birinci, DRACO balında ikinci
+
+Qayda: `tests/eval/draco/PROTOCOL.md`, "4-cü tur" (sessiyalardan əvvəl). Üç toxunulmamış tapşırıq, dörd qol, hamısı bitib. Xərc 65,13 USD.
+
+**Əsas ölçü: üç bacarıq (0–10, hər tapşırıqda üç kor hakim).**
+
+| Qol | Toplama | Sintez | Beyin fırtınası | Xərc, 3 iş |
+|---|---|---|---|---|
+| **ours** | **9,0** | **8,22** | **8,61** | 26,19 USD |
+| skill199 | 7,89 | 8,11 | 7,89 | 12,48 USD |
+| plain | 6,61 | 6,78 | 6,94 | 9,83 USD |
+| hyper (qısa rejim) | 6,78 | 7,11 | 6,06 | 16,63 USD |
+
+Əvvəlcədən yazılmış qayda ilə "yaxşı": bəli, üçündə də ən yüksək. Sintezdə `skill199` ilə fərq (0,11) təsadüfdən seçilmir; hüquq tapşırığında (`d1a4c3ea`) üç hakimin üçü də sintezdə onu üstün tutub (9,0-a qarşı 7,8). Meyarları biz yazmışıq, toplama və beyin fırtınası plugin-in yeni addımları ilə eyni məqsədə baxır.
+
+**İkinci ölçü: DRACO balı.** skill199 71,6; **ours 68,8**; plain 67,0; hyper 63,2. Hakim razılaşması 152/153. `614a5d4c`-də hamı 41–48 bal alıb. **2–4-cü tur birlikdə (9 tapşırıq):** skill199 76,2; **ours 75,9**; plain 74,0. Tapşırıq üzrə `skill199`-a qarşı 3 qalib, 5 məğlub, 1 bərabər; `plain`-ə qarşı 5/3/1. Yəni DRACO balında birinci deyilik və "2 qat" ödənmir.
+
+**Rəqəm dəqiqliyi (`614a5d4c`, `d1a4c3ea`; hüquq tapşırığında rəqəm azdır):**
+
+| Qol | Səhv + mənbəsiz | Təsdiqlənib | Açılmadı |
+|---|---|---|---|
+| hyper | **2,3%** (3/132) | 118 | 11 |
+| **ours** | 3,0% (6/198) | **190** | 2 |
+| skill199 | 5,4% (8/148) | 115 | 25 |
+| plain | 7,5% (11/146) | 119 | 16 |
+
+"2 qat dəqiq": `plain`-ə qarşı bəli; `skill199` (2,7% lazım idi) və `hyper`-ə qarşı xeyr. Bizim 6 halın 2-si sualda verilmiş faktdır, 4-ü bir cədvəldən eyni səhvdir: "müştərilər adından" sütunu şirkətin ümumi göstəricisi kimi yazılıb. 2 və 3-cü turda pay 8,0% idi, amma tapşırıqlar başqadır, ona görə azalmanın nə qədəri versiyadandır, bilinmir.
+
+## 2026-12-29, v0.17.0: plan, sintez və beyin fırtınası addımları, inkişaf sınağı
+
+Müstəqil nəticə deyil: iki tapşırıq əvvəldən məlum idi, hərəsi bir sessiya (6,52 və 9,25 USD).
+
+**DRACO balı, iki hakim:** `e179559d` 71,8 → 75,8 və 75,8; `faeeb64e` 76,6 → 76,6 və 73,5. Aydın artım yoxdur.
+
+**Üç bacarıq (istifadəçinin hədəfi), kor müqayisə, hər tapşırıqda 5 cavab və 2 hakim, 0–10:**
+
+| | Toplama | Sintez | Beyin fırtınası |
+|---|---|---|---|
+| **0.17.0** | **8,75** | 7,75 | **9,0** |
+| 0.15.0 | 8,25 | 7,5 | 8,0 |
+| skill199 | 7,5 | **8,0** | 6,75 |
+| plain | 6,25 | 6,25 | 6,0 |
+| deerflow (1 tapşırıq) | 7,0 | 8,0 | 6,5 |
+| hyper (1 tapşırıq) | 6,0 | 6,5 | 6,0 |
+
+Sintezdə birinci deyilik: `faeeb64e`-də hər iki hakim 199-bio-nu üstün tutub (9-a 7). Səbəb: Montana təlimatındakı "Do not use ... battery packs" cümləsi toplayanın ekranına çıxıb, amma yazılmayıb, hesabat isə batareya tövsiyə edib; tövsiyə olunan model ilə xərci verilən model də fərqlidir. 0.17.1-də `evidence.py against` tövsiyəni oxunmuş sənədlərdəki qadağalarla tutuşdurur; həmin sessiyanın səhifələrində bu cümləni tapır. Meyarları biz yazmışıq və onlar yeni addımlarla eyni məqsədə baxır.
+
+## 2026-12-29, v0.16.0: inkişaf sınağı fayda göstərmədi; "2 qat" balda demək olar əlçatmazdır
+
+**Sınaq (müstəqil nəticə deyil, tapşırıq əvvəldən məlum idi).** `e179559d`, bir sessiya, 6,50 USD, 21,5 dəqiqə: 0.15.0-da 71,8, 0.16.0-da **71,8** (iki kor hakim, hər ikisi 71,8; meyar üzrə razılaşma 50/52). Üç meyar düzəlib (innovasiya mövzuları, birbaşa üst-üstə düşmə, pay aralığı), üçü itib (xərc faizi, risk növləri, riskə görə gəlirlilik). Kök səbəb və risk səviyyəsi haqqında yeni qaydalar yazılsa da, hesabatda onlara əməl olunmayıb. Yəni 0.16.0-ın 0.15.0-dan yaxşı olduğu göstərilməyib.
+
+**Tavan.** 2 və 3-cü turun 6 tapşırığında bütün üsulların (STORM-suz) hər meyar üzrə ən yaxşı nəticəsini birləşdirən xəyali cavab orta hesabla **89,1** bal alır. `skill199`-dan "2 qat yaxşı" olmaq üçün 89,3 lazımdır (`plain` üçün 88,7, `deerflow` üçün 86,7). Bizim bal 79,5-dir. Deməli, ən güclü rəqibə qarşı bu hədəf bütün üsulların birləşmiş nəticəsindən də yuxarıdır. Bu, riyazi qadağa deyil, amma praktik tavandır.
+
+**İkinci sınaq (`wording` yoxlaması ilə, `e1f2c310`, tapşırıq əvvəldən məlum idi):** 69,9 → 78,8, bir hakim, bir sessiya, 8,61 USD. Bir işin öz səpələnməsi ölçülməyib, ona görə yalnız istiqamətdir. Rəqəm dəqiqliyi bu sınaqda ölçülməyib.
+
+**Pis rəqəmlər haradan gəlir (2 və 3-cü tur, `ours`, 31 hal).** 8-i hesabatın özü haqqında cümlədir, 6-sı sualda verilmiş faktdır, 4-ü canlı bilet qiymətidir, qalanları əsl səhvdir. Hesabatın özü haqqında cümlələr və hüquq tapşırığının linksiz faktları bütün qollarda eyni qayda ilə çıxarılsa: ours 4,5%, skill199 7,3%, plain 18,3%, deerflow 23,0% (nəticələrdən sonra hesablanıb, hökm deyil). Bəzi səhvlər fakt düz toplanandan sonra, mətn yazılanda yaranır. Yeni `wording` yoxlaması köhnə iki hesabatda 17 və 15 belə yer göstərib; bir qismi mübahisəlidir, səhv payını nə qədər azaltdığı hələ ölçülməyib.
+
+**Qərar.** 4-cü tur (hədd 75 USD) işlədilməyib: inkişaf sınağında artım yoxdur. Qayda `PROTOCOL.md`-də qalır, tapşırıqların meyarları oxunmayıb.
+
+## 2026-12-29, DRACO 3-cü (son) tur: 7 üsul, 3 yeni tapşırıq: yenə birinci, amma fərq 0,3 bal
+
+Qayda: `tests/eval/draco/PROTOCOL.md`, "3-cü tur" (sessiyalardan əvvəl). Plugin commit `5881fd0`. Sahələr 1-ci turda uduzduğumuz sahələrdir. 21 sessiyanın hamısı hesabat yazıb.
+
+| Qol | DRACO balı | Finance `e179559d` | Technology `e1f2c310` | Academic `43c7e377` | Xərc, USD |
+|---|---|---|---|---|---|
+| **ours** | **77,0** | 72 | 70 | 89 | 18,80 |
+| skill199 | 76,7 | 76 | 70 | 85 | 11,29 |
+| plain | 74,8 | 69 | 73 | 82 | 9,53 |
+| hyper (hyperresearch) | 73,9 | 67 | 70 | 85 | 17,15 |
+| deerflow | 68,4 | 67 | 54 | 85 | 11,11 |
+| gptr (GPT Researcher) | 65,6 | 67 | 66 | 64 | 12,46 |
+| ~~storm (STORM)~~, sıralamadan çıxarılıb | (27,9) | (37) | (0) | (47) | 11,28 |
+
+**2-ci və 3-cü tur birlikdə (6 tapşırıq, 6 sahə):** ours 79,5; skill199 78,5; plain 77,5; deerflow 73,3. Tapşırıq üzrə qalib/məğlub: `plain`-ə qarşı 4/2, `skill199`-a qarşı 3/2 (biri bərabər), `deerflow`-a qarşı 6/0.
+
+**Hökm.** Əvvəlcədən yazılmış qayda ilə "hamısından yaxşı": bəli, orta bal hər rəqibdən yüksəkdir. Amma `skill199` (1,0 bal) və `plain` (2,0 bal) ilə fərq təsadüfdən seçilmir. "2 qat yaxşı" (itirilən balın yarısı) heç bir etibarlı rəqibə qarşı ödənmir. Hakim razılaşması 265/269.
+
+**Rəqəm dəqiqliyi (`e179559d`, `e1f2c310`).** 1060 mənbəli rəqəm göstərilən səhifə ilə tutuşdurulub, 54-ü mənbəsizdir, 771 hesablama yenidən aparılıb. Siyahı: `tests/eval/draco/round3-2026-12-29/figures.jsonl`.
+
+| Qol | Səhv + mənbəsiz | Təsdiqlənib | Açılmadı | 2+3-cü tur birlikdə (4 tapşırıq) |
+|---|---|---|---|---|
+| hyper | **0,7%** (1/135) | 103 | 31 | yoxdur |
+| **ours** | 6,8% (16/237) | **216** | 5 | **8,0%**, 351 təsdiq |
+| skill199 | 7,6% (17/224) | 193 | 14 | 9,5%, 278 təsdiq |
+| gptr | 15,2% (21/138) | 117 | 0 | yoxdur |
+| plain | 17,1% (32/187) | 146 | 9 | 20,8%, 194 təsdiq |
+| deerflow | 24,9% (48/193) | 124 | 21 | 24,6%, 173 təsdiq |
+
+- **Dəqiqlikdə birinci deyilik:** hyperresearch-in səhv payı bizimkindən xeyli azdır. Onun rəqəmlərinin 23%-i açılmayan səhifələrə istinad edir, təsdiqlənmiş rəqəm sayı isə bizdən iki dəfə azdır.
+- **"2 qat dəqiq" qaydası** `plain`, `deerflow` və `gptr`-a qarşı ödənir; `skill199` və `hyper`-ə qarşı ödənmir. İki tur birlikdə nəticə eynidir (`plain` və `deerflow`: bəli, `skill199`: xeyr).
+- **Mübahisəli hallar (əsas cədvələ daxil edilməyib):** bizim 16 haldan 8-i hesabatın özü haqqında cümlədir ("134 faktdan 57-si..."), 4-ü server GPU-suna "desktop GPU" deməkdir. `deerflow`-un 20 halı master fondun payını "via" qeydi ilə ana fonda yazmaqdır. Hamısı bağışlansa: ours 1,7%, deerflow 14,5%, qalanları dəyişmir. Bu variant nəticələri gördükdən sonra hesablanıb, ona görə hökm deyil. `skill199`-un 17 halından 15-i səhv ünvana istinaddır, rəqəmin özü yanlış olmaya bilər.
+- Hesablama səhvi: ours 1, plain 1, hyper 2, deerflow 3, skill199 0, gptr 0. Girişi verilmədiyi üçün yoxlanmayan: 309.
+
+**Əlavə üç rəqib haqqında:** hyperresearch üç sualda da qısa (`light`) axınla işlədi (10–16 dəqiqə, bir iş ~5,7 USD). **Düzəliş:** əvvəl "özü seçdi" yazmışdıq; öz qeydlərinə görə `e1f2c310` və `43c7e377`-də səbəb bizim 15 USD həddimizdir (adi halda `full` seçərdi), yalnız `e179559d`-də sualın özü. Yəni müqayisə onun tam gücünü göstərmir; gizlədici brauzer söndürülüb. GPT Researcher və STORM `bridge.py` ilə işləyib. **STORM-un balı etibarlı deyil:** bölmələr birləşdiriləndə istinad nömrələri mənbə siyahısı ilə uyğunluğunu itirib (`e179559d`-də onluq kəsrli 32 cümlədən yalnız 4-ü göstərilən mənbədə tapılır, halbuki modelin öz bölmələrində 28/28 düzdür). Səbəbin STORM-un kodu, yoxsa bizim qoşulma mühiti olduğu müəyyən edilmədi. Bundan başqa, o, əvvəlki nəsil modellə işləyib və Vikipediya üslublu məqalə yazır, tapşırığın sualına birbaşa cavab vermir: bu, onun təyinatına uyğun olmayan sınaqdır.
+
+## 2026-12-29, DRACO 2-ci tur (toxunulmamış 3 tapşırıq): "hamısından yaxşı" HƏ (kiçik fərqlə), "2 qat" YOX
+
+Qayda: `tests/eval/draco/PROTOCOL.md`, "2-ci tur" (sessiyalardan əvvəl). Dondurulmuş commit `8490184`. Xərc 42,93 USD, 12 sessiyanın hamısı tamamlanıb, heç biri həddə çatmayıb, benchmarkın özünü açan olmayıb.
+
+| Qol | DRACO balı | itirilən | General `939cd89c` | Law `8e99d8d2` | Shopping `faeeb64e` | Xərc, USD |
+|---|---|---|---|---|---|---|
+| **ours** | **82,1** | 17,9 | 86 | 84 | 77 | 19,60 |
+| skill199 | 80,3 | 19,7 | 90 | 81 | 70 | 9,64 |
+| plain | 80,1 | 19,9 | 83 | 90 | 67 | 6,57 |
+| deerflow | 78,3 | 21,7 | 82 | 79 | 74 | 7,12 |
+
+**Hökm 1.** Qayda ilə "hamısından yaxşı": ortalama ən yüksəkdir. Amma fərq 1,8–3,8 baldır, 3 tapşırıqdan yalnız birində birinciyik və bir paketi ikinci hakim 4,6 bal fərqlə qiymətləndirdi: bu, statistik sübut deyil. "2 qat yaxşı" heç bir rəqibə qarşı ödənmir (itirilən bal yarıya enməlidir). Hakim razılaşması 116/118.
+
+**Hökm 2 (rəqəm dəqiqliyi, `939cd89c` və `8e99d8d2`):**
+
+| Qol | təsdiq | səhv | mənbəsiz | açılmadı | pay (qayda ilə) | pay, sualın öz faktları çıxılanda |
+|---|---|---|---|---|---|---|
+| **ours** | **135** | 9 | 6 | 2 | **9,9%** | **6,2%** |
+| skill199 | 85 | 5 | 9 | 2 | 13,9% | 6,5% |
+| deerflow | 49 | 7 | 13 | 14 | 24,1% | 18,2% |
+| plain | 48 | 5 | 17 | 3 | 30,1% | 22,7% |
+
+- **"2 qat dəqiq" adi Claude-a və DeerFlow metoduna qarşı ödənir**: pay onların yarısından azdır, təsdiqlənmiş rəqəm isə çoxdur (Fisher p = 0,0002 və 0,007). `skill199`-a qarşı ödənmir.
+- Hüquq tapşırığındakı "mənbəsiz" rəqəmlərin biri istisna hamısı sualın öz şərtləridir (tarix, say); son sütun onları bütün qollardan eyni qayda ilə çıxarır. Bu sütun nəticələr göründükdən sonra əlavə olunub.
+- Bizim 9 səhvin ən azı 3-ü canlı bilet qiymətidir: toplama anında saxlanmış səhifə nüsxəsində həmin rəqəmlər var. Cədvəl dəyişdirilməyib. Qalanları əsasən dəqiqləşdirmənin itməsidir (hansı ay, hansı istiqamət, aralığın bir ucu).
+- 327 hesablamadan 2-si yanlışdır (1 `plain`, 1 `deerflow`).
+
+**Xərc.** Bizim sessiya orta hesabla 6,53 USD, `plain` 2,19: təxminən 3 qat. Vaxt 9–16 dəqiqə.
+
+**1-ci turdan sonra nə dəyişmişdi:** ana mənbələrin bütöv oxunması, mütəxəssis bəndləri, kənarda qalan faktların tam siyahısı, `reviewer` agenti, təməl faktlar. Tanış iki tapşırıqda (müstəqil deyil, 10,93 USD) bal 64→72 və 43→62 olmuşdu.
+
+**Ümumi məhdudiyyət.** İki turda cəmi 6 tapşırıq, hər qolda bir sessiya; hakim yarışanlarla eyni ailədən modeldir. 1-ci tur (köhnə versiya) ilə 2-ci tur birləşdirilmir.
+
+## 2026-12-29, v0.15.0: DRACO üzrə müstəqil müqayisə: "2 qat yaxşı" YOX, "yaxşı" da YOX
+
+Qayda: `tests/eval/draco/PROTOCOL.md` (sessiyalardan əvvəl). 3 tapşırıq × 4 qol, dondurulmuş commit `484978c`. Xərc 37,76 USD + yoxlama sessiyası 3,96 = 41,72 USD (hədd 52). Heç bir sessiya həddə çatmayıb, heç biri benchmarkın özünü açmayıb.
+
+| Qol | DRACO balı | itirilən bal | Finance `2aac5ef3` | Technology `ebac60ea` | Academic `e3734e91` | Xərc, USD |
+|---|---|---|---|---|---|---|
+| plain | **68,3** | 31,7 | 74 | 45 | 86 | 7,40 |
+| deerflow | 63,3 | 36,7 | 62 | 39 | 89 | 7,95 |
+| skill199 | 62,7 | 37,3 | 72 | 33 | 84 | 7,70 |
+| **ours** | **62,2** | 37,8 | 64 | 43 | 80 | 14,72 |
+
+**1-ci hökm (DRACO): "yaxşı deyil".** Orta balımız ən aşağıdır, xərcimiz təxminən 2 qatdır. Alt üç qol praktik olaraq bərabərdir; 3 tapşırıqla sıra təsadüf də ola bilər. Məşhur metodların heç biri əlavəsiz Claude-u keçmədi. Hakim razılaşması: təkrar qiymətləndirilən 4 paketdə 172/173 hökm eyni.
+
+**2-ci hökm (rəqəm dəqiqliyi, iki tapşırıq):**
+
+| Qol | təsdiq | səhv | mənbəsiz | açılmadı | (səhv + mənbəsiz) payı |
+|---|---|---|---|---|---|
+| **ours** | 141 | 1 | 0 | 1 | **0,7%** |
+| plain | 156 | 2 | 1 | 11 | 1,8% |
+| skill199 | 221 | 2 | 4 | 31 | 2,3% |
+| deerflow | 130 | 2 | 4 | 17 | 3,9% |
+
+Pay hər üç rəqibin yarısından azdır, amma qaydanın ikinci şərti (təsdiqlənmiş rəqəm sayı az olmasın) yalnız DeerFlow-a qarşı ödənir. Yəni qayda ilə "2 qat dəqiq" yalnız DeerFlow metoduna qarşı yazıla bilər. Hadisələr çox azdır (1-ə qarşı 3–6), fərq statistik əhəmiyyətli deyil (Fisher p = 0,12–0,63). Mübahisəli 4 etiket (mənbədəki məbləğlərdən düz hesablanan faizlər) `plain`-in xeyrinə dəyişdirilib, çünki başqa yoxlayanlar eyni halı təsdiq sayıb. SEC saytı 403 verdi; həmin sənədlər şirkətin saytındakı eyni nömrəli PDF-lərdə və press-relizlərdə yoxlanıb. 226 hesablamada səhv tapılmadı.
+
+**Niyə uduzduq.** Çatışmayan faktların çoxu plugin-in **açdığı səhifələrdə var idi**, sübut faylına düşməmişdi: agent səhifəni bütöv oxumur, yalnız axtardığı sözün ətrafına baxırdı (`--grep`). Qalanı: mexanizmin izahsız qalması, bir yerdə üçüncü tərəf xülasəsinə söykənmə (−25 bal), yekun cavabın hesabatı təkrarlaması.
+
+**Düzəlişin pulsuz sınağı.** Ayrı agent yeni təlimatla `ebac60ea`-nın iki bölməsini (AB sistemi, FIDO) yenidən topladı: hesabatda çatışmayan 11 faktdan 7-si sübut faylına düşdü. Onların 4-ü əvvəlki sessiyada da tapılmış, amma hesabata yazılmamışdı; ona görə `render` indi kənarda qalan faktların tam siyahısını verir. Bu, inkişaf tapşırığıdır, müstəqil sübut deyil.
+
+**Nə etdik (real sessiyada sınanmayıb):** `collector` ana mənbələri bütöv oxuyur, plan mütəxəssisin gözlədiyi bəndlərdən qurulur, hesabatdan izah tələb olunur. Bu üç tapşırıq artıq inkişaf materialıdır və bir də test kimi işlənməyəcək. Toxunulmamış qalanlar: `939cd89c`, `8e99d8d2`, `faeeb64e`.
+
+## 2026-12-28, v0.15.0: yeni yüngül nüvə (hələ real sessiyada müqayisə olunmayıb)
+
+**Nə dəyişdi.** Standart yol `research` skill-idir: `collector` agentləri faktı tapan kimi `evidence.py verify` ilə mənbədə yoxlayır, `checker` agenti sitatın həmin iddia haqqında olduğuna baxır, `evidence.py render` linkləri özü yazır. Heç bir fakt silinmir. Köhnə ağır yol (`research-method`) yalnız audit istəyəndə işləyir. Metodun yüklənən mətni təxminən 41 KB-dan 6 KB-a endi (agentlərin öz təlimatı ayrıdır).
+
+**Haradan götürülüb.** Altı məşhur açıq layihənin kodu oxunub (mətn köçürülməyib): DeerFlow (hansı data lazımdır planı, kifayət edəndə dayanmaq), STORM (fərqli baxışlardan suallar), hyperresearch (cümlə-istinad cütlərinin əvvəl skriptlə, sonra modellə yoxlanması, yalnız nöqtəvi düzəliş), GPT Researcher (hər iddianın yanında link), Deep-Research-skills (obyekt × göstərici cədvəli), claude-deep-research-skill (ayrıca sübut faylı).
+
+**Pulsuz yoxlamalar:**
+- Uduzan Qazaxıstan sessiyasının mənbəli və sitatlı 127 faktı yeni yoxlayıcıdan keçirildi: 127/127 təsdiqləndi, saxlanmış səhifələrlə 14 saniyə. Köhnə yoxlayıcı həmin sessiyanı 11 problemlə rədd etmişdi.
+- Quru sınaq (Özbəkistan sementi, ayrıca agent, plugin sessiyası deyil): 50 fakt. Agent yanlış təsdiqlər tapdı: miqyas (mln/mlrd), il, iddiada gizlənən rəqəm, başqa ölkənin rəqəmi. Hamısı düzəldilib, `tests/test_evidence.py`-dədir.
+- `checker`: 127 faktın 10-u qəsdən korlandı, müstəqil agent 10/10 tapdı, yanlış həyəcan 0; bundan başqa bir həqiqi dövr səhvi də tapdı. Korlamaları mən seçmişəm, real səhvlər daha incə ola bilər.
+
+**Yoxlanmayıb:** real plugin sessiyası, rəqiblərlə müqayisə. Qaydası əvvəlcədən yazılıb: `tests/eval/draco/PROTOCOL.md`.
+
+## 2026-12-28: tam hesabat müqayisəsi, Qazaxıstan aptek bazarı (v0.14.0): plugin "yaxşı deyil"
+
+Qayda sessiyalardan əvvəl yazılıb: `tests/eval/full-report-protocol.md`. Hər qolda bir sessiya, cəmi 22,30 USD.
+
+| | plugin | plain | prompt |
+|---|---|---|---|
+| Xərc, USD | 16,79 | 2,76 | 2,75 |
+| Vaxt, dəqiqə | 66 | 7 | 8 |
+| Mənbədən götürülmüş rəqəm | 83 | 125 | 200 |
+| təsdiq | 65 | 117 | 196 |
+| səhv | 3 | 4 | 4 |
+| mənbəsiz | 15 | 0 | 0 |
+| açılmadı | 0 | 4 | 0 |
+| **(səhv + mənbəsiz) payı** | **21,7%** | **3,2%** | **2,0%** |
+| Öz hesablaması: düz / yoxlanmaz / yanlış | 26 / 8 / 0 | 40 / 0 / 0 | 27 / 0 / 0 |
+
+**Hökm (qayda üzrə): "yaxşı deyil".** Hər iki şərt pozulub: pay hər iki qoldan yüksəkdir, təsdiqlənmiş rəqəm hər ikisindən azdır. Plugin üçün ən sərfəli oxunuşda da (3 "səhv" bağışlanır, adı çəkilən mənbə link sayılır) pay 10/83 = 12,0% olur, nəticə dəyişmir.
+
+**Necə ölçülüb.** Rəqəmləri üç ayrı agent eyni təlimatla çıxarıb. Sonra hamısı təsadüfi nömrə ilə qarışdırılıb, mənbə üzrə bölünüb və hansı hesabatdan gəldiyi yoxlayana deyilməyib. Çıxarma və yoxlama təlimatı mətnlər göründükdən sonra, etiketlərdən əvvəl yazılıb. Etiketləri model verib, insan yox; bir hissəsinə və mübahisəlilərə özüm baxdım (qolları bilərək).
+
+**Etiketlərin mübahisəli yerləri (cədvəl dəyişdirilməyib):**
+- prompt: 3 "səhv" EY sorğusudur. Rəqəmlər (69%, 79%, 92%) hesabatın adını çəkdiyi PDF-də var, link isə press-relizə gedir. Əsl səhv 1-dir (sövdələşmənin ili).
+- plain: 26,7% düzgün cəmdir; Rauza-ADE-nin 2002-ci ili cədvəlin ümumi mənbəyində var. Əmək haqqı aralığı səhvdir. Əhalinin 1 iyul rəqəmi göstərilən səhifədə yoxdur.
+- plugin: 2 "səhv" "Eyni dövr üçün" ifadəsinin qeyri-müəyyənliyidir, 1-i qanunda aylıq göstərici ilə yazılmış həddin tengeyə çevrilməsidir. Yəni plugin-də uydurma rəqəm tapılmadı.
+- pharmnews.kz və pharmreviews.kz birbaşa yükləmədə açılmadı, oxu aləti ilə açıldı; həmin rəqəmlər alətin köçürməsi ilə tutuşdurulub.
+
+**Plugin niyə uduzdu:**
+1. **Link itir.** 15 linksiz rəqəmin çoxunun mənbəyi `findings.json`-da var (77%, 55%, 330 aptek, +2%, +13 aptek və s.), amma render olunmuş mətndə link və ya nömrə yazılmır. Verifier bunu tutmur.
+2. **Yoxlama düz faktları silir.** `quality.md`-yə görə "yoxlamadan keçmədi" deyə çıxarılan faktların bir hissəsi (Alfamed 0,94% və 67 aptek, Farm Kazına 0,79% və 37 aptek, şəbəkələrin 76,3% payı, səbətdə dərmanın 76,7% payı) mənbədə düzdür və o biri qolların hesabatlarında təsdiqlənib.
+3. **Öz yoxlamasından keçmədi** (11 problem) və bunu istifadəçiyə açıq yazdı.
+4. **Oxunuş:** hipotez və yanaşma cədvəllərində daxili ingiliscə sözlər və finding ID-ləri, 40-dan çox "partial" sətri oxucuya göstərilib.
+
+**Qaydanın ölçmədiyi, plugin-in xeyrinə olan:** yalnız o, xarici şəxslərin lisenziya hüququnu qanun mətnindən oxudu və əvvəlki xarici aptek girişini (Pavlodar pilotu) tapdı. O biri iki hesabat bu suallara cavab tapmadığını yazıb.
+
+**Məhdudiyyət:** bir mövzu, hər qolda bir sessiya. İstiqamətdir, sübut deyil. Rəqəm sayı uzun sübut cədvəlini mükafatlandırır, tövsiyənin keyfiyyəti ölçülməyib.
+
+## 2026-12-28: plugin, adi Claude və "mənbə göstər" tapşırığı, 6 qısa sual (v0.14.0)
+
+**Nəticə: bərabərlik. Qısa sualda pluginin üstünlüyü görünmədi, xərci isə 1,8 dəfə çoxdur.** 18 sessiya, 6,38 USD (hədd 7). Suallar nəticələrdən əvvəl seçilib; plugin nüsxəsində `tests/` yoxdur, heç bir sessiya cavab açarını açmayıb.
+
+| Qol | Düzgün (4 sual) | Tələni rədd etdi (2 sual) | Cəmi USD | Orta dəq. |
+|---|---|---|---|---|
+| plugin | 4 | 2 | 2,82 | 0,7 |
+| plain | 4 | 2 | 1,57 | 0,7 |
+| prompt | 4 | 2 | 1,99 | 1,0 |
+
+Suallar: `ge_cpi`, `ge_coffee`, `kz_unemployment_2025`, `de_conflict_cpi_hicp_2025`, `ge_influencer_tax_false_premise`, `id_trap_boba_market_size`. Fərqli nəticəli sual 0-dır, p = 1: bu ölçü heç bir qolun üstünlüyünü və ya bərabərliyini sübut etmir. Altı tələ cavabını alət qərarsız saydı, onları qolu bilərək bir nəfər (agent) oxudu.
+
+- **Mənbə keyfiyyəti qarışıqdır:** qəhvədə plugin və prompt Geostat-ın öz cədvəlini oxudu, plain isə mətbuata söykəndi (və bunu yazdı). Oktyabr inflyasiyasında əksinə: plain və prompt Geostat PDF-ini göstərdi, plugin xəbər saytını. Plain iki tələ cavabında yaddaşdan rəqəm götürdü (açıq yazıb), plugin götürmədi.
+- **Xərcin səbəbi:** plugin hər sualda `research-method` mətnini (41 KB) yükləyir. Ən sadə sualda (`kz_unemployment_2025`) keşə yazma 7,3 min tokendən 28,9 minə, xərc 0,09-dan 0,27 USD-ə qalxır.
+- **Qısa yol real sessiyada işləyir:** 6 sualın heç birində questioner və ya başqa subagent çağırılmadı.
+- **Ölçülməyib:** tam hesabat. `verify_report.py`, fact-checker və critic bu suallarda işləmir, pluginin əsas iddiası da oradadır.
+
 ## 2026-12-28, v0.14.0: müqayisə aləti, bloklamayan siqnallar, arXiv
 
 **Ölçülməyib:** bu versiya ilə heç bir real (pullu) sessiya işlədilməyib. Pluginin adi Claude-dan yaxşı olub-olmadığı hələ məlum deyil; indi bunu ölçən alət var, ölçmənin özü yoxdur.

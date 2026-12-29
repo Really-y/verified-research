@@ -1,11 +1,11 @@
 ---
 name: marketing-research
-description: Use for marketing research - audience and segments, positioning, competitor messaging and advertising, channel choice, search demand and keywords, content and social benchmarks, ad cost benchmarks, pricing perception, or planning a campaign or go-to-market for a product in any country. Always used together with research-method.
+description: Use for marketing research - audience and segments, positioning, competitor messaging and advertising, channel choice, search demand and keywords, content and social benchmarks, ad cost benchmarks, pricing perception, or planning a campaign or go-to-market for a product in any country. Used together with research, which holds the fact and citation rules.
 ---
 
 # Marketinq araşdırması
 
-> **Əvvəlcə `research-method`.** Tapıntı formatı, sitat qaydası və yoxlama oradadır. O yüklənməyibsə, indi çağır.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Marketinq araşdırmasında rəqəmlərin çoxu **təxmini alətlərdən** gəlir (trafik, axtarış həcmi, reklam xərci). Qayda: alətin rəqəmini ölçülmüş fakt kimi yazma; mənbə səviyyəsini və ölçmə üsulunu göstər.
 

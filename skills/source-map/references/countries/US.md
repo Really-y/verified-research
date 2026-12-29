@@ -1,6 +1,6 @@
 # Amerika Birləşmiş Ştatları (US)
 
-Yoxlanılıb: 2026-11-26, `verified-research/0.5` User-Agent-i ilə. Bir neçə federal sayt avtomatik sorğulara 403 qaytarır; onlar üçün işləyən API və ya güzgü mənbə göstərilib.
+Yoxlanılıb: 2026-11-26, `deepsearch-harness/0.5` User-Agent-i ilə. Bir neçə federal sayt avtomatik sorğulara 403 qaytarır; onlar üçün işləyən API və ya güzgü mənbə göstərilib.
 
 | Qurum | URL | Hansı data | Səviyyə | Status |
 |---|---|---|---|---|

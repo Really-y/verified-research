@@ -1,11 +1,11 @@
 ---
 name: research-types
-description: Use at the start of every research task to classify it (market, business, target markets, company or financial, academic literature, legal or regulatory, technical or product, policy or socioeconomic, due diligence, or a mix) and pick the matching coverage checklist, evidence standard, analysis method and specialist subagents. Always used together with research-method.
+description: Audit-grade runs only (loaded by research-method, not needed for a normal research run). Use at the start of every research task to classify it (market, business, target markets, company or financial, academic literature, legal or regulatory, technical or product, policy or socioeconomic, due diligence, or a mix) and pick the matching coverage checklist, evidence standard, analysis method and specialist subagents. Used together with research-method.
 ---
 
 # Araşdırma növləri
 
-> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `verified-research:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
+> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `deepsearch-harness:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
 
 ## 1. Növü müəyyən et
 Sualı aşağıdakı növlərdən birinə və ya bir neçəsinə aid et. Qarışıq sualda (məsələn, "Gürcüstanda su bazarı nə qədərdir və hansı icazələr lazımdır?") **hər iki növü** götür: `"type": ["market", "legal"]`. Skript bütün növlərin bölmələrini birlikdə tələb edir.

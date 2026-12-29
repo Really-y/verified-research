@@ -1,11 +1,11 @@
 ---
 name: business-analysis
-description: Use for business analysis in any market - market sizing (TAM/SAM/SOM), competition, SWOT, PESTEL, Porter's five forces, unit economics, break-even, or evaluating a business idea. Always used together with research-method.
+description: Use for business analysis in any market - market sizing (TAM/SAM/SOM), competition, SWOT, PESTEL, Porter's five forces, unit economics, break-even, or evaluating a business idea. Used together with research, which holds the fact and citation rules.
 ---
 
 # Biznes təhlili
 
-> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `verified-research:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Çərçivələr: [references/frameworks.md](references/frameworks.md).
 

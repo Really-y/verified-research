@@ -186,7 +186,12 @@ exp "bazaya 3 sətir yazıldı" "$n" 3
 echo "--- vahid testləri (paralel; hər biri ayrıca proses və müvəqqəti qovluqdur)"
 unit() { mkdir -p "$W/u/$1"; (cd "$W/u/$1" && python3 "$ROOT/tests/$1.py" > "$W/u/$1.out" 2>&1; echo $? > "$W/u/$1.rc"); }
 export -f unit; export ROOT W
-printf '%s\n' test_numbers test_score test_triangulate test_snapshot test_render test_caveats test_signals test_merge test_critic_sign test_table_column test_field_digits test_prompt_router test_findings_kb test_fetch_loose test_guard test_fetch_injection test_xlsx test_fields test_fragments test_api_data test_paper_check test_wayback test_searxng test_rank test_country_sources test_reframe test_snowball test_brainstorm test_extract_claims test_search_log test_hook_debounce test_next_round test_europe_pmc test_own_year test_verdicts | xargs -P "$(nproc 2>/dev/null || echo 2)" -I{} bash -c 'unit {}'
+printf '%s\n' test_numbers test_score test_triangulate test_snapshot test_render test_caveats test_signals test_merge test_critic_sign test_table_column test_field_digits test_prompt_router test_findings_kb test_fetch_loose test_guard test_fetch_injection test_xlsx test_fields test_fragments test_api_data test_paper_check test_wayback test_searxng test_rank test_country_sources test_reframe test_snowball test_brainstorm test_extract_claims test_search_log test_hook_debounce test_next_round test_europe_pmc test_own_year test_verdicts test_evidence test_draco | xargs -P "$(nproc 2>/dev/null || echo 2)" -I{} bash -c 'unit {}'
+# canlı reyestrlərə (Crossref, DataCite, arXiv) çıxan test yalnız şəbəkə xətasında bir dəfə təkrarlanır; ikinci xəta uğursuzluqdur
+f="$W/u/test_paper_check"
+if [ -f "$f.rc" ] && [ "$(cat "$f.rc")" != 0 ] && grep -q "şəbəkə xətası" "$f.out"; then
+  echo "TƏKRAR  test_paper_check (şəbəkə xətası)"; python3 "$ROOT/tests/test_paper_check.py" > "$f.out" 2>&1; echo $? > "$f.rc"
+fi
 for f in "$W"/u/*.out; do cat "$f"; [ "$(cat "${f%.out}.rc")" = 0 ] || { echo "UĞURSUZ $(basename "$f" .out)"; FAIL=1; }; done
 
 echo "--- PDF mənbə (DSK-nın 2023 press-relizinin real mətni)"
@@ -535,7 +540,7 @@ fcw() { echo "{\"tool_name\":\"Write\",$1\"tool_input\":{\"file_path\":\"$FC\"}}
 exp "əsas agent factcheck.json yazır: qəbz silinir" "$(fcw "")" 2
 [ ! -f "$W/reports/.azmap.factcheck.json.receipt" ] && echo "KEÇDİ   qəbz silindi" || { echo "UĞURSUZ qəbz qaldı"; FAIL=1; }
 check azmap 1 "FACT-CHECKER-DƏN DEYİL"
-exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"verified-research:fact-checker",')" 0
+exp "fact-checker subagenti yazır: qəbz yaranır" "$(fcw '"agent_type":"deepsearch-harness:fact-checker",')" 0
 check azmap 0 "YOXLAMA KEÇDİ"
 echo "--- token rejimi məcburidir"
 grep -q "verified-research: test " reports/azmap.quality.md && echo "KEÇDİ   sınaq rejimi nəticəsi 'ok' deyil" || { echo "UĞURSUZ sınaq rejimi markeri"; FAIL=1; }

@@ -347,7 +347,7 @@ def main():
     if not kind:
         return 0
     # Exit 0 + JSON: Claude Code-un strukturlaşdırılmış PreToolUse qərarı (exit 2 olsa stdout oxunmur).
-    reason = "verified-research qoruyucusu: " + DENY_REASONS[kind] + " (Söndürmək: VERIFIED_RESEARCH_GUARD=off)"
+    reason = "deepsearch-harness qoruyucusu: " + DENY_REASONS[kind] + " (Söndürmək: VERIFIED_RESEARCH_GUARD=off)"
     out = json.loads(json.dumps(OUTPUT_JSON))
     out["hookSpecificOutput"]["permissionDecisionReason"] = reason
     print(json.dumps(out, ensure_ascii=False))

@@ -1,0 +1,588 @@
+#!/usr/bin/env python3
+"""Sübut dəftəri: fakt tapılan anda mənbədə yoxlanır, hesabatda isə linki avtomatik yazılır. Heç nə silinmir, yalnız işarələnir.
+
+  evidence.py verify research/<ad>/ev/<bölmə>.json     # araşdıran yazdığı siyahını yoxlayır, id verir, problemləri göstərir
+  evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
+  evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
+  evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
+  evidence.py against research/<ad> "battery" "UPS"    # tövsiyə etdiyin şey oxunmuş sənədlərdə qadağan və ya şərtlidirmi
+  evidence.py wording research/<ad>                    # wording.json: hesabatın sətri + faktları; checker cümlənin faktı təhrif etdiyini tapır
+  evidence.py render research/<ad>/report.src.md [--lang az|en|ru|tr]   # report.md + evidence.md
+
+ev/<bölmə>.json: [{"claim": "...", "value": "983,1", "unit": "mlrd tenge", "period": "2025", "url": "...", "quote": "mənbədən hərfi",
+                   "source": "Proxima / BCCI"}, ...]
+Hesablama:       {"kind": "calc", "claim": "...", "value": "191", "unit": "mln tenge", "formula": "bazar1 * pay2 / 100 / say3 * 1000"}
+report.src.md-də istinad: [[bazar1]] və ya [[bazar1, pay2]]. Öz fərziyyən olan rəqəm: [[own]].
+Ayrıca sətirdə {{sources}} və {{check}} yazılmayıbsa, sona özü əlavə olunur.
+"""
+import argparse
+import hashlib
+import json
+import re
+import sys
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
+
+sys.path.insert(0, str(Path(__file__).resolve().parent))
+import verify_report as V  # noqa: E402
+
+REF_RE = re.compile(r"\[\[([^\[\]]+)\]\](?!\()")
+GOOD = ("ok", "calc_ok")
+# shortcut: ünvana görə təxmin; adi domendəki bloq tutulmur, siyahı lazım olanda genişlənir
+WEAK_RE = re.compile(r"(?i)//(?:[^/]*\.)?(?:wikipedia\.org|reddit\.com|quora\.com|medium\.com|substack\.com|(?:forums?|community|discuss|blogs?)\.[^/]+)(?:/|$)|//[^/]+/(?:forums?|blogs?)/")
+FIELDS = ("claim", "value", "unit", "period", "url", "quote")
+SCALE = {"min": 1e3, "milyon": 1e6, "milyard": 1e9, "yuzmilyard": 1e11, "trilyon": 1e12, "kvadrilyon": 1e15}
+YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
+LABELS = {
+    "az": ("Mənbələr", "Yoxlama", "hesab", "istinad edilən {n} faktdan {ok}-i mənbə səhifəsində sözbəsöz tapıldı, {calc}-i hesablamadır (düsturları evidence.md-də), "
+           "{bad}-i avtomatik təsdiqlənmədi (° işarəli). Hər faktın sitatı: evidence.md"),
+    "en": ("Sources", "Check", "calc", "of {n} cited facts, {ok} were found word for word on the source page, {calc} are calculations (formulas in evidence.md), "
+           "{bad} could not be confirmed automatically (marked °). Quote for every fact: evidence.md"),
+    "ru": ("Источники", "Проверка", "расчёт", "из {n} приведённых фактов {ok} найдены дословно на странице источника, {calc} — расчёты (формулы в evidence.md), "
+           "{bad} не подтверждены автоматически (знак °). Цитата для каждого факта: evidence.md"),
+    "tr": ("Kaynaklar", "Kontrol", "hesap", "atıf yapılan {n} bilgiden {ok} tanesi kaynak sayfada kelimesi kelimesine bulundu, {calc} tanesi hesaplamadır (formüller evidence.md'de), "
+           "{bad} tanesi otomatik doğrulanamadı (° işaretli). Her bilginin alıntısı: evidence.md"),
+}
+
+
+def load(path):
+    rows = json.loads(Path(path).read_text(encoding="utf-8"))
+    if not isinstance(rows, list) or not all(isinstance(r, dict) for r in rows):
+        raise ValueError("JSON siyahı olmalıdır: [{...}, ...]")
+    return rows
+
+
+def sig(r):
+    """Faktın qısa izi: checker-dən sonra düzəldilib-düzəldilmədiyini göstərir."""
+    return hashlib.sha1("\x1f".join(str(r.get(k) or "") for k in FIELDS + ("column",)).encode("utf-8")).hexdigest()[:8]
+
+
+def load_all(folder):
+    """Bütün bölmələrin sübutları: {id: sətir}. Yoxlanmamış (id-siz) sətir varsa, xəta."""
+    out = {}
+    for p in sorted((Path(folder) / "ev").glob("*.json")):
+        for r in load(p):
+            if not r.get("id"):
+                raise ValueError("%s: id yoxdur, əvvəlcə `evidence.py verify %s`" % (p.name, p))
+            if r["id"] in out:
+                raise ValueError("%s: %s id-si başqa faylda da var; bu faylda həmin sətrin id-sini sil və verify işlət" % (p.name, r["id"]))
+            out[r["id"]] = r
+    read = lambda n, d: json.loads((Path(folder) / n).read_text(encoding="utf-8")) if (Path(folder) / n).exists() else d
+    seen = {c["id"]: c for c in read("check.json", [])}
+    for i, why in read("doubt.json", {}).items():   # sətir sonra düzəldilibsə, köhnə şübhə ona aid deyil
+        if i in out and i in seen and sig(out[i]) == seen[i].get("sig"):
+            out[i].update(status="doubt", why=str(why))
+        elif i in out and i in seen and in_table(out[i]) and not out[i].get("column"):   # yalnız ifadəni dəyişmək cədvəl şübhəsini bağlamır
+            out[i].update(status="doubt", why="%s (sütun hələ yazılmayıb)" % why)
+    for r in out.values():
+        if r.get("kind") == "calc" and r["status"] == "calc_ok" and any(x["status"] != "ok" for x in leaves(r, out)):
+            r.update(status="calc_weak", why="girişlərdən biri təsdiqlənməyib")
+    return out
+
+
+def leaves(r, rows, seen=()):
+    """Hesablamanın söykəndiyi mənbəli faktlar."""
+    for x in dict.fromkeys(ID_RE.findall(str(r.get("formula") or ""))):
+        if x in rows and x not in seen:
+            yield from leaves(rows[x], rows, seen + (x,)) if rows[x].get("kind") == "calc" else [rows[x]]
+
+
+def to_num(value):
+    """'983,1' -> 983.1; '4 522' -> 4522.0; birmənalı olmayan '1,234' minlik sayılır."""
+    raw = V.raw_numbers(str(value))
+    if not raw:
+        return None
+    try:
+        return max(float(x) for x in V.canon(raw[0]))
+    except ValueError:
+        return None
+
+
+def close(shown, exact):
+    """Göstərilən ədəd dəqiq dəyərin yuvarlağıdırmı: son rəqəmin yarısı qədər və ya 1% fərq olar."""
+    a = to_num(shown)
+    if a is None or exact is None:
+        return False
+    s = V.norm_num(V.raw_numbers(str(shown))[0])
+    dec = len(s.split(".")[1]) if "." in s else 0
+    return abs(a - abs(exact)) <= max(0.5 * 10 ** -dec, abs(exact) * 0.01) + 1e-9   # "azalma 7,4%" = düsturun -7,4-ü
+
+
+def num_in(n, text):
+    """Ədəd mətndədirmi; '488 740' ilə '488,740' eyni sayılır (sitat artıq hərfi yoxlanıb)."""
+    return V.value_in(n, text) or any(V.canon(n) & V.canon(x) for x in V.raw_numbers(text))
+
+
+def scales(value, text):
+    """Dəyərin mətndəki yerlərində ondan sonra gələn miqyas sözləri ('24,1 млн' -> {'milyon'})."""
+    s = V.to_ascii(text)
+    return {V.scale_at(s, m.end()) for m in V.NUM_RE.finditer(s) if V.canon(m.group()) & V.canon(value)}
+
+
+def near(value, claim, text):
+    """Sitat tapılmayanda səhifədə dəyərin ən uyğun yeri: araşdıran sitatı buradan köçürür."""
+    text = re.sub(r"\s+", " ", text)
+    words = {w[:5] for w in re.findall(r"[^\W\d_]{4,}", claim.lower())}
+    best = None
+    for m in V.NUM_RE.finditer(V.to_ascii(text)):
+        if V.same_number(str(value), m.group()):
+            win = text[max(0, m.start() - 110):m.end() + 70]
+            score = sum(w in win.lower() for w in words)
+            if best is None or score > best[0]:
+                best = (score, win)
+    return best[1].strip() if best else ""
+
+
+def check_source(r, page):
+    status, text, note, raw = page
+    if status != 200 or note:
+        return "unreachable", "HTTP %s %s" % (status, note)
+    quote, value = str(r.get("quote") or ""), str(r.get("value") or "")
+    if not quote.strip():
+        return "quote_missing", "sitat yazılmayıb. Səhifədə: " + (near(value, str(r.get("claim")), text) or "dəyər tapılmadı")
+    if not (V.quote_in_text(quote, text) or V.quote_in_scripts(quote, raw)):
+        hint = near(value, str(r.get("claim")), text)
+        return "quote_missing", "sitat səhifədə hərfi yoxdur. " + ("Dəyərin yeri: …%s…" % hint if hint else "Dəyər də səhifədə tapılmadı")
+    nums = V.raw_numbers(value)
+    if not all(num_in(n, quote) for n in nums):   # "11,64%", "-17,6", "13,3–18,8": işarə və vahid müqayisəyə girmir
+        return "value_mismatch", "dəyər (%s) sitatın içində yoxdur" % value
+    mine = V.scale_at(" " + str(r.get("unit") or ""), 0) or (V.scale_at(value, len(value.rstrip()) - 1) if not nums else next(iter(scales(nums[0], value)), None))
+    there = scales(nums[0], quote) if nums else set()
+    if mine and there and None not in there and mine not in there:
+        return "scale_mismatch", "miqyas fərqlidir: sən %s yazmısan, sitatda %s" % (mine, ", ".join(sorted(there)))
+    return "ok", ""
+
+
+def write_rows(path, rows):
+    """Hər sətir bir obyekt: agent Read ilə oxuyanda boşluq və sətir nömrəsi üçün pul getmir. Boş sahələr yazılmır."""
+    slim = [{k: v for k, v in r.items() if v not in (None, "", [])} for r in rows]
+    path.write_text("[\n" + ",\n".join(json.dumps(r, ensure_ascii=False, separators=(",", ":")) for r in slim) + "\n]\n", encoding="utf-8")
+
+
+def in_table(r):
+    """Sitat cədvəl sətrinə oxşayır: içində bir neçə ayrı rəqəm var, cümlə yoxdur."""
+    q = str(r.get("quote") or "")
+    if r.get("column"):
+        return True
+    nums = len(set(V.raw_numbers(q)))
+    if nums < 3 or '":' in q or len(re.findall(r"[^\W\d_]{2,}", q)) > 3.5 * nums:   # JSON və adi cümlə
+        return False
+    return not re.search(r"[.!?]\s+\w|\b(?:is|was|were|are|has|had|был[аои]?|составил\w*|olub|olmuşdur|edib|oldu)\b", q)
+
+
+def warnings(r):
+    """Bloklamayan işarələr: faktın mənası sitatdan görünmür."""
+    quote, out = str(r.get("quote") or ""), []
+    if len(re.findall(r"[^\W\d_]{3,}", quote)) < 2:
+        out.append("sitat çox qısadır, kimə və nəyə aid olduğu görünmür")
+    extra = [n for n, _ in loose_numbers(str(r.get("claim") or "")) if not num_in(n, "%s %s %s" % (quote, r.get("value"), r.get("period")))]
+    if extra:
+        out.append("claim-dəki rəqəm sitatda yoxdur: %s (ayrıca fakt kimi yaz)" % ", ".join(extra))
+    if in_table(r) and not str(r.get("column") or "").strip():
+        out.append("sitat cədvəl sətrinə oxşayır: `fetch_text.py \"<URL>\" --table \"%s\"` ilə sütunu tap və başlığını `column` sahəsinə yaz" % str(r.get("value") or "")[:30])
+    py, qy = set(YEAR_RE.findall(str(r.get("period") or ""))), set(YEAR_RE.findall(quote))
+    if py and qy and not py & qy:
+        out.append("dövr %s, sitatdakı il %s" % ("/".join(sorted(py)), "/".join(sorted(qy))))
+    return out
+
+
+def check_calc(r, rows):
+    expr = str(r.get("formula") or "")
+    ids = dict.fromkeys(ID_RE.findall(expr))
+    miss = [i for i in ids if i not in rows]
+    if not expr or miss:
+        return "calc_bad", "düstur yoxdur" if not expr else "düsturda naməlum id: " + ", ".join(miss)
+    words = [i for i in ids if to_num(rows[i].get("value")) is None]
+    if words:
+        return "calc_bad", "rəqəm deyil: " + ", ".join(words)
+    filled = ID_RE.sub(lambda m: "(%r)" % to_num(rows[m.group()].get("value")), expr)
+    val, _, err = V.safe_calc(filled)
+    if err:
+        return "calc_bad", err
+    return ("calc_ok", "") if close(r.get("value"), val) else ("calc_bad", "düstur %.6g verir, yazılan %s" % (val, r.get("value")))
+
+
+ID_RE = re.compile(r"[^\W\d_]\w*", re.U)
+
+
+def fetch_pages(urls):
+    def one(u):
+        try:
+            page = V.fetch_snap(u)
+            if page[0] == 200 and not page[2] and V.looks_js_shell(page[3], page[1]):
+                page = V.fetch_snap(u, render=True)
+            return u, page
+        except Exception as e:   # bir səhifənin xətası qalan faktların yoxlanmasını dayandırmamalıdır
+            return u, (0, "", "%s: %s" % (type(e).__name__, str(e)[:80]), "")
+    by_host = {}
+    for u in urls:
+        by_host.setdefault(V.host_of(u), []).append(u)   # eyni sayta ardıcıl, fərqli saytlara paralel
+    with ThreadPoolExecutor(8) as ex:
+        return dict(x for part in ex.map(lambda us: [one(u) for u in us], by_host.values()) for x in part)
+
+
+def cmd_verify(path):
+    path = Path(path)
+    rows, name = load(path), re.sub(r"[\W\d]+", "", path.stem) or "f"
+    V.SNAP_DIR = V.snap_dir_for(path.resolve().parent.parent.parent.parent)
+    known = {}   # qonşu bölmələr: düsturlar onlara istinad edir, eyni adlı fayl isə (bazar-1, bazar-2) id-ləri davam etdirir
+    for p in path.parent.glob("*.json"):
+        if p.resolve() != path.resolve():
+            try:
+                known.update({r["id"]: r for r in load(p) if r.get("id")})
+            except ValueError:
+                pass
+    n = max([int(m.group(1)) for i in [*known, *(r.get("id") for r in rows)] for m in [re.fullmatch(re.escape(name) + r"(\d+)", str(i or ""))] if m], default=0)
+    for r in rows:
+        if not r.get("id"):
+            n += 1
+            r["id"] = "%s%d" % (name, n)
+    src = [r for r in rows if r.get("kind") != "calc"]
+    pages = fetch_pages({str(r.get("url") or "") for r in src if r.get("url")})
+    for r in src:
+        r["status"], r["why"] = check_source(r, pages[r["url"]]) if r.get("url") else ("no_link", "url yazılmayıb")
+    # JavaScript səhifəsi: dəyər statik mətndə yoxdursa, brauzerlə bir dəfə açılır
+    js = [r for r in src if r["status"] == "quote_missing" and pages[r["url"]][0] == 200 and (pages[r["url"]][3] or "").lower().count("<script") >= 3
+          and not near(r.get("value"), "", pages[r["url"]][1])]
+    for u in list(dict.fromkeys(r["url"] for r in js))[:6]:
+        try:
+            page = V.fetch_snap(u, render=True)
+        except Exception:
+            continue
+        for r in js:
+            if r["url"] == u and page[0] == 200:
+                r["status"], r["why"] = check_source(r, page)
+                if r["status"] == "ok":
+                    r["render"] = True
+    known.update({r["id"]: r for r in rows})
+    for r in rows:
+        if r.get("kind") == "calc":
+            r["status"], r["why"] = check_calc(r, known)
+    path.write_text(json.dumps(rows, ensure_ascii=False, indent=1), encoding="utf-8")
+    good = [r for r in rows if r["status"] in GOOD]
+    print("%s: %d faktdan %d-i təsdiqləndi" % (path.name, len(rows), len(good)))
+    for r in rows:
+        if r["status"] not in GOOD:
+            print("  %s [%s] %s = %s | %s" % (r["id"], r["status"], str(r.get("claim"))[:80], r.get("value"), r["why"][:330]))
+        elif r["status"] == "ok" and warnings(r):
+            print("  %s ⚠ %s | %s" % (r["id"], str(r.get("claim"))[:80], "; ".join(warnings(r))))
+    if len(good) < len(rows):
+        print("Bir dəfə düzəlt (sitatı göstərilən yerdən hərfi köçür) və yenidən işlət. Açılmayan səhifəni və düzəlməyən faktı SİLMƏ: işarəli qalır.")
+    return 0
+
+
+def cmd_table(folder):
+    rows = load_all(folder)
+    for i, r in rows.items():
+        print("%s | %s %s | %s | %s | %s%s" % (i, r.get("value", ""), r.get("unit", ""), r.get("period", ""), str(r.get("claim"))[:140],
+                                              "calc" if r.get("kind") == "calc" else V.host_of(str(r.get("url") or "")),
+                                              "" if r["status"] in GOOD else " | " + r["status"]))
+    print("cəmi %d, təsdiqlənən %d" % (len(rows), sum(r["status"] in GOOD for r in rows.values())))
+    return 0
+
+
+def cmd_context(folder):
+    rows, out = load_all(folder), []
+    V.SNAP_DIR = V.snap_dir_for(Path(folder).resolve().parent.parent)
+    for r in rows.values():
+        if r["status"] not in ("ok", "doubt"):
+            continue
+        text = re.sub(r"\s+", " ", V.norm_text(V.fetch_snap(r["url"], render=bool(r.get("render")))[1]))
+        q = V.norm_text(str(r.get("quote")))
+        k = text.find(q)
+        around = "%s «%s» %s" % (text[max(0, k - 220):k].strip(), q, text[k + len(q):k + len(q) + 120].strip()) if k >= 0 else near(r.get("value"), str(r.get("claim")), text)
+        c = dict({f: r.get(f) for f in ("id",) + FIELDS if f != "quote" or k < 0}, sig=sig(r), page_start=text[:100], around=around)   # sitat «» içindədir
+        if in_table(r):
+            view = re.sub(r" {4,}", "   ", V.table_view(r["url"], r.get("value") or r.get("quote"), bool(r.get("render")))) if r.get("column") else ""
+            c.update(column=r.get("column") or "yazılmayıb", table=view[:1800])
+        out.append(c)
+    write_rows(Path(folder, "check.json"), out)
+    print("%s: %d fakt. İndi deepsearch-harness:checker agentini çağır." % (Path(folder, "check.json"), len(out)))
+    return 0
+
+
+SENT_RE = re.compile(r"(?<=[.!?])\s+(?=[^\W\d_a-zəöüçşığа-я]|\*\*)", re.U)
+MONTH = (r"(?:yan|fev|mar|apr|may|iyun|iyul|avq|sen|okt|noy|dek|jan|feb|jun|jul|aug|sep|oct|nov|dec|oca|şub|nis|haz|tem|ağu|eyl|eki|kas|ara|"
+         r"янв|фев|мар|апр|мая|май|июн|июл|авг|сен|окт|ноя|дек)[^\W\d_]*")
+SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH + r"|\b" + MONTH + r"\s+\d{1,2}(?:,?\s+(?:19|20)\d{2})?(?!\d)|(?<!\d)\d{1,2}\.\d{1,2}\.\d{4}(?!\d)|№\s*[\d-]+|\b(?:ISO|IEC|IEEE|RFC|EN|NIST|SP|HS|CVE|FIPS|ETSI|GOST|ГОСТ)(?:/IEC)?[\s-]*[A-Z]*\s*\d[\w.:/-]*|"
+                      r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
+
+
+# shortcut: qadağa və şərt sözləri az, en, ru, tr üçün; başqa dildəki sənəddə heç nə tapmaya bilər
+LIMIT_RE = re.compile(r"(?i)\b(?:do not|don['’]t|must|may not|shall|cannot|not (?:be )?(?:allowed|permitted|recommended|eligible|approved)|prohibit\w*|unless|only if|except|"
+                      r"qadağan\w*|olmaz|yalnız|icazə verilm\w*|məcburi\w*|запрещ\w*|не допуска\w*|нельзя|только|обязан\w*|yasak\w*|zorunlu\w*|ancak)\b")
+
+
+def cmd_against(folder, terms):
+    """Tövsiyənin açar sözü oxunmuş bütün səhifələrdə qadağa və şərt sözü ilə bir cümlədə keçirsə, göstər."""
+    urls = sorted({str(r["url"]) for r in load_all(folder).values() if r.get("url")})
+    n = 0
+    for u, page in fetch_pages(urls).items():
+        text = re.sub(r"\s+", " ", page[1] or "") if page[0] == 200 else ""
+        hits = [s for s in dict.fromkeys(re.split(r"(?<=[.!?;•])\s+", text)) if len(s) < 600 and LIMIT_RE.search(s) and any(t.lower() in s.lower() for t in terms)]
+        for s in hits[:12]:
+            n += 1
+            print("%s | %s" % (u, s[:300]))
+    print("cəmi %d cümlə, %d səhifə. Tövsiyəyə zidd olanı fakt kimi yaz və hökmü düzəlt" % (n, len(urls)))
+    return 0
+
+
+PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2))   # ən tez-tez unudulan növlər: kök səbəb, risk, rəqib izah və ya seçim
+SYNTH_FIELDS = ("conclusion", "cause", "conflict", "verdict", "changes_if")
+
+
+def gate(folder):
+    """plan.json və sintez.json-dakı boşluqlar. Skript yalnız doldurulduğunu görür, düşüncənin düzlüyünü yox: onu checker yoxlayır."""
+    folder, rows, out = Path(folder), load_all(folder), []
+    good = {i for i, r in rows.items() if r["status"] in GOOD}
+    if not (folder / "plan.json").exists():
+        return ["plan.json yoxdur"]
+    plan = load(folder / "plan.json")
+    for p in plan:
+        name, facts = str(p.get("item") or "?")[:90], set(p.get("facts") or [])
+        if facts - set(rows):
+            out.append("PLAN | %s | belə fakt yoxdur: %s" % (name, ", ".join(sorted(facts - set(rows)))))
+        elif not facts & good and len(set(p.get("searched") or [])) < 2 and not p.get("skip"):
+            out.append("PLAN | %s | təsdiqlənmiş fakt yoxdur və 2 fərqli axtarış yazılmayıb" % name)
+        if p.get("kind") == "rival" and not p.get("skip"):
+            if p.get("result") not in ("kept", "rejected", "open"):
+                out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
+            if not str(p.get("killer") or "").strip() or not p.get("searched"):
+                out.append("PLAN | %s | rival sınanmayıb: `killer` (hansı sübut onu yıxardı) və həmin sübut üçün `searched` yaz" % name)
+            if p.get("result") in ("kept", "rejected") and not facts & good:
+                out.append("PLAN | %s | %s hökmü faktsızdır: təsdiqlənmiş fakt göstər və ya open yaz" % (name, p["result"]))
+    if len([p for p in plan if p.get("by") in ("insider", "skeptic", "after_findings")]) < 3:
+        out.append("PLAN | questioner-in sualları plana düşməyib (\"by\": insider, skeptic, after_findings; ən azı 3)")
+    for kind, n in PLAN_NEED:
+        have = [p for p in plan if p.get("kind") == kind]
+        if len(have) < n and not any(p.get("skip") for p in have):
+            out.append("PLAN | %s bəndi %d-dir, ən azı %d lazımdır (mövzuya aid deyilsə, bir bəndə \"skip\": \"səbəb\" yaz)" % (kind, len(have), n))
+    if not (folder / "sintez.json").exists():
+        return out + ["SİNTEZ | sintez.json yoxdur"]
+    synth = load(folder / "sintez.json")
+    if len(synth) < 3:
+        out.append("SİNTEZ | %d nəticə var, ən azı 3 lazımdır" % len(synth))
+    for s in synth:
+        name, facts = str(s.get("conclusion") or "?")[:90], set(s.get("facts") or [])
+        empty = [k for k in SYNTH_FIELDS if not str(s.get(k) or "").strip()]
+        if empty:
+            out.append("SİNTEZ | %s | boşdur: %s" % (name, ", ".join(empty)))
+        if len(facts & good) < 2:
+            out.append("SİNTEZ | %s | ən azı 2 təsdiqlənmiş fakta söykənməlidir" % name)
+        elif len({str(x.get("url")) for x in leaves({"formula": " ".join(facts & good)}, rows)}) < 2:
+            out.append("SİNTEZ | %s | bütün faktlar bir səhifədəndir: bu, sintez deyil" % name)
+    return out
+
+
+def idle_sections(src, synth):
+    """(başlıq, söz sayı): uzun bölmə, amma istinadlarının heç biri sintez.json-dakı nəticələrin dayağı deyil. Çox vaxt sadalamadır."""
+    base, out = {i for s in synth for i in s.get("facts") or []}, []
+    for part in re.split(r"(?m)^(?=#{2,3} )", src)[1:]:
+        head, _, body = part.partition("\n")
+        ids = {x.strip() for m in REF_RE.finditer(body) for x in m.group(1).split(",")} - {"own"}
+        words = len(re.sub(r"\[\[.*?\]\]|[|*#-]", " ", body).split())
+        if words >= 120 and len(ids) >= 3 and not ids & base:
+            out.append((head.lstrip("# ").strip(), words))
+    return out
+
+
+def cmd_gate(folder):
+    bad = gate(folder)
+    print("\n".join(bad) if bad else "plan və sintez tamdır")
+    return 1 if bad else 0
+
+
+def cmd_wording(folder):
+    """Hesabatın hər istinadlı sətri öz faktları ilə yanaşı: checker cümlənin faktı təhrif edib-etmədiyinə baxır."""
+    rows, out = load_all(folder), []
+    for line in (Path(folder) / "report.src.md").read_text(encoding="utf-8").splitlines():
+        ids = dict.fromkeys(x.strip() for m in REF_RE.finditer(line) for x in m.group(1).split(","))
+        facts = [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in ids if i in rows]
+        if facts:
+            out.append({"text": line, "facts": facts})
+    for s in load(Path(folder) / "sintez.json") if (Path(folder) / "sintez.json").exists() else []:
+        out.append({"text": "NƏTİCƏ: %s | SƏBƏB: %s | ƏKS TƏRƏF: %s | HÖKM: %s" % tuple(str(s.get(k) or "") for k in ("conclusion", "cause", "conflict", "verdict")),
+                    "facts": [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in s.get("facts") or [] if i in rows]})
+    p = Path(folder) / "wording.json"
+    write_rows(p, [dict(x, facts=[{k: v for k, v in f.items() if v} for f in x["facts"]]) for x in out])
+    print("yazıldı: %s, %d sətir" % (p, len(out)))
+    return 0
+
+
+def loose_numbers(seg):
+    """Cümlədəki yoxlanmalı ədədlər: illər və ölçü vahidi olmayan kiçik saylar (3 addım) sayılmır."""
+    s, out = SKIP_NUM.sub(" ", REF_RE.sub(" ", seg)), []
+    s = re.sub(r"^\s*(?:[-*]\s+|\d+[.)]\s+|#+.*$)", " ", s)
+    for m in V.NUM_RE.finditer(V.to_ascii(s)):
+        raw, rest, scale = m.group(), s[m.end():m.end() + 10], V.scale_at(V.to_ascii(s), m.end())
+        if re.search(r"[^\W\d_]$", s[:m.start()]):   # Q3, B2B
+            continue
+        plain = re.fullmatch(r"\d+", raw)
+        if plain and (1900 <= int(raw) <= 2100 and not scale and not V._CUR.match(s, m.end()) or (int(raw) <= 12 and not scale and not re.match(r"\s*(?:%|faiz|percent|процент)", rest))):
+            continue
+        out.append((raw, scale))
+    return out
+
+
+def segments(src):
+    """(mətn, bu mətnə aid id-lər). Cədvəldə sətrin, sütun başlığının və cədvəlin bitişik yazısının istinadı sayılır."""
+    lines, i = src.split("\n"), 0
+    ids = lambda t: [x.strip() for m in REF_RE.finditer(t) for x in m.group(1).split(",")]
+    while i < len(lines):
+        if lines[i].lstrip().startswith("|"):
+            j = i
+            while j < len(lines) and lines[j].lstrip().startswith("|"):
+                j += 1
+            around = [x for x in lines[max(0, i - 2):i] + lines[j:j + 2] if x.strip() and not x.startswith("#")]
+            shared = ids(" ".join(around)) + ids(lines[i])
+            for row in lines[i + 2:j]:
+                yield row, ids(row) + shared
+            i = j
+            continue
+        if not lines[i].startswith("#"):
+            for s in SENT_RE.split(lines[i]):
+                yield s, ids(s)
+        i += 1
+
+
+def fits(n, scale, pool, text):
+    """Cümlədəki ədəd istinad edilən faktlardan birinə uyğundurmu (yuvarlaqlaşdırma və 562 700 = 562,7 min olar, 24,1 mln ≠ 24,1 mlrd)."""
+    for r in pool:
+        v = to_num(r.get("value"))
+        if v is None:
+            continue
+        theirs = V.scale_at(" " + str(r.get("unit") or ""), 0) or next(iter(scales(V.raw_numbers(str(r["value"]))[0], str(r.get("quote") or "")) - {None}), None)
+        if close(n, v):
+            if not scale or not theirs or scale == theirs:
+                return True
+        elif scale or theirs:
+            if close(n, v * SCALE.get(theirs, 1) / SCALE.get(scale, 1)):
+                return True
+    same = [r for r in pool if to_num(r.get("value")) is not None and close(n, to_num(r["value"]))]
+    return not same and num_in(n, text)
+
+
+def audit(src, rows):
+    """Bloklamayan xəbərdarlıqlar: linksiz rəqəm, istinadla uyğun gəlməyən rəqəm."""
+    nolink, differ = [], []
+    for seg, ids in segments(src):
+        nums = loose_numbers(seg)
+        if not nums or "own" in ids:
+            continue
+        cited = [rows[i] for i in ids if i in rows]
+        if not cited:
+            nolink.append(([n for n, _ in nums], seg))
+            continue
+        pool = cited + [rows[x] for r in cited if r.get("kind") == "calc" for x in ID_RE.findall(str(r.get("formula"))) if x in rows]
+        text = " \n ".join(str(r.get(k) or "") for r in pool for k in ("value", "quote", "unit", "period", "formula"))   # claim yoxlanmayıb, ona görə yoxdur
+        bad = [n for n, sc in nums if not fits(n, sc, pool, text)]
+        years = set(YEAR_RE.findall(SKIP_NUM.sub(" ", REF_RE.sub(" ", seg)))) - {n for n, _ in nums}
+        have = set(YEAR_RE.findall(" ".join(str(r.get(k) or "") for r in pool for k in ("period", "quote", "claim"))))
+        if years and have and not years & have:
+            bad += sorted(years)
+        if bad:
+            differ.append((bad, seg))
+    return nolink, differ
+
+
+def cmd_render(path, lang):
+    path = Path(path)
+    src, rows = path.read_text(encoding="utf-8"), load_all(path.parent)
+    head, chk, calc_word, line = LABELS[lang]
+    order, cited = {}, {}
+    if not path.name.endswith(".src.md"):
+        raise ValueError("fayl adı .src.md ilə bitməlidir")
+    out_path = path.with_name(path.name[:-len(".src.md")] + ".md")
+    unknown = sorted({x.strip() for m in REF_RE.finditer(src) for x in m.group(1).split(",")} - set(rows) - {"own"})
+    if unknown:
+        print("✘ naməlum id: %s. `evidence.py table %s` ilə bax" % (", ".join(unknown), path.parent))
+        return 1
+
+    def link(r):
+        u = str(r.get("url") or "")
+        k = order.setdefault(u, len(order) + 1)
+        return "[[%d]](%s)%s" % (k, u.replace(" ", "%20").replace("(", "%28").replace(")", "%29"), "" if r["status"] == "ok" else "°")
+
+    def sub(m):
+        out = []
+        for i in (x.strip() for x in m.group(1).split(",")):
+            if i == "own":
+                continue
+            r = cited[i] = rows[i]
+            if r.get("kind") == "calc":
+                src_links = ", ".join(dict.fromkeys(map(link, leaves(r, rows))))
+                out.append("(%s%s%s)" % (calc_word, "" if r["status"] == "calc_ok" else "°", ": " + src_links if src_links else ""))
+            elif r.get("url"):
+                out.append(link(r))
+        return " ".join(dict.fromkeys(out))
+    body = REF_RE.sub(sub, re.sub(r"[ \t]*\[\[own\]\]", "", src))
+    names = {str(r["url"]): V.host_of(str(r["url"])) for r in rows.values() if r.get("url")}
+    names.update({str(r["url"]): str(r["source"]) for r in reversed(rows.values()) if r.get("url") and r.get("source")})
+    sources = "\n".join("%d. [%s](%s)" % (k, names[u].replace("[", "(").replace("]", ")"), u.replace(" ", "%20").replace("(", "%28").replace(")", "%29"))
+                        for u, k in order.items())
+    c = {"n": len(cited), "ok": sum(r["status"] == "ok" for r in cited.values()), "calc": sum(r["status"] == "calc_ok" for r in cited.values())}
+    c["bad"] = c["n"] - c["ok"] - c["calc"]
+    check = "**%s:** %s." % (chk, line.format(**c))
+    body = body.replace("{{sources}}", sources) if "{{sources}}" in body else body.rstrip() + "\n\n## %s\n\n%s\n" % (head, sources)
+    body = body.replace("{{check}}", check) if "{{check}}" in body else body.rstrip() + "\n\n%s\n" % check
+    out_path.write_text(body, encoding="utf-8")
+    cell = lambda s: str(s or "").replace("|", "/").replace("\n", " ")
+    ev = ["| id | № | Claim | Value | Period | Quote / formula | Link | Status |", "|---|---|---|---|---|---|---|---|"]
+    for i, r in rows.items():
+        u = str(r.get("url") or "")
+        ev.append("| %s | %s | %s | %s | %s | %s | %s | %s |" % (i, order.get(u, "") if i in cited else "", cell(r.get("claim")), cell("%s %s" % (r.get("value", ""), r.get("unit", ""))),
+                                                              cell(r.get("period")), cell(r.get("formula") or r.get("quote")), u, r["status"]))
+    path.with_name("evidence.md").write_text("\n".join(ev) + "\n", encoding="utf-8")
+    nolink, differ = audit(src, rows)
+    print("yazıldı: %s\n%s" % (out_path, check))
+    for title, items in (("LİNKSİZ RƏQƏM (istinad əlavə et və ya öz fərziyyəndirsə [[own]] yaz)", nolink), ("İSTİNADLA UYĞUN GƏLMİR (rəqəmi və ya istinadı düzəlt)", differ)):
+        if items:
+            print("⚠ %s: %d" % (title, len(items)))
+            for nums, seg in items[:20]:
+                print("   %s | %s" % (", ".join(nums), seg.strip()[:150]))
+    weak = [r for r in cited.values() if WEAK_RE.search(str(r.get("url") or ""))]
+    if weak:
+        print("ZƏİF MƏNBƏ (ensiklopediya, forum, bloq): %d. İlkin sənədlə əvəz et; yoxdursa, cümlədə mənbənin növünü de və qərarı ona söykəmə" % len(weak))
+        for r in weak:
+            print("   %s | %s | %s" % (r["id"], V.host_of(str(r["url"])), str(r.get("claim"))[:110]))
+    if (path.parent / "plan.json").exists():
+        lost = [str(s.get("conclusion"))[:110] for s in load(path.parent / "sintez.json") if not set(s.get("facts") or []) & set(cited)] if (path.parent / "sintez.json").exists() else []
+        for x in gate(path.parent) + ["SİNTEZ | %s | hesabatda yoxdur" % x for x in lost]:
+            print("⚠ " + x)
+        idle = idle_sections(src, load(path.parent / "sintez.json")) if (path.parent / "sintez.json").exists() else []
+        if idle:
+            print("NƏTİCƏYƏ BAĞLANMAYAN BÖLMƏ: %d. Hər biri üçün: hansı hökmü dəyişir? Dəyişirsə, nəticəni sintez.json-a yaz və bölmədə de; dəyişmirsə və istifadəçi soruşmayıbsa, 1–2 cümləyə yığ və ya çıxar" % len(idle))
+            for h, w in idle:
+                print("   %s (%d söz)" % (h[:100], w))
+    unused = [r for i, r in rows.items() if i not in cited and r["status"] in GOOD]
+    if unused:
+        print("HESABATA DÜŞMƏYƏN təsdiqlənmiş fakt: %d / %d. Hər birinə bax: suala aiddirsə, uyğun cümləyə və ya cədvələ əlavə et" % (len(unused), len(rows)))
+        for r in unused:
+            print("   %s | %s %s | %s" % (r["id"], r.get("value", ""), r.get("unit", ""), str(r.get("claim"))[:110]))
+    return 0
+
+
+def main():
+    ap = argparse.ArgumentParser()
+    sp = ap.add_subparsers(dest="cmd", required=True)
+    sp.add_parser("verify").add_argument("path")
+    sp.add_parser("table").add_argument("folder")
+    sp.add_parser("context").add_argument("folder")
+    sp.add_parser("wording").add_argument("folder")
+    sp.add_parser("gate").add_argument("folder")
+    p = sp.add_parser("against")
+    p.add_argument("folder")
+    p.add_argument("terms", nargs="+")
+    p = sp.add_parser("render")
+    p.add_argument("path")
+    p.add_argument("--lang", default="en", choices=sorted(LABELS))
+    a = ap.parse_args()
+    try:
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_render(a.path, a.lang)
+    except (OSError, ValueError) as e:
+        print("✘ %s" % e)
+        return 1
+
+
+if __name__ == "__main__":
+    sys.exit(main())

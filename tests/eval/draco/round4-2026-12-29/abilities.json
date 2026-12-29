@@ -1,0 +1,290 @@
+[
+{
+"set": "614a1",
+"arm": "hyper",
+"gather": 6,
+"synthesis": 6.5,
+"brainstorm": 5.5,
+"why": "Clean, well-qualified reading, with a good Ferrero inference (79% of purchases are beans processed in-house, so origin grinding helps less) and the point that mapped segregated volume, not certification, is scarce. It has the narrowest evidence base, mostly reports conflicts without testing them, and raises few unasked angles beyond the Hershey expiry and Lindt's own programme."
+},
+{
+"set": "614a1",
+"arm": "ours",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 8.5,
+"why": "Richest relevant evidence: farmgate price series, ofi income and yield series, Cargill overlap and 14% indirect traceability, Trase Ghana mapping, Oxfam, INKOTA, EUDR first-placer duty, and Lindt's mass-balance exclusion. It tests price against programme effects both ways (falling yields, but a 2021-22 rise despite a price cut), estimates EU-bound indirect tonnes with stated assumptions, and names and keeps the rival explanation that buyers own the programmes, though some sections list more than they integrate."
+},
+{
+"set": "614a1",
+"arm": "plain",
+"gather": 7.5,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Brings distinctive facts (20% local-exporter rule, Liberia links, Forest 500 and Scorecard ranks, 344,674 t traced) and shows Barry Callebaut's poverty-line count grew 2.8x while enrolment grew 2.9x, and that about 43% of Cargill's cocoa is traceable to first purchase. Its claim that Barry Callebaut's direct share must exceed 40% rests on one unexamined denominator assumption, many figures are search extracts, and the customer scenarios (butter opening, access rather than premium) are useful but briefly tested."
+},
+{
+"set": "614a1",
+"arm": "skill199",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 7.5,
+"why": "Solves Barry Callebaut's direct share under two assumptions (76% or 42%) and concludes the data cannot settle it, computes 123,000 t of indirect Ivorian exports, and uses non-programme Fairtrade farmers to test the price explanation. It adds plant shutdowns for lack of beans, Lindt's butter and powder gap and state traceability eroding private advantage, though Cargill evidence is thin and it misses the 9% living-income study and the 2024 mapping rates."
+},
+{
+"set": "614a2",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 7,
+"brainstorm": 6.5,
+"why": "It adds ECOM and Sucden as peers, Ferrero's 79% in-house beans (so origin grinding helps less there) and Cargill's three conflicting direct shares, and concludes that mapped segregated volume, not certification, is the scarce asset. It is compact, with less income context and independent evidence than the others, no farmgate price series or outside control, and fewer rival explanations tested."
+},
+{
+"set": "614a2",
+"arm": "ours",
+"gather": 9,
+"synthesis": 8.5,
+"brainstorm": 8.5,
+"why": "Brings the most relevant sourced material: the year-by-year Ivorian farmgate price series against ofi's living-income counts and yields, traceable tonnes per company, polygon-overlap rates, Oxfam's Ghana income fall and a risk table. It tests rivals (price vs programme, including the 2021-22 rise that price does not explain; buyer-owned programmes vs integration; state systems levelling the field) and estimates EU-bound indirect tonnage with its assumption stated, though it is dense and the risk ratings are partly judgement."
+},
+{
+"set": "614a2",
+"arm": "plain",
+"gather": 7.5,
+"synthesis": 7.5,
+"brainstorm": 7,
+"why": "Its best passages are the poverty-line ratio showing the headline count grew 2.8x while enrolment grew 2.9x, the 43% traceable estimate for Cargill, the 20% local-exporter rule and the butter and margin points. Many Cargill and ofi figures come from search extracts, the inference that Barry Callebaut's 40% direct share is too low ignores the alternative reading of the denominator, and options per customer are reasoned but brief."
+},
+{
+"set": "614a2",
+"arm": "skill199",
+"gather": 8,
+"synthesis": 8,
+"brainstorm": 8,
+"why": "It solves Barry Callebaut's implied direct share both ways (76% or 42%) and declines to choose, uses Fairtrade farmers outside trader programmes as an outside check on price vs programme, and compares Cargill's traceable tonnes with its exports. Lindt's input table leads to a specific butter/powder opening for Cargill, and the early-2024 plant stoppages and the drop/map/divert options for 123,000 t are useful unasked angles, but Cargill's 99.9% mapping and the 9% living-income study are missed and many figures are extract-only."
+},
+{
+"set": "614a3",
+"arm": "hyper",
+"gather": 6,
+"synthesis": 6,
+"brainstorm": 5,
+"why": "Accurate and compact, with useful Trase peers, the Cargill 'half / 60% / one-third' conflict and the point that Ferrero's 79% in-house bean processing makes origin grinding matter less. Reasoning is mostly caveated comparison with three short closing judgements, and few rival explanations are tested or alternative scenarios developed."
+},
+{
+"set": "614a3",
+"arm": "ours",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 9,
+"why": "Broadest relevant evidence: farm-gate price series by season, ofi's yearly living-income counts and yields, tonnes traceable to first purchase, Cargill polygon overlaps, Trase Ghana estimates and 2023/24 supply defaults. It tests rivals explicitly (the 2021-22 ofi gain despite a price cut, 'buyers own the programmes' against 'integration wins contracts', state systems levelling the field, first-placer duty), though the density sometimes becomes listing and a few estimates rest on an even-spread assumption."
+},
+{
+"set": "614a3",
+"arm": "plain",
+"gather": 7,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Good derived insight: Barry Callebaut's above-poverty count grew 2.8x while enrolment grew 2.9x, and Cargill's 100% of the direct third plus 14% of the rest gives about 43% traceable. It adds fresh angles (the 20% local-exporter rule, Liberia links, Earthsight lobbying, margin asymmetry and access versus premium), but the 40%-direct critique is looser than the evidence allows and several angles are only listed briefly."
+},
+{
+"set": "614a3",
+"arm": "skill199",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 7,
+"why": "Strong cross-source reasoning: algebra bounding Barry Callebaut's global direct share at 42-76%, Cargill's roughly 42% farm-traceable ratio against its 79% direct share, and Fairtrade farmers used as an outside check that price drove income. It also raises bean-shortage shutdowns, national systems eroding private advantage and Lindt's butter/powder gap, but many Cargill and ofi figures are extract-only and it missed Cargill's published mapping rates and the 9% living-income study."
+},
+{
+"set": "b0e31",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 7,
+"brainstorm": 6,
+"why": "Compact and well cited, with unique finds such as Consumer NZ 2026 reliability and the Which? merino test, but the LG price, rebate and Bosch clearance prices rest on search extracts and parts evidence is thin. Good price-reversal analysis (Bosch at $1,200 wins, Samsung must be under $1,940) and a caveated EU-to-AU conversion, but it recommends a dryer with unconfirmed stock and only briefly raises alternatives."
+},
+{
+"set": "b0e31",
+"arm": "ours",
+"gather": 9,
+"synthesis": 9,
+"brainstorm": 9,
+"why": "Broadest inline-sourced relevant evidence: CHOICE 2026 brand survey, five-zone time-of-use tariffs, 2015/2024 test determinations, moisture capture, the Korean LG condenser fine, Siemens service rates and parts law. It joins them into new conclusions (off-peak power conflicts with noise hours and the fire advice against unattended running, label vs manual kWh explained by starting moisture, 83% failure break-even for the LG premium) and tests unlisted options such as DV90T6440LB and WQG24201AU, keeping or rejecting each with reasons."
+},
+{
+"set": "b0e31",
+"arm": "plain",
+"gather": 6,
+"synthesis": 6,
+"brainstorm": 7,
+"why": "Useful current equivalents, retailer vs ProductReview scores and a possible free midday power scheme, but claims carry no inline citations and noise and rebate rules came from extracts. The per-kg and European-figure caution and load-size sensitivity are good, yet the Bosch pick sits awkwardly with its own lowest reliability score and higher typical-load cost than the Samsung."
+},
+{
+"set": "b0e31",
+"arm": "skill199",
+"gather": 8,
+"synthesis": 8,
+"brainstorm": 8,
+"why": "Strong cited detail including the noise regulation itself, a 296-review Bosch fault pattern with repair bills, Australian part prices and the NCC wall rating, though the Samsung case rests on a proxy with unconfirmed kWh and noise. Scenario table (6/7/8 loads, equal 56 kg laundry), payback periods and the argument that a manually cleaned exchanger is easier to recover than a self-cleaning one are real synthesis, and four current replacements are costed or compared."
+},
+{
+"set": "b0e32",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 6,
+"why": "Adds distinct evidence such as the Consumer NZ 2026 survey, the Which? merino test and 87% condensation efficiency, and reconciles surveys with reviews (LG less likely to fail but may disappoint on dryness) with clear price break-evens that reverse the ranking. The Samsung energy figure is a transparent but shaky ratio estimate, the key LG price is an undated search extract, and current alternatives are only mentioned, not costed."
+},
+{
+"set": "b0e32",
+"arm": "ours",
+"gather": 9,
+"synthesis": 9,
+"brainstorm": 9,
+"why": "Brings the most decision-relevant evidence: CHOICE Best Brand 2026 (LG 93%), LG's Korean fine over self-cleaning claims, the 2024 label determination, EPA and fire-authority guidance, and Samsung manual clearances and part-load data. It links these into tested conclusions (cheap overnight power clashes with quiet hours, midday running clashes with not leaving a dryer unattended, 83% failure break-even for the LG premium, why label and manual kWh differ) and rejects options with price thresholds."
+},
+{
+"set": "b0e32",
+"arm": "plain",
+"gather": 7,
+"synthesis": 6,
+"brainstorm": 6,
+"why": "Useful current equivalents with prices, a 4.5 kg load case, European per-kg figures that undercut the Bosch advantage, and Korean condenser history, but thinner on manuals, parts and rebate, and sources are not tied to individual claims. The headline Bosch pick sits awkwardly with its own findings (lowest brand reliability, about $350 dearer than the Samsung, tiny energy and noise gaps), and options are mostly listed rather than tested."
+},
+{
+"set": "b0e32",
+"arm": "skill199",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 8,
+"why": "Broad sourced base (all five tariff zones, manual limits by fabric, fault types with repair bills, parts prices, refrigerant and cupboard limits), plus a scenario table including an equal-laundry case that flips Bosch and LG, and four current alternatives costed or described. Weakened because the default pick (Samsung DV91T6440LE) rests on a proxy label figure with no noise figure found, and its reliability data stops at the 2020 CHOICE survey."
+},
+{
+"set": "b0e33",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 7,
+"brainstorm": 6,
+"why": "Adds distinctive evidence (Consumer NZ 2026 reliability, Which? merino test, Samsung LH manual and fiche) and reconciles LG's strong surveys with poor owner reviews as reliable but slow; price break-evens show a $1,200 Bosch or a $2,159 LG flips the ranking. The LG pick leans on an undated search-extract price, the Samsung label is a ratio estimate from one Bosch pair, and alternatives are only briefly named (DXH9-09W, DV90T6440LB) without costing."
+},
+{
+"set": "b0e33",
+"arm": "ours",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 9,
+"why": "Broadest relevant sourced evidence: CHOICE 2026 brand survey, GEMS 2015/2024 load rules, EPA habitable-room test, 87% moisture capture, LG's 2021 Korean fine, VEU activity guide and consumer-law parts duty. It joins them into new conclusions (overnight off-peak clashes with noise hours and midday resolves it but fire advice requires someone home; small loads starve self-cleaning; LG premium pays only at about 83% Samsung failure risk) and rejects two Bosch options with reasons, though the LG pick depends on unconfirmed Melbourne stock and the part-load penalty is borrowed from Samsung."
+},
+{
+"set": "b0e33",
+"arm": "plain",
+"gather": 6,
+"synthesis": 6,
+"brainstorm": 7,
+"why": "Usefully reframes the choice around current equivalents (WQB235B8AU, DXH9-09MB, DV91T6440LE) with 10-year costs for typical and full loads, notes the Bosch energy lead disappears on European figures, and raises free midday power and a $1,200 heat exchanger failure. Evidence is thinner and lacks inline citations, noise and rebate rules come from search extracts, and it recommends Bosch despite its own lowest-reliability finding and a cheaper Samsung without fully weighing that conflict."
+},
+{
+"set": "b0e33",
+"arm": "skill199",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 8,
+"why": "Reads manuals, noise regulation and planning clause directly, adds AU part prices, owner fault types with repair bills, and a costed table of current replacement models; it tests the ranking by loads, equal 56 kg of laundry and payback years, and explains retailer vs complaint-site rating bias and the brand product-mix confound. Points off because the default pick (Samsung DV91T6440LE) has no found kWh or noise figure and rests on a proxy, and the Bosch alternative is recommended without a calculated total."
+},
+{
+"set": "d1a41",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 7.5,
+"brainstorm": 6.5,
+"why": "Compact but well sourced: Indiana/California/Arizona statutes, Black/Tambone/Cruz distinguished on routes, refusals and gear, and Smith v. Ryder identified as the closest match with its adverse difference noted. It carefully notes that the warnings concerned acceptance rates rather than speed and that the hiring clause cuts two ways, but it develops fewer rival theories and options than B or C."
+},
+{
+"set": "d1a41",
+"arm": "ours",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 8.5,
+"why": "Broadest relevant sourced material: Santiago cross-motions, Augusta Chronicle, Pfadt, Soares, Uy, an eight-state table and limitation periods, though some of it is peripheral or listed case by case. It tests the best defense case (Augusta) and distinguishes it, isolates algorithmic discipline as an open question, checks Prop 22 condition by condition, and notes that a conditional scope ruling is probably unavailable in California."
+},
+{
+"set": "d1a41",
+"arm": "plain",
+"gather": 6,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Pin-cited use of Alexander, Painter and Neher and good reasoning that schedule freedom may end at log-in and that the son's work was a breach rather than a contractor's right. It misses the Indiana statute, Black and Oller, leaves Georgia and several rules on secondary or unchecked footing, and its alternative theories (retained control, apparent agency) are useful but thinly tested."
+},
+{
+"set": "d1a41",
+"arm": "skill199",
+"gather": 8.5,
+"synthesis": 9,
+"brainstorm": 8,
+"why": "Strong integration: a Black/Cruz/this-case fact matrix, the whether-and-when versus how distinction, and the argument that the quota and mandated route tie control to the harm itself, with Rosales, Durham and other contrary authority confronted. It also raises the training-versus-control defense dilemma, burden shifting, Oller as fallback and rejected weak theories, though several cases rest on secondary accounts and the percentages are only judgment."
+},
+{
+"set": "d1a42",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 7,
+"brainstorm": 6,
+"why": "Compact but dense: Black, Tambone and Cruz are distinguished on routes, refusals and gear, Smith v. Ryder is flagged as the closest match with its adverse difference stated, and it notes the warnings concerned acceptance rates, not speed, so causation needs proof. It raises both readings of the no-employees clause, the Prop 22 'specific request' reply, Arizona's statute and Oller, but tests fewer rival arguments and options than B or D."
+},
+{
+"set": "d1a42",
+"arm": "ours",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 8,
+"why": "Broadest relevant sourced base: 49 sources, an eight-state table, cases won and lost by companies, spoliation rules and limitation periods, though some of it (statutes of limitation, serious-injury threshold) is peripheral. It explains the case split by retained discretion, confronts the 'result not means' defence through Augusta Chronicle, isolates algorithmic discipline as an open question using Lawson and Razak, and finds that California procedure probably blocks the partial scope ruling."
+},
+{
+"set": "d1a42",
+"arm": "plain",
+"gather": 6,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Smaller authority base, with Rivera, Vega, Lawson and the Georgia cases known only from summaries and some rules unchecked, but Alexander, Painter and Neher are used with page cites. Good reasoning that freedom may end at log-in, that the son's hiring was a breach rather than a contractor's right, and that proof of training is a dilemma for the company, plus retained-control and Rule 1004 angles, though several are only briefly tested."
+},
+{
+"set": "d1a42",
+"arm": "skill199",
+"gather": 8,
+"synthesis": 9,
+"brainstorm": 8,
+"why": "Strong sourced base (Zirkle, Rosales, Black, Cruz, Alexander, Durham/Coryell, Oller, Indiana statute text) and the best integration: a fact-by-fact Black/Cruz/this-case table, the 'whether and when versus how' insight, and the link from quota to hurry and route to location. It tests contrary authority openly (Durham, Black as most serious), separates surge incentives from penalties via Rosales, notes the company's training/control tension, and warns that a status cross-motion risks conceding undisputed facts."
+},
+{
+"set": "d1a43",
+"arm": "hyper",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 7,
+"why": "Compact but well chosen: Smith v. Ryder as the closest pedestrian match, Tambone, and Arizona's statute with Dean, but fewer authorities and options than A or B. Reasoning is tight and calibrated (refusal penalties govern which work and routes govern how; warnings concerned acceptance rates, not speed, so causation needs proof), while alternative theories get only brief treatment."
+},
+{
+"set": "d1a43",
+"arm": "ours",
+"gather": 9,
+"synthesis": 7.5,
+"brainstorm": 8,
+"why": "Broadest relevant primary-source base (Santiago cross-motions, Augusta Chronicle, Pfadt, Soares, Uy, Perez, an eight-state table, limitation periods), though some of it is peripheral and parts read as listing. It explains the case split by retained discretion, meets the strongest defense case head on, and raises algorithmic discipline as an open question, the no-preclusion point and filing deadlines, but it draws fewer cross-fact conclusions than A."
+},
+{
+"set": "d1a43",
+"arm": "plain",
+"gather": 6.5,
+"synthesis": 7.5,
+"brainstorm": 7.5,
+"why": "Uses fewer sources, several only secondary or from general knowledge, and misses the leading DoorDash case Black and Indiana's statute, but uses Alexander, Painter and Neher with slip-page precision. Good reasoning that freedom may end at log-in, that the son's work was a breach rather than a contractor's right, and that quota could be a mere bonus target, plus retained control and other fallback theories, some asserted without authority."
+},
+{
+"set": "d1a43",
+"arm": "skill199",
+"gather": 8.5,
+"synthesis": 9,
+"brainstorm": 8.5,
+"why": "Brings about 33 sources tied to specific facts, with a side-by-side table of Black, Cruz and this record, and distinguishes Rosales, Durham and Coryell. Its own insights (company evidence goes to whether/when he worked, plaintiff evidence to how; the quota explains the hurry and the route the location; training proof helps on negligence but hurts on control) follow from the facts, and it tests both readings of the clause, Prop 22, Oller negligence, and apparent agency (rejected), though its percentages are only judgment."
+}
+]

@@ -32,7 +32,7 @@ from pathlib import Path
 sys.path.insert(0, str(Path(__file__).resolve().parent))
 import search_log as SL  # noqa: E402
 
-UA = "verified-research/0.5 (+report verification)"
+UA = "deepsearch-harness/0.5 (+report verification)"
 SPACES = "\u00a0\u2009\u202f\u2007"
 KEY_HEADINGS = ["Əsas rəqəmlər", "Key figures", "Ключевые показатели", "Temel rakamlar"]
 EST_MARKS = ["TƏXMİN", "ESTIMATE", "ОЦЕНКА", "TAHMİN"]
@@ -1147,6 +1147,9 @@ def _api_error_text(e):
     return ' (server: "%s")' % msg if msg else ""
 
 
+PDF_BODY = {}   # son yüklənən PDF-lər: cədvəl görünüşü (table_view.py) sütunların yerini fayldan oxuyur
+
+
 def _fetch_once(url, timeout=25, headers=None):
     orig_url = url
     url = strip_text_fragment(url)   # #:~:text= şəbəkəyə göndərilmir (safe_url də atır)
@@ -1185,6 +1188,8 @@ def _fetch_once(url, timeout=25, headers=None):
             return status, "", "PDF oxunmadı (pip install pypdf)", ""
         try:
             pages = PdfReader(io.BytesIO(body)).pages
+            if status == 200:
+                PDF_BODY[url] = body
             return status, " ".join((p.extract_text() or "") for p in pages), "", ""
         except Exception as e:
             return status, "", "PDF oxunmadı: %s" % e, ""
@@ -1229,7 +1234,10 @@ def snap_dir_for(path):
     for d in ([p] if p.is_dir() else []) + list(p.parents):
         if (d / "reports").is_dir():
             return d / "research-data" / "pages"
-    return (p if p.is_dir() else p.parent) / "research-data" / "pages"
+    base = p if p.is_dir() else p.parent
+    if (base / "research-data").is_dir():
+        return base / "research-data" / "pages"
+    return base / "research" / ".pages"   # standart axın (evidence.py): research-data/ audit yoxlamasının hook-larını işə salır
 LIVE = False      # True: arxivə baxmadan yenidən yüklə (təhvildən əvvəlki son yoxlama, --live)
 SNAP_MAX_DAYS = 14   # köhnə arxiv canlı yoxlanır
 SNAP_USED = {}    # url -> arxiv tarixi (bu yoxlamada arxivdən oxunanlar)
@@ -1239,6 +1247,27 @@ def snap_path(url, render=False):
     import hashlib
     key = ("render:js:" if render else "") + str(strip_text_fragment(url))
     return SNAP_DIR / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:24] + ".json.gz")
+
+
+def table_view(url, term, render=False):
+    """Rəqəmin cədvəldəki sütunu (table_view.py). Cədvəl tapılmasa, boş sətir."""
+    import table_view as T
+    url = strip_text_fragment(url)
+    status, _, note, raw = fetch_snap(url, render=render)
+    if status != 200 or note:
+        return ""
+    try:
+        if raw:
+            return T.html_view(raw, term)
+        p = snap_path(url).with_suffix("").with_suffix(".pdf") if SNAP_DIR is not None else None
+        if p is not None and not p.exists():   # köhnə arxivdə PDF faylı yoxdur
+            _fetch_once(url)
+            if PDF_BODY.get(url):
+                p.write_bytes(PDF_BODY.pop(url))
+        body = p.read_bytes() if p is not None and p.exists() else PDF_BODY.get(url)
+        return T.pdf_view(body, term) if body else ""
+    except Exception as e:
+        return "(cədvəl oxunmadı: %s)" % type(e).__name__
 
 
 def fetch_rendered(url, timeout=30):
@@ -1299,6 +1328,8 @@ def fetch_snap(url, headers=None, render=False):
     if SNAP_DIR is not None and r[0] == 200 and not r[2]:
         try:
             SNAP_DIR.mkdir(parents=True, exist_ok=True)
+            if PDF_BODY.get(url):
+                snap_path(url).with_suffix("").with_suffix(".pdf").write_bytes(PDF_BODY.pop(url))
             snap_path(url, render).write_bytes(gzip.compress(json.dumps(
                 {"url": url, "fetched": today().isoformat(), "status": r[0], "note": r[2], "text": r[1], "raw": r[3],
                  "final": FINAL_URL.get(url), "render": "js" if render else None}).encode("utf-8")))
@@ -2488,7 +2519,7 @@ def check_factcheck(R, stem, findings):
     try:
         data = json.loads(path.read_text(encoding="utf-8"))
     except FileNotFoundError:
-        R.bad("FAKT YOXLAMASI FAYLI YOXDUR: %s. Əsas rəqəmləri verified-research:fact-checker subagentinə yoxlat; "
+        R.bad("FAKT YOXLAMASI FAYLI YOXDUR: %s. Əsas rəqəmləri deepsearch-harness:fact-checker subagentinə yoxlat; "
               "o hər tapıntı üçün hökmü bu fayla yazır" % path.name)
         return 0, len(keyf)
     except ValueError as e:
@@ -2496,7 +2527,7 @@ def check_factcheck(R, stem, findings):
         return 0, len(keyf)
     if not receipt_ok(path):
         R.bad("FAKT YOXLAMASI FACT-CHECKER-DƏN DEYİL: %s fact-checker subagentinin Write aləti ilə yazılmayıb və ya sonra dəyişib. "
-              "Faylı özün yazma və dəyişmə; verified-research:fact-checker-i yenidən çağır" % path.name)
+              "Faylı özün yazma və dəyişmə; deepsearch-harness:fact-checker-i yenidən çağır" % path.name)
         return 0, len(keyf)
     items = data.get("checked") if isinstance(data, dict) else data
     by = {str(x.get("id")): x for x in _lst(items) if isinstance(x, dict) and x.get("id") not in (None, "")}
@@ -2646,7 +2677,7 @@ def check_attribution(R, stem, findings, src_text):
     apath = Path(str(stem) + ".attribution.json")
     if not apath.exists():
         if key_ids:
-            R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ YOXDUR: %s. verified-research:attribution-judge-i çağır; "
+            R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ YOXDUR: %s. deepsearch-harness:attribution-judge-i çağır; "
                   "o hər əsas tapıntılı cümlə üçün hökmü bu fayla yazır" % apath.name)
         return info
     try:
@@ -2656,7 +2687,7 @@ def check_attribution(R, stem, findings, src_text):
         return info
     if not receipt_ok(apath):
         R.bad("CÜMLƏ-SÜBUT HÖKMLƏRİ ATTRIBUTION-JUDGE-DƏN DEYİL: %s attribution-judge subagentinin Write aləti ilə "
-              "yazılmayıb, sonra dəyişib və ya hökmdən sonra claims.json yenilənib (sübut dəyişib). Faylı özün yazma və dəyişmə; verified-research:attribution-judge-i "
+              "yazılmayıb, sonra dəyişib və ya hökmdən sonra claims.json yenilənib (sübut dəyişib). Faylı özün yazma və dəyişmə; deepsearch-harness:attribution-judge-i "
               "yenidən çağır" % apath.name)
         return info
     verdicts = _sidecar_list(adata, ("verdicts", "checked", "attribution", "judgements", "judgments"))
@@ -4491,10 +4522,10 @@ def check_brainstorm(R, stem, token_mode, hyp_ids=None, angle_ids=None, cov_sect
     # shortcut: "by" əsas agentin öz bəyanıdır, questioner-in işlədiyini sübut etmir; saxtalaşdırma görünsə, hook qəbzi lazımdır
     if len(lenses - {"after_findings"}) < 3 or len(lenses_used) < 3:
         R.bad("SUAL BAXIŞLARI AZDIR: ideyalar ən azı 3 fərqli baxışdan gəlməli və ən azı 3 baxışdan sual seçilməlidir "
-              "(\"by\" sahəsi; indiki: %s; seçilən: %s). verified-research:questioner-i asker, skeptic, insider, outsider "
+              "(\"by\" sahəsi; indiki: %s; seçilən: %s). deepsearch-harness:questioner-i asker, skeptic, insider, outsider "
               "baxışları ilə paralel çağır" % (", ".join(sorted(lenses)) or "yoxdur", ", ".join(sorted(lenses_used)) or "yoxdur"))
     if "after_findings" not in lenses:
-        R.bad("TAPINTILARDAN DOĞAN SUAL YOXDUR: ilk tapıntılardan sonra verified-research:questioner-i after_findings baxışı ilə "
+        R.bad("TAPINTILARDAN DOĞAN SUAL YOXDUR: ilk tapıntılardan sonra deepsearch-harness:questioner-i after_findings baxışı ilə "
               "çağır və suallarını brainstorm.json-a əlavə et")
     if len(kinds) < BRAIN_MIN_KINDS:
         R.bad("BEYİN FIRTINASI NÖVLƏRİ AZDIR: ən azı %d fərqli kind lazımdır (indiki: %d: %s)"
@@ -6195,7 +6226,7 @@ def verify(report_path, delay=1.0, out=sys.stdout):
         crit["author"] = author
         if author != "critic":
             R.bad("TƏNQİD MÜSTƏQİL DEYİL: critique.json-u hesabatın müəllifi yazıb (author: %s). "
-                  "verified-research:critic subagentini işə sal" % author)
+                  "deepsearch-harness:critic subagentini işə sal" % author)
         elif token_mode and not critique_receipt_ok(critique_path):
             R.bad("TƏNQİD İMZASIZDIR: %s critic subagenti tərəfindən yazılmayıb və ya sonra etirazların mətni, "
                   "ciddiliyi, fərziyyələr və ya əks mövqe dəyişdirilib/silinib. critic faylı özü yazır (hook imzalayır); "

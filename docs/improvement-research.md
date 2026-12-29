@@ -1,4 +1,4 @@
-# verified-research: təkmilləşdirmə araşdırması (2026-12-20)
+# deepsearch-harness: təkmilləşdirmə araşdırması (2026-12-20)
 
 Bu sənəd pluginin indiki vəziyyətini (README, `skills/*/SKILL.md`, `agents/*.md`, `scripts/`, `tests/RESULTS.md`, iş gedən `skills/multi-angle` + `scripts/reframe.py` / `triangulate.py`) dərin araşdırma sistemləri, faktların yoxlanması üzrə elmi işlər və peşəkar araşdırma praktikası ilə müqayisə edir. Hər iddianın yanında açdığım ilkin mənbə var. Mənbədə rəqəm yoxdursa və ya yalnız vendor iddiasıdırsa, bunu ayrıca qeyd etmişəm. API əlçatanlığını bu konteynerdən 2026-12-20 tarixində `curl` ilə yoxlamışam (HTTP kodları aşağıda).
 

@@ -1,4 +1,4 @@
-# MƏQSƏD: verified-research pluginini tamamla və real şəraitdə sübut et
+# MƏQSƏD: deepsearch-harness pluginini tamamla və real şəraitdə sübut et
 
 Plugin qlobaldır: istənilən ölkə, dil və araşdırma növü (bazar, biznes, hədəf bazar, şirkət və maliyyə, elmi ədəbiyyat, hüquq və tənzimləmə, texniki, siyasət).
 
@@ -15,7 +15,7 @@ Müstəqil işlə. Yalnız bu hallarda dayan və soruş: pul xərcləyən addım
 
 - Yalnız `plugin.json` `.claude-plugin/` içində olur; qalan hər şey plugin kökündədir.
 - Yüklənmə statusu: `claude --plugin-dir . plugin list` (bayraq `plugin` sözündən **əvvəl** gəlir; sonra yazanda "unknown option" xətası verir).
-- Komponent siyahısı və token xərci: `claude --plugin-dir . plugin details verified-research`.
+- Komponent siyahısı və token xərci: `claude --plugin-dir . plugin details deepsearch-harness`.
 - Sessiyada: `/reload-plugins`, `/plugin` (Installed və Errors tabları), `/hooks`.
 - `PostToolUse` hook-unda yalnız **2** çıxış kodu stderr-i Claude-a göstərir; 1 kodu bloklamır və yalnız istifadəçiyə görünür. `scripts/hook_verify.py` buna görə 2 qaytarır.
 - Hook faylın yolunu stdin-dən JSON kimi alır: `.tool_input.file_path`.

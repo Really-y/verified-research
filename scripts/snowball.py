@@ -168,8 +168,8 @@ def _retry_after_delay(error, default):
 def _user_agent():
     mailto = os.environ.get("VERIFIED_RESEARCH_OPENALEX_MAILTO", "").strip()
     if mailto:
-        return "verified-research (snowball; mailto:%s)" % mailto
-    return "verified-research (snowball)"
+        return "deepsearch-harness (snowball; mailto:%s)" % mailto
+    return "deepsearch-harness (snowball)"
 
 
 def fetch_json(url):

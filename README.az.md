@@ -1,4 +1,4 @@
-# verified-research
+# deepsearch-harness
 
 [English](README.md) · **Azərbaycanca**
 
@@ -10,24 +10,26 @@ Marketplace kimi (GitHub-dan):
 
 ```
 /plugin marketplace add Really-y/verified-research
-/plugin install verified-research@verified-research
+/plugin install deepsearch-harness@deepsearch-harness
 ```
+
+**Əvvəl `verified-research` adı ilə quraşdırmısınız?** Plugin-in adı dəyişib: yuxarıdakı iki əmrlə yenidən quraşdırın, köhnəsini silin (`/plugin uninstall verified-research@verified-research`). Bilik bazanız və ayarlarınız qalır.
 
 Və ya yerli qovluqdan, yalnız bu sessiya üçün:
 
 ```bash
-claude --plugin-dir /yol/verified-research
+claude --plugin-dir /yol/deepsearch-harness
 ```
 
-Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?", "Which three Gulf countries are the best export targets for hazelnuts?") və ya skill-i birbaşa çağırın: `/verified-research:research-method`. Hesabat sualın dilində yazılır.
+Sualı istənilən dildə yazın ("Almaniyada üzvi qida bazarı nə qədərdir?", "Which three Gulf countries are the best export targets for hazelnuts?") və ya skill-i birbaşa çağırın: `/deepsearch-harness:research` (audit səviyyəsi üçün `/deepsearch-harness:research-method`). Hesabat sualın dilində yazılır.
 
 ## Tərkibi
 
-- Skill-lər: `research-method`, `research-types`, `source-quality`, `market-research`, `critical-review`, `multi-angle`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`, `global-regional-research`, `marketing-research`, `tech-recommendation`
-- Subagentlər: `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `questioner` (soruşmadığınız sualları tapır; tam cavabı bir rəqəm, tarix, ad və ya qayda olan sualda çağırılmır), `attribution-judge` (cümlə ilə sitatı tutuşdurur), `report-editor`
+- Skill-lər: `research` (standart yol), `research-method` (audit səviyyəsi), `research-types`, `source-quality`, `market-research`, `critical-review`, `multi-angle`, `source-map`, `research-tools`, `business-analysis`, `target-markets`, `competitor-watch`, `report-template`, `global-regional-research`, `marketing-research`, `tech-recommendation`
+- Subagentlər: `collector` (standart yolda bir bölmənin faktlarını toplayır və yoxlayır), `checker` (sitatın doğrudan həmin iddia haqqında olduğunu yoxlayır), `reviewer` (yalnız sualı və qaralamanı oxuyub nəyin çatışmadığını deyir), `researcher` (sahə tapşırıqda verilir: market, competitor, customer, marketing, company, literature, regulatory, technical, policy), `fact-checker`, `critic`, `questioner` (soruşmadığınız sualları tapır; tam cavabı bir rəqəm, tarix, ad və ya qayda olan sualda çağırılmır), `attribution-judge` (cümlə ilə sitatı tutuşdurur), `report-editor`
 - Hook: `reports/*.md` yazılanda `scripts/verify_report.py` işə düşür; uğursuzluq Claude-a qaytarılır
-- Skriptlər: `verify_report.py` (yoxlama), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası), `reframe.py` / `triangulate.py` (fərqli yanaşmalar və trianqulyasiya), `brainstorm.py` (beyin fırtınası vərəqi), `api_data.py` (IMF, Dünya Bankı, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL rəqəmləri sorğu ilə yoxlanır; GLEIF LEI axtarışı), `snowball.py` (OpenAlex istinad zənciri, geri çəkilmiş məqalə bayrağı), `paper_check.py` (geri çağırma və açıq PDF; arXiv preprintləri və Zenodo tipli DOI-lər DataCite ilə), `country_sources.py` (Wikidata-dan ölkə mənbə xəritəsi qaralaması), `next_round.py` (növbəti raund planı: boşluq/tək-domen bölmələri üçün sınanmamış dillər, istifadə olunmamış rəsmi saytlar, ayrılan yanaşma yoxlamaları və sorğu təklifləri; məsləhət xarakterli)
-- Yönləndirmə: `prompt_router.py` (UserPromptSubmit hook-u) fakt, rəqəm və ya qanun soruşan sualda modelə `research-method` skill-ini xatırladır, yaddaşdan cavab verməsin deyə (benchmarkda bir tələ sualı skill-siz, yaddaşdan və səhv ölkə haqqında cavablanmışdı). Heç vaxt bloklamır.
+- Skriptlər: `evidence.py` (faktı tapılan anda mənbədə yoxlayır, hesabata linkləri yazır, linksiz rəqəmi göstərir), `verify_report.py` (audit yoxlaması), `fetch_text.py` (mənbə mətnini yoxlamanın gördüyü kimi göstərir, hərfi sitat üçün), `save_findings.py` (SQLite və CSV), `findings_kb.py` (yoxlanılmış tapıntıların bilik bazası), `reframe.py` / `triangulate.py` (fərqli yanaşmalar və trianqulyasiya), `brainstorm.py` (beyin fırtınası vərəqi), `api_data.py` (IMF, Dünya Bankı, OECD, Eurostat, ECB, BIS, SEC EDGAR XBRL rəqəmləri sorğu ilə yoxlanır; GLEIF LEI axtarışı), `snowball.py` (OpenAlex istinad zənciri, geri çəkilmiş məqalə bayrağı), `paper_check.py` (geri çağırma və açıq PDF; arXiv preprintləri və Zenodo tipli DOI-lər DataCite ilə), `country_sources.py` (Wikidata-dan ölkə mənbə xəritəsi qaralaması), `next_round.py` (növbəti raund planı: boşluq/tək-domen bölmələri üçün sınanmamış dillər, istifadə olunmamış rəsmi saytlar, ayrılan yanaşma yoxlamaları və sorğu təklifləri; məsləhət xarakterli)
+- Yönləndirmə: `prompt_router.py` (UserPromptSubmit hook-u) fakt, rəqəm və ya qanun soruşan sualda modelə `research` skill-ini xatırladır, yaddaşdan cavab verməsin deyə (benchmarkda bir tələ sualı skill-siz, yaddaşdan və səhv ölkə haqqında cavablanmışdı). Heç vaxt bloklamır.
 - Təhlükəsizlik: `guard_bash.py` PreToolUse hook-u səhifədən gələn təlimatla icra oluna biləcək açıq təhlükəli axınları bloklayır (`curl … | sh`, gizli faylın şəbəkəyə göndərilməsi, `env | curl`); adi əmrlər keçir. Söndürmək: `VERIFIED_RESEARCH_GUARD=off`. `fetch_text.py` səhifə mətnini "data, təlimat deyil" markerləri arasında verir və agentə yönəlmiş təlimatı xəbərdarlıqla işarələyir.
 
 İş datası (`reports/`, `data/research.db`, `research-data/sources/`, `.env`) plugin qovluğunda deyil, işlədiyiniz qovluqda saxlanılır. **Claude-u plugin qovluğunun içindən yox, ayrıca iş qovluğundan işə salın:** Claude Code `--plugin-dir` qovluğunun içinə yazmağı həssas fayl dəyişikliyi sayır və başsız rejimdə (`claude -p`) bloklayır.
@@ -73,7 +75,7 @@ Beynəlxalq mənbələr `skills/source-map/references/global.md`-dədir. Hazır 
 
 Kompüterinizdə [SearXNG](https://github.com/searxng/searxng) işləyəndə hər sorğu Yandex, Bing, DuckDuckGo, Naver və regional motorlara da gedir (API açarı lazım deyil). Sınaqda gürcü, rus və ingilis dilində 3 sorğu 90 saytdan 127 fərqli səhifə verdi. SearXNG olmadan plugin yalnız Claude-un daxili axtarışından istifadə edir.
 
-**Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./verified-research/scripts/searxng_setup.py`. Yoxlama: `python3 ./verified-research/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
+**Heç nə etmək lazım deyil.** İlk araşdırmada Claude SearXNG-ni özü qurur: Docker varsa konteyner kimi, yoxdursa ayrıca Python mühitində (Python 3.10+, təxminən 200 MB, GitHub və PyPI-dan yüklənir). Sonra plugin onu hər Claude Code seansının əvvəlində işə salır və heç bir ayar olmadan `127.0.0.1:8888`-də tapır. Quraşdırma alınmasa, araşdırma daxili axtarışla davam edir. İmtina üçün: `VERIFIED_RESEARCH_SEARXNG=off`. Əl ilə qurmaq: `python3 ./deepsearch-harness/scripts/searxng_setup.py`. Yoxlama: `python3 ./deepsearch-harness/scripts/searxng_setup.py --status`. Ətraflı: [docs/searxng.md](docs/searxng.md).
 
 Eyni addım ikinci mənbə kimi [RustXNG](https://github.com/sahenjp/rustxng)-ni (SearXNG-in Rust versiyası, `full` profili, `127.0.0.1:29484`) də qurur: Docker varsa konteyner, yoxdursa Rust (cargo) varsa mənbədən. Hər axtarış ona da gedir. Benchmark: [tests/RESULTS.md](tests/RESULTS.md). İmtina: `VERIFIED_RESEARCH_RUSTXNG=off`.
 
@@ -85,18 +87,18 @@ Python 3.9+ və `pypdf` (bir çox statistika qurumu datanı PDF kimi yayır). S�
 
 ```bash
 python3 -m venv .venv && .venv/bin/pip install pypdf reportlab
-PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir /yol/verified-research
+PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir /yol/deepsearch-harness
 ```
 
 ## Komanda ilə paylaşma
 
-1. **Git repo + marketplace (tövsiyə olunur).** Repoda `.claude-plugin/marketplace.json` var. Komanda üzvləri `/plugin marketplace add Really-y/verified-research` və `/plugin install verified-research@verified-research` yazır; yeniləmələr `/plugin marketplace update` ilə gəlir.
+1. **Git repo + marketplace (tövsiyə olunur).** Repoda `.claude-plugin/marketplace.json` var. Komanda üzvləri `/plugin marketplace add Really-y/verified-research` və `/plugin install deepsearch-harness@deepsearch-harness` yazır; yeniləmələr `/plugin marketplace update` ilə gəlir.
 2. **Layihəyə bağlamaq.** Layihənin `.claude/settings.json` faylına marketplace-i və plugin-i əlavə edin ki, repo-nu açan hər kəsə avtomatik təklif olunsun:
    ```json
-   {"extraKnownMarketplaces": {"verified-research": {"source": {"source": "github", "repo": "Really-y/verified-research"}}},
-    "enabledPlugins": {"verified-research@verified-research": true}}
+   {"extraKnownMarketplaces": {"deepsearch-harness": {"source": {"source": "github", "repo": "Really-y/verified-research"}}},
+    "enabledPlugins": {"deepsearch-harness@deepsearch-harness": true}}
    ```
-3. **Arxiv.** `claude --plugin-dir verified-research.zip` da işləyir; qapalı mühitlər üçün qovluğu zip kimi paylaşın.
+3. **Arxiv.** `claude --plugin-dir deepsearch-harness.zip` da işləyir; qapalı mühitlər üçün qovluğu zip kimi paylaşın.
 4. **Nəticələri paylaşmaq.** `reports/*.md` + `*.quality.md` + `*.findings.json` birlikdə paylaşılır: oxucu hər rəqəmin mənbəsini və skriptin hökmünü görür. `data/research.db` komandanın ortaq tarixçəsidir; onu ortaq qovluqda saxlayın və ya hər araşdırmadan sonra CSV-ni ixrac edin.
 
 ## Looker Studio-ya CSV qoşmaq
@@ -128,10 +130,10 @@ Claude Code-da üç yol var (sənəd: code.claude.com/docs/en/scheduled-tasks, /
 cd /yol/is-qovlugu                       # reports/, data/research.db burada
 export PATH="/yol/is-qovlugu/.venv/bin:$PATH"
 claude -p "$(cat watch-prompt.txt)" \
-  --plugin-dir /yol/verified-research \
+  --plugin-dir /yol/deepsearch-harness \
   --permission-mode acceptEdits --permission-prompts none \
   --allowedTools "WebSearch" "WebFetch" "Read" "Write" "Edit" "Glob" "Grep" "Skill" "Agent" \
-    "Bash(python3 *verified-research/scripts/*)" \
+    "Bash(python3 *deepsearch-harness/scripts/*)" \
   --max-turns 150 --output-format json > "logs/watch-$(date +%F).json" 2>&1
 ```
 

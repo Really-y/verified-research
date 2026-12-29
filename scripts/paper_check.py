@@ -24,7 +24,7 @@ import urllib.request
 from pathlib import Path
 
 DEFAULT_EMAIL = "research-bot@example.org"
-USER_AGENT = "verified-research (paper_check)"
+USER_AGENT = "deepsearch-harness (paper_check)"
 TIMEOUT = 25
 MIN_INTERVAL = 1.0
 RETRY_STATUS = {429, 502, 503, 504}
@@ -128,7 +128,7 @@ def unpaywall_email():
 
 def user_agent(email=None):
     email = email or unpaywall_email()
-    return "verified-research (paper_check; mailto:%s)" % email
+    return "deepsearch-harness (paper_check; mailto:%s)" % email
 
 
 def _mailto(email=None):

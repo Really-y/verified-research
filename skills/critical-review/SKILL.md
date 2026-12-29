@@ -1,6 +1,6 @@
 ---
 name: critical-review
-description: Use before finalising any report that draws conclusions or makes recommendations, and whenever the user asks for critique, a devil's advocate view, risks, weaknesses or a second opinion on an idea or plan.
+description: Use in audit-grade runs (research-method) before finalising the report, and whenever the user asks for critique, a devil's advocate view, risks, weaknesses or a second opinion on an idea or plan.
 ---
 
 # Tənqidi baxış
@@ -8,7 +8,7 @@ description: Use before finalising any report that draws conclusions or makes re
 Hesabatı yazan özünü tənqid edə bilmir. Buna görə tənqidi ayrı subagent aparır və hər etiraza yazılı cavab verilir.
 
 ## Addımlar
-1. Hesabatın qaralaması, `findings.json`, `coverage.json`, `hypotheses.json` və `angles.json` hazır olanda `verified-research:critic` subagentini çağır. Ona öz nəticəni müdafiə edən izahat vermə; yalnız faylları ver.
+1. Hesabatın qaralaması, `findings.json`, `coverage.json`, `hypotheses.json` və `angles.json` hazır olanda `deepsearch-harness:critic` subagentini çağır. Ona öz nəticəni müdafiə edən izahat vermə; yalnız faylları ver.
 2. critic faylı `reports/<ad>.critique.json`-a **özü yazır** (Write); hook onu imzalayır. Faylı sən yenidən yaratma: yalnız hər etirazın `response` və `response_note` sahələrini doldur (Edit). Etirazın mətnini, ciddiliyini, fərziyyələri və ya əks mövqeyi dəyişsən və ya silsən, imza pozulur və yoxlama rədd edir (`TƏNQİD İMZASIZDIR`).
 3. Hər etiraza cavab ver:
    - `accepted`: etiraz haqlıdır. Hesabatı dəyiş (nəticəni yumşalt, rəqəmi çıxar, ssenari əlavə et) və `response_note`-da nə dəyişdiyini yaz.

@@ -1,11 +1,11 @@
 ---
 name: target-markets
-description: Use when choosing, comparing or prioritising countries or regions as target markets, for export, market entry or expansion decisions. Always used together with research-method.
+description: Use when choosing, comparing or prioritising countries or regions as target markets, for export, market entry or expansion decisions. Used together with research, which holds the fact and citation rules.
 ---
 
 # Hədəf bazar seçimi
 
-> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `verified-research:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 ## Addımlar
 1. **Məhsulu və məhdudiyyətləri dəqiqləşdir:** məhsul və ya xidmət (ticarət üçün HS kodu), büdcə, satış modeli (ixrac, onlayn, yerli tərəfdaş, nümayəndəlik), istisna olunan ölkələr.

@@ -1,11 +1,11 @@
 ---
 name: market-research
-description: Use for any full market study of a product, sector or country market. Enforces a twelve-part coverage checklist so no part of the market is silently skipped. Always used together with research-method.
+description: Use for any full market study of a product, sector or country market. Enforces a twelve-part coverage checklist so no part of the market is silently skipped. Used together with research, which holds the fact and citation rules.
 ---
 
 # Tam bazar araşdırması
 
-> **Əvvəlcə `research-method`.** Bu skill təkbaşına işləmir: tapıntı formatı, hərfi sitat qaydası, fayl adları və avtomatik yoxlama `verified-research:research-method`-dadır. O, bu sessiyada hələ yüklənməyibsə, indi `Skill` aləti ilə onu çağır, sonra buraya qayıt.
+> **Əvvəlcə `deepsearch-harness:research`.** Standart yolda bu skill yalnız **sual və meyar siyahısıdır**: faktlar `research` qaydası ilə (`ev/*.json`, `[[id]]`) yazılır. Aşağıdakı `coverage.json`, `findings.json`, `brief.json`, token, subagent və skript tələbləri yalnız istifadəçi audit səviyyəsi istəyəndə (`research-method`) qüvvədədir.
 
 Bazar araşdırması on iki bölmənin hamısını əhatə etməlidir. Araşdırmadan **əvvəl** `reports/<ad>.coverage.json` yarat, işlədikcə yenilə. Skript on iki açarın hamısını tələb edir.
 

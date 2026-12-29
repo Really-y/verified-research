@@ -1,6 +1,6 @@
 # Azərbaycan (AZ)
 
-Yoxlanılıb: 2026-11-26, `verified-research/0.4` User-Agent-i ilə; `robots.txt` hər birində oxunub (heç biri istifadə olunan yolları qadağan etmir).
+Yoxlanılıb: 2026-11-26, `deepsearch-harness/0.4` User-Agent-i ilə; `robots.txt` hər birində oxunub (heç biri istifadə olunan yolları qadağan etmir).
 
 | Qurum | URL | Hansı data | Səviyyə | Status |
 |---|---|---|---|---|

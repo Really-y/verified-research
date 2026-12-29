@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""UserPromptSubmit hook: fakt, rəqəm və ya qanun soruşan sualı research-method skill-inə yönəldir.
+"""UserPromptSubmit hook: fakt, rəqəm və ya qanun soruşan sualı research skill-inə yönəldir.
 
 Benchmarkda (2026-12-21, ae_trap_personal_income_tax) model "BƏƏ-də ... 15%-lik vergi həddi nədir?" sualını
 skill-i çağırmadan, 0 alətlə, yaddaşdan cavabladı və BƏƏ-ni ABŞ kimi oxudu. Bu hook belə suallara qısa
@@ -44,8 +44,8 @@ CHAT_RE = re.compile(r"^\s*(?:davam|ok|okay|hə|yox|sağ ?ol|təşəkkür\w*|tha
 SLASH_RE = re.compile(r"^\s*/[\w:.-]+(?:\s|$)")   # /komanda (yol yox: "/home/..." birinci sözdə ikinci "/" saxlayır)
 
 NOTE = (
-    "verified-research: əgər bu mesaj fakt, rəqəm, qiymət və ya qanun soruşursa, cavab verməzdən əvvəl research-method "
-    "skill-ini işlət (market/legal kimi xüsusi skill uyğundursa, onu). Belə halda rəqəmi, dərəcəni və ya qanunu yaddaşdan "
+    "deepsearch-harness: əgər bu mesaj fakt, rəqəm, qiymət və ya qanun soruşursa, cavab verməzdən əvvəl deepsearch-harness:research "
+    "skill-ini işlət (audit səviyyəsi açıq istənilibsə, research-method). Belə halda rəqəmi, dərəcəni və ya qanunu yaddaşdan "
     "vermə, hətta sualın əsası (premise) yanlış görünsə belə: yanlışlığı da mənbə ilə göstər. Ölkə və qurum qısaltmalarını "
     "açıq yaz (məsələn BƏƏ = Birləşmiş Ərəb Əmirlikləri, ABŞ = Amerika Birləşmiş Ştatları) və cavabın həmin ölkəyə aid "
     "olduğunu yoxla. Mesaj kod, fayl və ya söhbət haqqındadırsa, bu qeydi nəzərə alma.")
