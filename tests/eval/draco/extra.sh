@@ -10,10 +10,11 @@ if [ "$arm" = hyper ]; then
    --max-turns 600 --max-budget-usd "$CAP" --output-format stream-json --verbose < /dev/null > logs/session.jsonl 2> logs/stderr.txt; rc=$?
   if [ ! -f report.md ]; then f=$(ls -S research/notes/final_report*.md 2>/dev/null | head -1); [ -n "$f" ] && cp "$f" report.md; fi
 else
+  [ "$arm" = storm ] && export BRIDGE_MODEL="${STORM_MODEL:?}"   # cari model STORM-un "step by step" tapşırıqlarını rədd edir
   python3 $A/bridge/bridge.py "$PORT" "$d/logs/cost.json" "$CAP" > logs/bridge.txt 2>&1 & B=$!; sleep 2
   if [ "$arm" = gptr ]; then
     export OPENAI_API_KEY=x OPENAI_BASE_URL="http://127.0.0.1:$PORT/v1" FAST_LLM=openai:claude SMART_LLM=openai:claude STRATEGIC_LLM=openai:claude EMBEDDING=huggingface:sentence-transformers/all-MiniLM-L6-v2 \
-      RETRIEVER=searx SEARX_URL=http://127.0.0.1:8888 USER_AGENT="gpt-researcher/1.0" PYTHONPATH=/home/user/assafelovic/gpt-researcher
+      RETRIEVER=searx SEARX_URL="http://127.0.0.1:$PORT" USER_AGENT="gpt-researcher/1.0" PYTHONPATH=/home/user/assafelovic/gpt-researcher
     timeout 7200 $A/venv-gptr/bin/python /home/user/assafelovic/gpt-researcher/cli.py "$q" --report_type deep --no-pdf --no-docx > logs/out.txt 2> logs/stderr.txt; rc=$?
     f=$(ls -S outputs/*.md 2>/dev/null | head -1); [ -n "$f" ] && python3 -I -c "import re,sys;t=open(sys.argv[1]).read();open('report.md','w').write(re.sub(r'\A---\n.*?\n---\n','',t,flags=re.S))" "$f"
   else timeout 7200 $A/venv-storm/bin/python $A/storm_run.py "$PORT" "$W/tasks/$t.question.txt" "$d/out" > logs/out.txt 2> logs/stderr.txt; rc=$?; fi
