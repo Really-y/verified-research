@@ -12,13 +12,13 @@ Qayda: `tests/eval/draco/PROTOCOL.md`, "3-cü tur" (sessiyalardan əvvəl). Plug
 | hyper (hyperresearch) | 73,9 | 67 | 70 | 85 | 17,15 |
 | deerflow | 68,4 | 67 | 54 | 85 | 11,11 |
 | gptr (GPT Researcher) | 65,6 | 67 | 66 | 64 | 12,46 |
-| storm (STORM) | 27,9 | 37 | 0 | 47 | 11,28 |
+| ~~storm (STORM)~~, sıralamadan çıxarılıb | (27,9) | (37) | (0) | (47) | 11,28 |
 
 **2-ci və 3-cü tur birlikdə (6 tapşırıq, 6 sahə):** ours 79,5; skill199 78,5; plain 77,5; deerflow 73,3. Tapşırıq üzrə qalib/məğlub: `plain`-ə qarşı 4/2, `skill199`-a qarşı 3/2 (biri bərabər), `deerflow`-a qarşı 6/0.
 
-**Hökm.** Əvvəlcədən yazılmış qayda ilə "hamısından yaxşı": bəli, orta bal hər rəqibdən yüksəkdir. Amma `skill199` (1,0 bal) və `plain` (2,0 bal) ilə fərq təsadüfdən seçilmir. "2 qat yaxşı" (itirilən balın yarısı) yalnız STORM-a qarşı ödənir, o isə müqayisə üçün etibarlı deyil (aşağıda). Hakim razılaşması 265/269.
+**Hökm.** Əvvəlcədən yazılmış qayda ilə "hamısından yaxşı": bəli, orta bal hər rəqibdən yüksəkdir. Amma `skill199` (1,0 bal) və `plain` (2,0 bal) ilə fərq təsadüfdən seçilmir. "2 qat yaxşı" (itirilən balın yarısı) heç bir etibarlı rəqibə qarşı ödənmir. Hakim razılaşması 265/269.
 
-**Əlavə üç rəqib haqqında:** hyperresearch bu suallarda özü qısa axınını seçdi (10–16 dəqiqə, bir iş ~5,7 USD), tam 16 mərhələlik axını sınanmayıb; gizlədici brauzer söndürülüb. GPT Researcher və STORM `bridge.py` ilə işləyib. STORM əvvəlki nəsil modellə işləyib və Vikipediya üslublu məqalə yazır, tapşırığın sualına birbaşa cavab vermir: bu, onun təyinatına uyğun olmayan sınaqdır.
+**Əlavə üç rəqib haqqında:** hyperresearch bu suallarda özü qısa axınını seçdi (10–16 dəqiqə, bir iş ~5,7 USD), tam 16 mərhələlik axını sınanmayıb; gizlədici brauzer söndürülüb. GPT Researcher və STORM `bridge.py` ilə işləyib. **STORM-un balı etibarlı deyil:** bölmələr birləşdiriləndə istinad nömrələri mənbə siyahısı ilə uyğunluğunu itirib (`e179559d`-də onluq kəsrli 32 cümlədən yalnız 4-ü göstərilən mənbədə tapılır, halbuki modelin öz bölmələrində 28/28 düzdür). Səbəbin STORM-un kodu, yoxsa bizim qoşulma mühiti olduğu müəyyən edilmədi. Bundan başqa, o, əvvəlki nəsil modellə işləyib və Vikipediya üslublu məqalə yazır, tapşırığın sualına birbaşa cavab vermir: bu, onun təyinatına uyğun olmayan sınaqdır.
 
 ## 2026-12-29, DRACO 2-ci tur (toxunulmamış 3 tapşırıq): "hamısından yaxşı" HƏ (kiçik fərqlə), "2 qat" YOX
 
