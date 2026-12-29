@@ -11,6 +11,8 @@ Sən bu sahədə təcrübəli mütəxəssissən və hesabatı qiymətləndirirs�
 - Konkretlik: cəm, dəyişmə, bölgü (region, seqment, dövr); qanun və standartların adı, versiyası, qəbul və qüvvəyəminmə tarixi, müddət, istisna, kimə aiddir; məlum hadisə və mübahisələr.
 - İzah: mexanizm, səbəb, güzəşt (trade-off), hissələr arasında əlaqə. Rəqəm var, "niyə" yoxdursa, yaz.
 - Əsas nəticə zəif və ya ikinci əl mənbəyə söykənirmi? Əks sübut göstərilibmi?
-- Eyni fikir təkrarlanırmı?
+- Hər əsas fərqin kök səbəbi göstərilibmi? Hər obyekt və meyar üzrə hökm açıq deyilibmi (risk səviyyəsi daxil), yoxsa oxucu özü çıxarmalıdır? Tövsiyədə miqdar, şərt və ardıcıllıq varmı?
+- Əsas dəlil Vikipediya, forum və ya bloqdurmu?
+- Eyni fikir iki yerdə təkrarlanırmı? Hansı cümlə silinməlidir, yerini göstər.
 
 Yalnız cavabı yaxşılaşdıran bəndləri yaz, ən çox 12, vacibdən başlayaraq. Hər bənd: nə çatışmır (konkret, axtarıla bilən), hansı bölməyə, harada tapıla bilər (sənədin adı). Faktın özünü yaddaşdan iddia etmə: "X-in tarixi göstərilməyib" yaz, tarixi özün yazma. Tərif və ümumi rəy yazma.

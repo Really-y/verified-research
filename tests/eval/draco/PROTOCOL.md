@@ -45,4 +45,14 @@ Məqsəd: 2-ci turun kiçik üstünlüyünün 1-ci turda uduzduğumuz sahələrd
   - Ümumi hökm ("hamısından yaxşı", 6 tapşırıq) ilk üç rəqib üçündür; əlavə üçü ilə müqayisə 3 tapşırıqda ayrıca yazılır.
 - Nəticə necə çıxsa, elə yazılır; bundan sonra bu versiya üçün yeni tur işlədilmir.
 
+## 4-cü tur (qayda sessiyalardan əvvəl yazılıb, 2026-12-29), versiya 0.16.0
+
+2 və 3-cü turun tapşırıqları 0.16.0 üçün inkişaf materialıdır: itirilən ballar onlarda oxunub. Dəyişiklik yalnız ümumi qaydalardır (təkrar, zəif mənbə, kök səbəb, açıq hökm, icra oluna bilən tövsiyə); heç bir tapşırığın rəqəmi və ya mövzusu plugin-ə yazılmayıb.
+- **Tapşırıqlar:** eyni düsturla General Knowledge, Law və Shopping sahələrinin ikinci tapşırığı. Meyarları oxunmayıb.
+- **Qollar:** `ours` və əvvəlki turların ən güclü üç rəqibi: `skill199`, `plain`, `hyper` (rejimini özü seçir). Zəif çıxan `deerflow` və `gptr` xərcə görə buraxılır; onlar haqqında yeni iddia edilmir.
+- **Xərc:** ümumi hədd 75 USD; sessiya həddi 8 USD, `hyper` üçün 15 USD.
+- **Hökm:** "hamısından yaxşı" və "2 qat yaxşı" 1-ci turun qaydası ilə, hər rəqib üçün ayrıca. Əlavə olaraq 2–4-cü turun birləşmiş balı yazılır (versiya fərqi qeyd olunur).
+- **Rəqəm dəqiqliyi:** seçilmiş üç tapşırıqdan ilk ikisində (General Knowledge, Law). Hesabatın özü haqqında cümlələr (neçə fakt yoxlanıb, neçə mənbə açılıb, söz sayı) **bütün qollar üçün** çıxarılmır: 3-cü turda bu, qollar arasında fərqli tətbiq olunmuşdu.
+- Nəticə necə çıxsa, elə yazılır; bu versiya üçün tur təkrarlanmır.
+
 **Məhdudiyyətlər.** Az tapşırıq: istiqamət göstərir. Qiymətləndirən model yarışan modellə eyni ailədəndir. Meyarlar 2025-ci ilin sonuna görədir. Başqalarının dərc etdiyi DRACO balları (məsələn, hyperresearch 77,7) başqa hakim və başqa tapşırıqlarladır, bu nəticələrlə müqayisə olunmur. Bu turda olmayanlar: `hyperresearch` (bir tam işi 1,5–2,5 saat çəkir, ayrıca büdcə istəyir), GPT Researcher və STORM (ayrıca model və axtarış API açarları istəyir).

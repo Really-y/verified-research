@@ -113,4 +113,6 @@ with tempfile.TemporaryDirectory() as t:
     assert E.V.snap_dir_for(Path(tempfile.mkdtemp())).parts[-2:] == ("research", ".pages"), "ilk axtarış research-data/ yaradır"
     os.chdir("/")
 assert E.close("1,9", 1.887) and not E.close("2,1", 1.887) and E.close("145", 144.9) and E.close("4 522", 4522)
+for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.nvidia.com/t/1", 1), ("https://x.com.az/blog/a", 1), ("https://stat.gov.kz/a", 0), ("https://notreddit.com/a", 0), ("https://bloggers-law.org/a", 0)):
+    assert bool(E.WEAK_RE.search(u)) == bool(w), u
 print("test_evidence: OK")

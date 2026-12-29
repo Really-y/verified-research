@@ -24,6 +24,8 @@ import verify_report as V  # noqa: E402
 
 REF_RE = re.compile(r"\[\[([^\[\]]+)\]\](?!\()")
 GOOD = ("ok", "calc_ok")
+# shortcut: ünvana görə təxmin; adi domendəki bloq tutulmur, siyahı lazım olanda genişlənir
+WEAK_RE = re.compile(r"(?i)//(?:[^/]*\.)?(?:wikipedia\.org|reddit\.com|quora\.com|medium\.com|substack\.com|(?:forums?|community|discuss|blogs?)\.[^/]+)(?:/|$)|//[^/]+/(?:forums?|blogs?)/")
 FIELDS = ("claim", "value", "unit", "period", "url", "quote")
 SCALE = {"min": 1e3, "milyon": 1e6, "milyard": 1e9, "yuzmilyard": 1e11, "trilyon": 1e12, "kvadrilyon": 1e15}
 YEAR_RE = re.compile(r"(?<!\d)(?:19|20)\d{2}(?!\d)")
@@ -403,6 +405,11 @@ def cmd_render(path, lang):
             print("⚠ %s: %d" % (title, len(items)))
             for nums, seg in items[:20]:
                 print("   %s | %s" % (", ".join(nums), seg.strip()[:150]))
+    weak = [r for r in cited.values() if WEAK_RE.search(str(r.get("url") or ""))]
+    if weak:
+        print("ZƏİF MƏNBƏ (ensiklopediya, forum, bloq): %d. İlkin sənədlə əvəz et; yoxdursa, cümlədə mənbənin növünü de və qərarı ona söykəmə" % len(weak))
+        for r in weak:
+            print("   %s | %s | %s" % (r["id"], V.host_of(str(r["url"])), str(r.get("claim"))[:110]))
     unused = [r for i, r in rows.items() if i not in cited and r["status"] in GOOD]
     if unused:
         print("HESABATA DÜŞMƏYƏN təsdiqlənmiş fakt: %d / %d. Hər birinə bax: suala aiddirsə, uyğun cümləyə və ya cədvələ əlavə et" % (len(unused), len(rows)))

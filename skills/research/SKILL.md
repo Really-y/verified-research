@@ -46,7 +46,10 @@ Vacib boşluq varsa, bir dalğa da topla (ən çox 2 agent). Qərarı dəyişmə
 - Başda qərar və 4–6 əsas nəticə. Sonra sualın özünə uyğun bölmələr, risklər, tövsiyə, "nə tapılmadı". Uzunluğu suala görə seç.
 - **Hər faktın yanında** `[[id]]` yaz, xülasədə və cədvəldə də: "Bazar 983,1 mlrd tengedir [[bazar1]]." Cədvəlin hamısı bir mənbədəndirsə, sütun başlığına yazmaq kifayətdir. Linkləri əl ilə yazma. Öz fərziyyən olan rəqəmin yanına `[[own]]`.
 - **Təməl faktları buraxma:** müqayisə etdiyin hər obyekt üçün nə olduğunu, necə işlədiyini, nə vaxt yarandığını və ya qəbul edildiyini, kimə aid olduğunu bir-iki cümlə ilə, istinadla yaz. Sənə aydın görünən şey oxucuya lazımdır. Hissələrin rəqəmi varsa, cəmini və ortaq nəticəsini də hesabla.
-- **Yalnız rəqəm sadalama, izah et:** nə üçün belədir, necə işləyir, hissələr bir-birinə necə bağlıdır, bundan nə çıxır. Eyni nəticəni iki yerdə təkrarlama.
+- **Yalnız rəqəm sadalama, izah et:** hər əsas fərq və dəyişmə üçün kök səbəbi mənbə ilə yaz (hansı hadisə, qayda, quruluş), qalıcı amili müvəqqəti amildən ayır, bundan nə çıxdığını de.
+- **Hər fikir bir yerdə.** Qərar və əsas rəqəmlər başdadır; bölmələr onları təkrarlamır, sübut və izah əlavə edir. Sonda ikinci xülasə yazma. Render-dən əvvəl təkrar cümlələri sil.
+- **Aşkar görünəni də açıq de:** risk səviyyəsi, "üst-üstə düşmür", "tələbi ödəyir", kimə uyğun deyil. Müqayisədə hər meyar üzrə hökm ver.
+- **Tövsiyə icra oluna bilsin:** miqdar və ya pay aralığı, şərt, ardıcıllıq, nə vaxt dəyişmək lazımdır. Öz mülahizən olan rəqəmə `[[own]]` yaz və əsasını göstər.
 - Qərara təsir edən fakt yalnız ikinci əl mənbəyə söykənməsin; ilkin sənəd tapılmayıbsa, bunu cümlədə de.
 - Suala aid tapılmış faktları atma: rəqib siyahısı 15 addırsa, cədvəl 15 sətirdir.
 - **Rəqəmi `claim`-dəki şərti ilə yaz:** hansı ay, istiqamət, sinif, aralığın hər iki ucu. Dəyişən qiymətin yanında baxış tarixi olsun.
@@ -67,6 +70,7 @@ Skript linkləri, mənbə siyahısını və yoxlama sətrini yazır, sonra xəb�
 - `LİNKSİZ RƏQƏM`: id əlavə et. Mənbəsi yoxdursa, rəqəmi çıxar.
 - `İSTİNADLA UYĞUN GƏLMİR`: rəqəm, miqyas, il və ya id səhvdir; sitata bax.
 - `HESABATA DÜŞMƏYƏN`: tapdığın faktın itməsi ən çox bal itirən səhvdir. Siyahını sona qədər oxu və suala aid olanların **hamısını** əlavə et; mütəxəssis siyahısındakı bəndə cavab verən fakt kənarda qalmasın.
+- `ZƏİF MƏNBƏ`: Vikipediya, forum və bloq əsas dəlil deyil. Onların istinad etdiyi ilkin sənədi aç və faktı oradan götür.
 - `°` işarəli fakt: silmə. Qərarın ona söykənirsə, ikinci mənbə axtar və ya bunu açıq de.
 
 **Kənar rəy (bir dəfə).** `verified-research:reviewer` agentini çağır: yalnız istifadəçinin sualı (sözbəsöz) və `report.md`-nin yolu, başqa izahat yox. Qaytardığı bəndləri belə bağla:
