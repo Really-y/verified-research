@@ -2,6 +2,12 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-29, v0.23.0: süpürmə və sübut xəritəsi (real sessiyada hələ sınanmayıb)
+
+**Problem ölçülüb.** 4-cü turun üç sessiyasında (`ours`) axtarış 2627 ünvan tapıb, 287-si açılıb (11%).
+**Həll.** Hook hər axtarışın nəticəsini yadda saxlayır, `sweep.py` açılmamışları paralel oxuyur (robots.txt-yə əməl edir) və plan bəndi üzrə parça seçir, `evidence.py map` mənbələri yan-yana qoyur, `gate` ziddiyyətin sintezdə buraxılmasına icazə vermir.
+**Oflayn sınaq.** Həmin sessiyaların açılmamış ünvanlarında, model xərci olmadan: +118, +79 və +95 səhifə, 35–66 saniyə. Seçilmiş parça sayı 37–41.
+
 ## 2026-12-29, v0.22.0: atlanan addım qapısı, surət mənbələr, əvvəlki bilik (real sessiyada SINANMAYIB)
 
 Vahid testləri keçir. Surət axtarışı 6 köhnə araşdırmada (407 mənbə) bir qrup tapıb: eyni qurutma maşını təlimatı üç saytda. Stop hook-un canlı sessiyada davranışı və keyfiyyətə, xərcə təsiri yoxlanmayıb. Söndürmək: `VERIFIED_RESEARCH_STOP_GATE=off`.

@@ -4,6 +4,7 @@
   evidence.py verify research/<ad>/ev/<bölmə>.json     # araşdıran yazdığı siyahını yoxlayır, id verir, problemləri göstərir
   evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
   evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
+  evidence.py map research/<ad>                        # plan bəndi üzrə mənbələr yan-yana: müstəqil mənbə sayı, razılaşmayan rəqəmlər
   evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
   evidence.py recall research/<ad> "kakao" "gəlir"     # əvvəlki araşdırmaların təsdiqlənmiş faktları
   evidence.py against research/<ad> "battery" "UPS"    # tövsiyə etdiyin şey oxunmuş sənədlərdə qadağan və ya şərtlidirmi
@@ -379,6 +380,63 @@ def cmd_recall(folder, terms):
     return 0
 
 
+def plan_facts(p, rows):
+    """Bəndin faktları: plan.json-dakı siyahı və `plan` sahəsində bu bəndin id-sini daşıyan faktlar."""
+    pid = str(p.get("id") or "")
+    return [i for i in dict.fromkeys(p.get("facts") or []) if i in rows] + [i for i, r in rows.items() if pid and str(r.get("plan") or "") == pid and i not in (p.get("facts") or [])]
+
+
+def names_in(claim):
+    """İddianın nədən danışdığını fərqləndirən sözlər: xüsusi adlar, model kodları, illər və rəqəmlər."""
+    return {w.lower() for w in re.findall(r"[^\W_][\w'’&-]*", str(claim)) if w[0].isupper() or re.search(r"\d", w)}
+
+
+def clashes(ids, rows, limit=0.05):
+    """Fərqli saytlarda eyni şey, eyni vahid və dövr, amma fərqli rəqəm: [(id, id)]. Fərqli şeyi ölçə bilərlər, qərarı insan və ya model verir.
+    shortcut: dəqiqlik üçün az tutur (yalnız tək rəqəm, eyni adlar, eyni vahid); qalan ziddiyyəti model `map`-də yan-yana görür."""
+    vals = []
+    for i in ids:
+        r = rows[i]
+        nums = V.raw_numbers(str(r.get("value") or ""))
+        v = to_num(r.get("value")) if len(nums) == 1 else None
+        if v and r.get("kind") != "calc" and str(r.get("unit") or "").strip() and str(r.get("period") or "").strip():
+            vals.append((i, v, re.sub(r"\W+", "", str(r["unit"]).lower()), re.sub(r"\W+", "", str(r["period"]).lower()), set(re.findall(r"[^\W\d_]{4,}", str(r.get("claim")).lower()))))
+    out = []
+    for n, (i, v, u, p, w) in enumerate(vals):
+        for j, v2, u2, p2, w2 in vals[n + 1:]:
+            same = len(w & w2) >= 0.6 * max(1, min(len(w), len(w2)))   # iddialar eyni şey haqqındadırsa
+            same = same and names_in(rows[i].get("claim")) == names_in(rows[j].get("claim")) and V.host_of(str(rows[i].get("url"))) != V.host_of(str(rows[j].get("url")))   # adı fərqlidirsə, başqa şeydir
+            if u == u2 and p == p2 and same and abs(v - v2) > limit * max(abs(v), abs(v2)):
+                out.append((i, j))
+    return out
+
+
+def cmd_map(folder):
+    """Planın hər bəndi üzrə mənbələr yan-yana: neçə müstəqil mənbə var, harada razı deyillər, hansı fakt plana düşmür."""
+    folder, rows = Path(folder), load_all(folder)
+    V.SNAP_DIR = V.snap_dir_for(folder.resolve().parent.parent)
+    group = copies(sorted({str(r["url"]) for r in rows.values() if r.get("url")}))
+    seen, plan = set(), load(folder / "plan.json")
+    show = lambda i: "   %s%s | %s %s | %s | %s | %s" % (i, "" if rows[i]["status"] in GOOD else "°", rows[i].get("value", ""), rows[i].get("unit", ""), rows[i].get("period", ""),
+                                                     str(rows[i].get("claim"))[:170], "hesab" if rows[i].get("kind") == "calc" else V.host_of(str(rows[i].get("url") or "")))
+    for p in plan:
+        ids = plan_facts(p, rows)
+        seen |= set(ids)
+        src = {V.registrable(V.host_of(group[str(x["url"])])) for x in leaves({"formula": " ".join(ids)}, rows) if x.get("url")}
+        mark = "BOŞ" if not ids and not p.get("skip") else "bağlanıb: %s" % p["skip"] if p.get("skip") else "TƏK MƏNBƏ" if len(src) < 2 else "%d müstəqil mənbə" % len(src)
+        print("## [%s] %s (%s) — %s" % (p.get("id") or "-", p.get("item"), p.get("kind"), mark))
+        for i in ids:
+            print(show(i))
+        for i, j in clashes(ids, rows):
+            print("   ⚡ RAZI DEYİL: %s (%s) və %s (%s) — tərif, əhatə, yoxsa səhv?" % (i, rows[i].get("value"), j, rows[j].get("value")))
+    rest = [i for i in rows if i not in seen]
+    if rest:
+        print("## PLANA DÜŞMƏYƏN FAKTLAR: %d — bəndə bağla və ya yeni bənd aç" % len(rest))
+        for i in rest:
+            print(show(i))
+    return 0
+
+
 def gate(folder):
     """plan.json və sintez.json-dakı boşluqlar. Skript yalnız doldurulduğunu görür, düşüncənin düzlüyünü yox: onu checker yoxlayır."""
     folder, rows, out = Path(folder), load_all(folder), []
@@ -387,7 +445,7 @@ def gate(folder):
         return ["plan.json yoxdur"]
     plan = load(folder / "plan.json")
     for p in plan:
-        name, facts = str(p.get("item") or "?")[:90], set(p.get("facts") or [])
+        name, facts = str(p.get("item") or "?")[:90], set(p.get("facts") or []) | set(plan_facts(p, rows))
         if facts - set(rows):
             out.append("PLAN | %s | belə fakt yoxdur: %s" % (name, ", ".join(sorted(facts - set(rows)))))
         elif not facts & good and len(set(p.get("searched") or [])) < 2 and not p.get("skip"):
@@ -403,6 +461,9 @@ def gate(folder):
         out.append("PLAN | questioner-in sualları plana düşməyib (\"by\": insider, skeptic, after_findings; ən azı 3)")
     if not any(p.get("by") == "after_findings" for p in plan):
         out.append("PLAN | plan tapıntılardan sonra yenilənməyib: ilk dalğadan doğan yeni bəndi \"by\": \"after_findings\" ilə yaz")
+    if (folder.resolve().parent / ".pages" / "found.jsonl").exists() and not (folder / "sweep.md").exists():
+        out.append("SÜPÜRMƏ | tapılmış, amma açılmamış mənbələrə baxılmayıb: `sweep.py %s`" % folder)
+    fights = [c for p in plan for c in clashes(plan_facts(p, rows), rows)]
     for kind, n in PLAN_NEED:
         have = [p for p in plan if p.get("kind") == kind]
         if len(have) < n and not any(p.get("skip") for p in have):
@@ -415,6 +476,11 @@ def gate(folder):
         out.append("SİNTEZ | %d nəticə var, ən azı 3 lazımdır" % len(synth))
     for s in synth:
         name, facts = str(s.get("conclusion") or "?")[:90], set(s.get("facts") or [])
+        said = str(s.get("conflict") or "") + str(s.get("cause") or "")
+        for i, j in fights:
+            for x, y in ((i, j), (j, i)):
+                if x in facts and y not in facts and not re.search(r"\b%s\b" % re.escape(y), said):
+                    out.append("SİNTEZ | %s | %s-ə zidd fakt (%s) nəzərə alınmayıb: `conflict`-də id-si ilə izah et" % (name, x, y))
         empty = [k for k in SYNTH_FIELDS if not str(s.get(k) or "").strip()]
         if empty:
             out.append("SİNTEZ | %s | boşdur: %s" % (name, ", ".join(empty)))
@@ -625,6 +691,7 @@ def main():
     sp.add_parser("context").add_argument("folder")
     sp.add_parser("wording").add_argument("folder")
     sp.add_parser("gate").add_argument("folder")
+    sp.add_parser("map").add_argument("folder")
     for c in ("against", "recall"):
         p = sp.add_parser(c)
         p.add_argument("folder")
@@ -634,7 +701,7 @@ def main():
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_map(a.folder) if a.cmd == "map" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1

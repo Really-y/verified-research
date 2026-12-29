@@ -31,13 +31,13 @@ import urllib.robotparser
 from pathlib import Path
 
 sys.path.insert(0, str(Path(__file__).parent))
+from sweep import Polite, UA  # noqa: E402,F401
 import verify_report as V  # noqa: E402
 import searx_search as SX  # noqa: E402
 
 import logging
 logging.getLogger("pypdf").setLevel(logging.CRITICAL)
 
-UA = "deepsearch-harness/0.7 (+research harvest; respects robots.txt)"
 SCHEMA = """
 create table if not exists docs(id integer primary key, url text unique, domain text, title text, kind text,
   status integer, note text, text_len integer, fetched_at real);
@@ -188,53 +188,6 @@ def local_docs(folder):
 
 
 # ---------- endirmə ----------
-class Polite:
-    """Domen başına fasilə və robots.txt."""
-
-    def __init__(self, delay=1.0):
-        self.delay, self.lock, self.next_ok, self.robots, self.host_delay = delay, threading.Lock(), {}, {}, {}
-
-    def allowed(self, url):
-        parts = urllib.parse.urlsplit(url)
-        if parts.scheme == "file":
-            return True
-        host = parts.netloc
-        with self.lock:
-            rp = self.robots.get(host)
-        if rp is None:
-            rp = urllib.robotparser.RobotFileParser()
-            try:
-                req = urllib.request.Request("%s://%s/robots.txt" % (parts.scheme, host), headers={"User-Agent": UA})
-                with urllib.request.urlopen(req, timeout=10) as r:
-                    rp.parse(r.read(500_000).decode("utf-8", "replace").splitlines())
-            except urllib.error.HTTPError as e:
-                # RFC 9309: 4xx (401/403 istisna) robots.txt yoxdur = icazə; 401/403 və 5xx = qadağa
-                rp.parse(["User-agent: *", "Disallow: /"] if e.code in (401, 403, 429) or e.code >= 500 else [])
-            except Exception:
-                rp.parse(["User-agent: *", "Disallow: /"])  # sayt cavab vermir: ehtiyatla qadağa sayılır
-            try:
-                cd = rp.crawl_delay("deepsearch-harness")
-                if cd:
-                    with self.lock:
-                        self.host_delay[host] = min(float(cd), 30.0)
-            except Exception:
-                pass
-            with self.lock:
-                self.robots[host] = rp
-        return rp.can_fetch("deepsearch-harness", url)
-
-    def wait(self, url):
-        host = urllib.parse.urlsplit(url).netloc
-        while True:
-            with self.lock:
-                now = time.time()
-                if now >= self.next_ok.get(host, 0):
-                    self.next_ok[host] = now + max(self.delay, self.host_delay.get(host, 0))
-                    return
-                pause = self.next_ok[host] - now
-            time.sleep(min(pause, 1.0))
-
-
 def fetch_one(url, polite):
     if url.startswith("file://"):
         p = Path(urllib.parse.unquote(urllib.parse.urlsplit(url).path))
