@@ -1,5 +1,13 @@
 # Sınaq nəticələri
 
+## 2026-12-29, v0.16.0: inkişaf sınağı fayda göstərmədi; "2 qat" balda demək olar əlçatmazdır
+
+**Sınaq (müstəqil nəticə deyil, tapşırıq əvvəldən məlum idi).** `e179559d`, bir sessiya, 6,50 USD, 21,5 dəqiqə: 0.15.0-da 71,8, 0.16.0-da **71,8** (iki kor hakim, hər ikisi 71,8; meyar üzrə razılaşma 50/52). Üç meyar düzəlib (innovasiya mövzuları, birbaşa üst-üstə düşmə, pay aralığı), üçü itib (xərc faizi, risk növləri, riskə görə gəlirlilik). Kök səbəb və risk səviyyəsi haqqında yeni qaydalar yazılsa da, hesabatda onlara əməl olunmayıb. Yəni 0.16.0-ın 0.15.0-dan yaxşı olduğu göstərilməyib.
+
+**Tavan.** 2 və 3-cü turun 6 tapşırığında bütün üsulların (STORM-suz) hər meyar üzrə ən yaxşı nəticəsini birləşdirən xəyali cavab orta hesabla **89,1** bal alır. `skill199`-dan "2 qat yaxşı" olmaq üçün 89,3 lazımdır (`plain` üçün 88,7, `deerflow` üçün 86,7). Bizim bal 79,5-dir. Deməli, ən güclü rəqibə qarşı bu hədəf bütün üsulların birləşmiş nəticəsindən də yuxarıdır. Bu, riyazi qadağa deyil, amma praktik tavandır.
+
+**Qərar.** 4-cü tur (hədd 75 USD) işlədilməyib: inkişaf sınağında artım yoxdur. Qayda `PROTOCOL.md`-də qalır, tapşırıqların meyarları oxunmayıb.
+
 ## 2026-12-29, DRACO 3-cü (son) tur: 7 üsul, 3 yeni tapşırıq: yenə birinci, amma fərq 0,3 bal
 
 Qayda: `tests/eval/draco/PROTOCOL.md`, "3-cü tur" (sessiyalardan əvvəl). Plugin commit `5881fd0`. Sahələr 1-ci turda uduzduğumuz sahələrdir. 21 sessiyanın hamısı hesabat yazıb.
