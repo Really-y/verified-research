@@ -1147,6 +1147,9 @@ def _api_error_text(e):
     return ' (server: "%s")' % msg if msg else ""
 
 
+PDF_BODY = {}   # son yüklənən PDF-lər: cədvəl görünüşü (table_view.py) sütunların yerini fayldan oxuyur
+
+
 def _fetch_once(url, timeout=25, headers=None):
     orig_url = url
     url = strip_text_fragment(url)   # #:~:text= şəbəkəyə göndərilmir (safe_url də atır)
@@ -1185,6 +1188,8 @@ def _fetch_once(url, timeout=25, headers=None):
             return status, "", "PDF oxunmadı (pip install pypdf)", ""
         try:
             pages = PdfReader(io.BytesIO(body)).pages
+            if status == 200:
+                PDF_BODY[url] = body
             return status, " ".join((p.extract_text() or "") for p in pages), "", ""
         except Exception as e:
             return status, "", "PDF oxunmadı: %s" % e, ""
@@ -1242,6 +1247,27 @@ def snap_path(url, render=False):
     import hashlib
     key = ("render:js:" if render else "") + str(strip_text_fragment(url))
     return SNAP_DIR / (hashlib.sha256(key.encode("utf-8")).hexdigest()[:24] + ".json.gz")
+
+
+def table_view(url, term, render=False):
+    """Rəqəmin cədvəldəki sütunu (table_view.py). Cədvəl tapılmasa, boş sətir."""
+    import table_view as T
+    url = strip_text_fragment(url)
+    status, _, note, raw = fetch_snap(url, render=render)
+    if status != 200 or note:
+        return ""
+    try:
+        if raw:
+            return T.html_view(raw, term)
+        p = snap_path(url).with_suffix("").with_suffix(".pdf") if SNAP_DIR is not None else None
+        if p is not None and not p.exists():   # köhnə arxivdə PDF faylı yoxdur
+            _fetch_once(url)
+            if PDF_BODY.get(url):
+                p.write_bytes(PDF_BODY.pop(url))
+        body = p.read_bytes() if p is not None and p.exists() else PDF_BODY.get(url)
+        return T.pdf_view(body, term) if body else ""
+    except Exception as e:
+        return "(cədvəl oxunmadı: %s)" % type(e).__name__
 
 
 def fetch_rendered(url, timeout=30):
@@ -1302,6 +1328,8 @@ def fetch_snap(url, headers=None, render=False):
     if SNAP_DIR is not None and r[0] == 200 and not r[2]:
         try:
             SNAP_DIR.mkdir(parents=True, exist_ok=True)
+            if PDF_BODY.get(url):
+                snap_path(url).with_suffix("").with_suffix(".pdf").write_bytes(PDF_BODY.pop(url))
             snap_path(url, render).write_bytes(gzip.compress(json.dumps(
                 {"url": url, "fetched": today().isoformat(), "status": r[0], "note": r[2], "text": r[1], "raw": r[3],
                  "final": FINAL_URL.get(url), "render": "js" if render else None}).encode("utf-8")))

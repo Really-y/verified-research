@@ -4,7 +4,7 @@
 Hərfi sitatı buradan köçür: verify_report.py sitatı eyni mətndə axtarır. WebFetch səhifəni
 xülasə edir, ona görə ondan götürülən sitat çox vaxt yoxlamadan keçmir.
 
-İstifadə: fetch_text.py URL [--grep söz] [--context 200] [--render]
+İstifadə: fetch_text.py URL [--grep söz] [--table rəqəm] [--context 200] [--render]
 Səhifə mətnini research-data/pages/ arxivinə yazır (yoxlama skripti oradan oxuyur). Çıxış kodu: 0 uğurlu, 1 səhifə açılmadı.
 """
 import argparse
@@ -94,6 +94,7 @@ def main():
     ap = argparse.ArgumentParser()
     ap.add_argument("url")
     ap.add_argument("--grep", action="append", help="yalnız bu sözün ətrafını göstər (registrsiz); bir neçə dəfə vermək olar")
+    ap.add_argument("--table", help="cədvəldəki rəqəm və ya sətir adı: hansı sütuna aid olduğunu göstərir")
     ap.add_argument("--hits", type=int, default=8, help="hər söz üçün maksimum uyğunluq")
     ap.add_argument("--context", type=int, default=200)
     ap.add_argument("--max", type=int, default=20000, help="maksimum simvol")
@@ -128,6 +129,11 @@ def main():
         print("XƏBƏRDARLIQ: səhifə JavaScript ilə yüklənir; sitat yoxlanılmaya bilər. `--render` ilə yoxla və ya statik səhifə, PDF/API axtar.")
     if detect_injection(text):
         print(INJECTION_WARNING)
+    if a.table:
+        view = V.table_view(a.url, a.table, a.render)
+        print("%s\n%s\n%s" % (BODY_START, view or "cədvəldə tapılmadı: --grep ilə yoxla", BODY_END))
+        print("Sətirdə rəqəm sayı başlıq sayından azdırsa, boş xana var: tam dolu sətirlə tutuşdur və sütunu ondan sonra seç.")
+        return 0
     if a.grep:   # bir yükləmədə bir neçə söz (xərc: hər söz üçün ayrıca çağırış kontekstə səhifəni təkrar gətirirdi)
         folded, spans = None, []
         print(BODY_START)

@@ -145,6 +145,17 @@ def check_source(r, page):
     return "ok", ""
 
 
+def in_table(r):
+    """Sitat cədvəl sətrinə oxşayır: içində bir neçə ayrı rəqəm var, cümlə yoxdur."""
+    q = str(r.get("quote") or "")
+    if r.get("column"):
+        return True
+    nums = len(set(V.raw_numbers(q)))
+    if nums < 3 or '":' in q or len(re.findall(r"[^\W\d_]{2,}", q)) > 3.5 * nums:   # JSON və adi cümlə
+        return False
+    return not re.search(r"[.!?]\s+\w|\b(?:is|was|were|are|has|had|был[аои]?|составил\w*|olub|olmuşdur|edib|oldu)\b", q)
+
+
 def warnings(r):
     """Bloklamayan işarələr: faktın mənası sitatdan görünmür."""
     quote, out = str(r.get("quote") or ""), []
@@ -153,6 +164,8 @@ def warnings(r):
     extra = [n for n, _ in loose_numbers(str(r.get("claim") or "")) if not num_in(n, "%s %s %s" % (quote, r.get("value"), r.get("period")))]
     if extra:
         out.append("claim-dəki rəqəm sitatda yoxdur: %s (ayrıca fakt kimi yaz)" % ", ".join(extra))
+    if in_table(r) and not str(r.get("column") or "").strip():
+        out.append("sitat cədvəl sətrinə oxşayır: `fetch_text.py \"<URL>\" --table \"%s\"` ilə sütunu tap və başlığını `column` sahəsinə yaz" % str(r.get("value") or "")[:30])
     py, qy = set(YEAR_RE.findall(str(r.get("period") or ""))), set(YEAR_RE.findall(quote))
     if py and qy and not py & qy:
         out.append("dövr %s, sitatdakı il %s" % ("/".join(sorted(py)), "/".join(sorted(qy))))
@@ -264,7 +277,10 @@ def cmd_context(folder):
         q = V.norm_text(str(r.get("quote")))
         k = text.find(q)
         around = text[max(0, k - 220):k + len(q) + 120] if k >= 0 else near(r.get("value"), str(r.get("claim")), text)
-        out.append(dict({f: r.get(f) for f in ("id",) + FIELDS}, page_start=text[:100], around=around))
+        c = dict({f: r.get(f) for f in ("id",) + FIELDS}, page_start=text[:100], around=around)
+        if in_table(r):
+            c.update(column=r.get("column"), table=V.table_view(r["url"], r.get("value") or r.get("quote"), bool(r.get("render")))[:4000])
+        out.append(c)
     Path(folder, "check.json").write_text(json.dumps(out, ensure_ascii=False, indent=1), encoding="utf-8")
     print("%s: %d fakt. İndi verified-research:checker agentini çağır." % (Path(folder, "check.json"), len(out)))
     return 0
@@ -338,6 +354,18 @@ def gate(folder):
     return out
 
 
+def idle_sections(src, synth):
+    """(başlıq, söz sayı): uzun bölmə, amma istinadlarının heç biri sintez.json-dakı nəticələrin dayağı deyil. Çox vaxt sadalamadır."""
+    base, out = {i for s in synth for i in s.get("facts") or []}, []
+    for part in re.split(r"(?m)^(?=#{2,3} )", src)[1:]:
+        head, _, body = part.partition("\n")
+        ids = {x.strip() for m in REF_RE.finditer(body) for x in m.group(1).split(",")} - {"own"}
+        words = len(re.sub(r"\[\[.*?\]\]|[|*#-]", " ", body).split())
+        if words >= 120 and len(ids) >= 3 and not ids & base:
+            out.append((head.lstrip("# ").strip(), words))
+    return out
+
+
 def cmd_gate(folder):
     bad = gate(folder)
     print("\n".join(bad) if bad else "plan və sintez tamdır")
@@ -353,7 +381,7 @@ def cmd_wording(folder):
         if facts:
             out.append({"text": line, "facts": facts})
     for s in load(Path(folder) / "sintez.json") if (Path(folder) / "sintez.json").exists() else []:
-        out.append({"text": "NƏTİCƏ: %s | SƏBƏB: %s | HÖKM: %s" % tuple(str(s.get(k) or "") for k in ("conclusion", "cause", "verdict")),
+        out.append({"text": "NƏTİCƏ: %s | SƏBƏB: %s | ƏKS TƏRƏF: %s | HÖKM: %s" % tuple(str(s.get(k) or "") for k in ("conclusion", "cause", "conflict", "verdict")),
                     "facts": [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in s.get("facts") or [] if i in rows]})
     p = Path(folder) / "wording.json"
     p.write_text(json.dumps(out, ensure_ascii=False, indent=0), encoding="utf-8")
@@ -501,6 +529,11 @@ def cmd_render(path, lang):
         lost = [str(s.get("conclusion"))[:110] for s in load(path.parent / "sintez.json") if not set(s.get("facts") or []) & set(cited)] if (path.parent / "sintez.json").exists() else []
         for x in gate(path.parent) + ["SİNTEZ | %s | hesabatda yoxdur" % x for x in lost]:
             print("⚠ " + x)
+        idle = idle_sections(src, load(path.parent / "sintez.json")) if (path.parent / "sintez.json").exists() else []
+        if idle:
+            print("NƏTİCƏYƏ BAĞLANMAYAN BÖLMƏ: %d. Hər biri üçün: hansı hökmü dəyişir? Dəyişirsə, nəticəni sintez.json-a yaz və bölmədə de; dəyişmirsə və istifadəçi soruşmayıbsa, 1–2 cümləyə yığ və ya çıxar" % len(idle))
+            for h, w in idle:
+                print("   %s (%d söz)" % (h[:100], w))
     unused = [r for i, r in rows.items() if i not in cited and r["status"] in GOOD]
     if unused:
         print("HESABATA DÜŞMƏYƏN təsdiqlənmiş fakt: %d / %d. Hər birinə bax: suala aiddirsə, uyğun cümləyə və ya cədvələ əlavə et" % (len(unused), len(rows)))

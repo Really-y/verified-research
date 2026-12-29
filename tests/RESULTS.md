@@ -1,5 +1,11 @@
 # Sınaq nəticələri
 
+## 2026-12-29, v0.18.0: cədvəl sütunu və nəticəyə bağlanmayan bölmələr (real sessiyada SINANMAYIB)
+
+**Cədvəl.** 4-cü turda `ours`-un 4 səhvinin kökü: PDF sətrində boş xana vardı, düz mətndə rəqəm "Since 2018" sütununa düşdü, əslində "On behalf of clients" idi. `checker` şübhə yazmışdı, amma quruluşu görə bilmirdi; şübhə iddianın ifadəsi dəyişdirilərək bağlanmışdı. İndi `fetch_text.py --table` sütunları göstərir, `verify` cədvəl sətrinə oxşayan sitatda `column` istəyir, `checker` cədvəli görür. Həmin PDF-də düzgün sütun və ölkə adı görünür. Köhnə 2060 faktdan 367-si cədvəl sətri sayılır.
+
+**Sintez.** `render` heç bir nəticəyə dayaq olmayan uzun bölmələri göstərir. Beş hazır hesabatda 8 belə bölmə tapıb (hamısı lazımsız deyil: bəzisini istifadəçi soruşub). Hüquq hesabatında heç nə tapmayıb, oradakı zəifliyi 0.17.2-nin yan-yana cədvəli hədəfləyir. Balın dəyişməsi ölçülməyib.
+
 ## 2026-12-29, v0.17.2: oxşar halların yan-yana cədvəli (real sessiyada SINANMAYIB)
 
 `d1a4c3ea`-da üç hakim 199-bio-nun sintezini üstün tutub: o, iki əks məhkəmə işini bu hadisə ilə eyni faktlar üzrə bir cədvəldə müqayisə edib, bizim hesabat işləri ayrı-ayrı sadalayıb. 0.17.2-də bu, sintez addımına və `reviewer`-ə əlavə olunub. Faydası ölçülməyib; 4-cü turun nəticələri 0.17.1-ə (`53b9e05`) aiddir. `d1a4c3ea` bundan sonra inkişaf materialıdır.

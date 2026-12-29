@@ -47,7 +47,7 @@ Hər agentə üst-üstə düşməyən bir bölmə ver. Tapşırıqda yaz: istifa
 
 Boş bəndlər, rəqiblər, yeni suallar və agentlərin qaytardığı açılmamış mənbələr üçün bir dalğa da topla (ən çox 2 agent). Qərarı dəyişməyən boşluğa vaxt xərcləmə. Öz hesabını ayrıca `ev/hesab.json`-da `"kind": "calc"` və `formula` ilə yaz, rəqəmin yox, faktın id-si ilə (məsələn `"bazar1 * oyuncu2 / 100"`) və `evidence.py verify` işlət.
 
-**Məna yoxlaması (bir dəfə, hesabatdan əvvəl).** Skript rəqəmin səhifədə olduğunu bilir, nəyə aid olduğunu yox. `evidence.py context research/<ad>` işlət, sonra `verified-research:checker` agentini yalnız qovluq yolu ilə çağır. O, `doubt.json` yazır. Şübhəli faktı düzəlt (`claim`, dövr və ya sitat; sonra `verify`). Düzəlmirsə, `°` ilə qalır: qərarı ona söykəmə.
+**Məna yoxlaması (bir dəfə, hesabatdan əvvəl).** Skript rəqəmin səhifədə olduğunu bilir, nəyə aid olduğunu yox. `evidence.py context research/<ad>` işlət, sonra `verified-research:checker` agentini yalnız qovluq yolu ilə çağır. O, `doubt.json` yazır. Şübhəli faktı mənbədə yenidən yoxlayıb düzəlt (`claim`, dövr, `column` və ya sitat; sonra `verify`); yalnız ifadəni dəyişib şübhəni bağlama. Düzəlmirsə, `°` ilə qalır: qərarı ona söykəmə.
 
 **Sintez (hesabatdan əvvəl).** `research/<ad>/sintez.json`-da 3–6 əsas nəticə yaz. Hər biri fərqli mənbələri birləşdirir və heç bir mənbənin təkbaşına demədiyini deyir:
 
@@ -92,6 +92,7 @@ Skript linkləri, mənbə siyahısını və yoxlama sətrini yazır, sonra xəb�
 - `LİNKSİZ RƏQƏM`: id əlavə et. Mənbəsi yoxdursa, rəqəmi çıxar.
 - `İSTİNADLA UYĞUN GƏLMİR`: rəqəm, miqyas, il və ya id səhvdir; sitata bax.
 - `HESABATA DÜŞMƏYƏN`: tapdığın faktın itməsi ən çox bal itirən səhvdir. Siyahını sona qədər oxu və suala aid olanların **hamısını** əlavə et; mütəxəssis siyahısındakı bəndə cavab verən fakt kənarda qalmasın.
+- `NƏTİCƏYƏ BAĞLANMAYAN BÖLMƏ`: bölmə yalnız fakt sadalayır. Hansı hökmü dəyişdiyini yaz; dəyişmirsə və istifadəçi soruşmayıbsa, 1–2 cümləyə yığ.
 - `ZƏİF MƏNBƏ`: Vikipediya, forum və bloq əsas dəlil deyil. Onların istinad etdiyi ilkin sənədi aç və faktı oradan götür.
 - `°` işarəli fakt: silmə. Qərarın ona söykənirsə, ikinci mənbə axtar və ya bunu açıq de.
 

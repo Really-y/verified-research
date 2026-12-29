@@ -136,6 +136,31 @@ with tempfile.TemporaryDirectory() as t:
     assert "Do not use extension cords" in out and "Battery life" not in out and "cəmi 1 cümlə" in out, out
     os.chdir("/")
 assert E.close("1,9", 1.887) and not E.close("2,1", 1.887) and E.close("145", 144.9) and E.close("4 522", 4522)
+# cədvəl: HTML-də colspan/rowspan və boş xana sütunu sürüşdürmür; PDF-də sütun yeri saxlanır
+import table_view as T  # noqa: E402
+HT = """<table><caption>CFI 2024</caption><tr><th rowspan=2>Description</th><th colspan=2>Current year</th><th>Since 2018</th></tr>
+<tr><th>Direct investment</th><th>On behalf of clients</th><th>Direct investment</th></tr>
+<tr><td>Farms mapped</td><td>9,561</td><td>121,280</td><td></td></tr><tr><td>Hectares</td><td></td><td>336,531</td><td>5</td></tr></table>"""
+v = T.html_view(HT, "121 280".replace(" ", ","))
+assert "Current year / On behalf of clients = 121,280" in v and "Since 2018 / Direct investment = (boş)" in v and "[CFI 2024]" in v, v
+assert "Current year / Direct investment = (boş)" in T.html_view(HT, "336,531") and T.html_view(HT, "777") == ""
+try:
+    from reportlab.pdfgen import canvas
+    b = io.BytesIO(); c = canvas.Canvas(b)
+    for x, y, s in ((50, 700, "Country A"), (50, 660, "Item"), (200, 660, "Direct"), (300, 660, "Clients"), (400, 660, "Total"), (50, 640, "Farms"), (300, 640, "121,280")):
+        c.drawString(x, y, s)
+    c.save(); lines = T.pdf_view(b.getvalue(), "121,280").splitlines()
+    h, r = next(x for x in lines if "Clients" in x), next(x for x in lines if "121,280" in x)
+    assert "Country A" in "".join(lines) and abs(h.index("Clients") - r.index("121,280")) <= 3 and h.index("Direct") < r.index("121,280") - 5, lines
+except ImportError:
+    print("(reportlab yoxdur: PDF cədvəl sınağı buraxıldı)")
+row = lambda q, **k: dict(quote=q, value="121,280", claim="x", **k)
+assert E.in_table(row("# of farms mapped: Total Active 16,267 9,561 121,280")) and any("--table" in x for x in E.warnings(row("Total Active 16,267 9,561 121,280")))
+assert not any("--table" in x for x in E.warnings(row("Total Active 16,267 9,561 121,280", column="On behalf of clients")))
+assert not E.in_table(row("ratified on August 18, 1920, the 19th amendment granted women the right to vote")) and not E.in_table(row('"date":"22-12-2026","nav":"20.33190"'))
+long = "söz " * 130
+S = "## A\n" + long + "[[a1]] [[a2]] [[a3]]\n## B\n" + long + "[[b1]] [[b2]] [[b3]]\n## C\nqısa [[b1]] [[b2]] [[b3]]\n"
+assert [h for h, _ in E.idle_sections(S, [{"facts": ["a2"]}])] == ["B"]
 for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.nvidia.com/t/1", 1), ("https://x.com.az/blog/a", 1), ("https://stat.gov.kz/a", 0), ("https://notreddit.com/a", 0), ("https://bloggers-law.org/a", 0)):
     assert bool(E.WEAK_RE.search(u)) == bool(w), u
 print("test_evidence: OK")

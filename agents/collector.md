@@ -33,7 +33,7 @@ Verilən fayla (`research/<ad>/ev/<bölmə>.json`) **Write** ilə JSON siyahı y
 ```
 
 - `claim`: təkbaşına aydın olsun: nə, kim, harada, dövr, kimin ölçməsi. `value`: mənbədəki yazılışla. Rəqəmsiz fakt da olar (`value` boş).
-- `quote`: səhifədən **hərfi**, tərcüməsiz, qısa, dəyəri **və kimə/nəyə aid olduğunu** içində saxlayan parça ("Зерде Фарма – доля 11,64%", tək "11,64%" yox). Bir sətir = bir dəyər: `claim`-ə ikinci rəqəm yazma.
+- `quote`: səhifədən **hərfi**, tərcüməsiz, qısa, dəyəri **və kimə/nəyə aid olduğunu** içində saxlayan parça ("Зерде Фарма – доля 11,64%", tək "11,64%" yox). Cədvəldən götürülən rəqəmdə sütunu təxmin etmə: `fetch_text.py "<URL>" --table "<rəqəm>"` işlət və sütunun tam başlığını `column` sahəsinə yaz (ölkə, dövr, "müştərilər adından" kimi şərt daxil), onu `claim`-də də de. Boş xana olan sətirdə rəqəmlər sürüşür: tam dolu sətirlə tutuşdur. Sütun aydın deyilsə, bunu `claim`-də yaz və ya faktı götürmə. Bir sətir = bir dəyər: `claim`-ə ikinci rəqəm yazma.
 - **Dəqiqləşdirməni itirmə:** mənbə aralıq verirsə ("30–40"), aralığı yaz; rəqəm bir aya, istiqamətə, sinfə, markaya və ya ölçüyə aiddirsə, bunu `claim`-də de. Dəyişən qiymətə (bilet, otel, məzənnə) baxış tarixini `period`-da göstər.
 - Hesablama: `{"kind": "calc", "claim": "...", "value": "...", "unit": "...", "formula": "bazar1 * bazar2 / 100"}`.
 - Rəqəm uydurma. Tapılmayanı xülasədə yaz.
