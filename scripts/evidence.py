@@ -268,7 +268,7 @@ def cmd_context(folder):
 SENT_RE = re.compile(r"(?<=[.!?])\s+(?=[^\W\d_a-zəöüçşığа-я]|\*\*)", re.U)
 MONTH = (r"(?:yan|fev|mar|apr|may|iyun|iyul|avq|sen|okt|noy|dek|jan|feb|jun|jul|aug|sep|oct|nov|dec|oca|şub|nis|haz|tem|ağu|eyl|eki|kas|ara|"
          r"янв|фев|мар|апр|мая|май|июн|июл|авг|сен|окт|ноя|дек)[^\W\d_]*")
-SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH + r"|\b" + MONTH + r"\s+\d{1,2}(?:,?\s+(?:19|20)\d{2})?(?!\d)|(?<!\d)\d{1,2}\.\d{1,2}\.\d{4}(?!\d)|№\s*[\d-]+|"
+SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH + r"|\b" + MONTH + r"\s+\d{1,2}(?:,?\s+(?:19|20)\d{2})?(?!\d)|(?<!\d)\d{1,2}\.\d{1,2}\.\d{4}(?!\d)|№\s*[\d-]+|\b(?:ISO|IEC|IEEE|RFC|EN|NIST|SP|HS|CVE|FIPS|ETSI|GOST|ГОСТ)(?:/IEC)?[\s-]*[A-Z]*\s*\d[\w.:/-]*|"
                       r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
 
 
@@ -405,8 +405,8 @@ def cmd_render(path, lang):
                 print("   %s | %s" % (", ".join(nums), seg.strip()[:150]))
     unused = [r for i, r in rows.items() if i not in cited and r["status"] in GOOD]
     if unused:
-        print("Hesabatda işlənməyən təsdiqlənmiş fakt: %d (suala aiddirsə əlavə et)" % len(unused))
-        for r in unused[:30]:
+        print("HESABATA DÜŞMƏYƏN təsdiqlənmiş fakt: %d / %d. Hər birinə bax: suala aiddirsə, uyğun cümləyə və ya cədvələ əlavə et" % (len(unused), len(rows)))
+        for r in unused:
             print("   %s | %s %s | %s" % (r["id"], r.get("value", ""), r.get("unit", ""), str(r.get("claim"))[:110]))
     return 0
 

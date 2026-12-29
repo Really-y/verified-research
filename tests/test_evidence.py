@@ -70,7 +70,7 @@ with tempfile.TemporaryDirectory() as t:
     assert "165 mln (hesab: [[1]](https://a.kz/top%281%29))" in md and "[[own]]" not in md and "1. [Vi-ORTIS](" in md, md
     assert "LİNKSİZ RƏQƏM" in out and "14,7" in out and "50 |" not in out and "55" not in out, out
     assert "UYĞUN GƏLMİR" in out and "13 |" in out and "11,64 |" not in out, out
-    assert "bazar7" in out.split("işlənməyən")[1], "istifadə olunmayan fakt göstərilmir"
+    assert "bazar7" in out.split("HESABATA DÜŞMƏYƏN")[1], "istifadə olunmayan fakt göstərilmir"
     assert "4 faktdan 2-i" in md and "Səhv hesab" in (d / "evidence.md").read_text(encoding="utf-8")
     src.write_text("x [[yoxdur9]]", encoding="utf-8")
     assert run(E.cmd_render, src, "az")[0] == 1
@@ -101,6 +101,7 @@ with tempfile.TemporaryDirectory() as t:
     assert a("2019-cu ildə 488 740 ton [[s3]].") == [0, 1] and a("2024-cü ildə 488,7 min ton [[s3]].") == [0, 0]
     assert a("Orada 12 min nəfər işləyir.") == [1, 0] and a("Orada 7 zavod var.") == [0, 0]
     assert a("Vəziyyət: 29 dekabr 2026, December 29, 2026, 29.12.2026, №1586.") == [0, 0] and a("Cərimə 2000 GEL-dir.") == [1, 0], "tarix və ya məbləğ səhv oxunur"
+    assert a("ISO/IEC 18013-5, RFC 9110 və NIST SP 800-63B-4 işlənir.") == [0, 0], "standart nömrəsi rəqəm iddiası sayılır"
     assert a("Orada 14 mart küçəsində 350 ev var.") == [1, 0]
     run(E.cmd_context, d)
     ck = {c["id"]: c for c in json.loads((d / "check.json").read_text(encoding="utf-8"))}

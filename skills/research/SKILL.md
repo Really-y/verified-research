@@ -62,7 +62,7 @@ python3 "${CLAUDE_PLUGIN_ROOT}/scripts/evidence.py" render research/<ad>/report.
 Skript linkləri, mənbə siyahısını və yoxlama sətrini yazır, sonra xəbərdarlıq verir. **Bir dəfə** düzəlt və yenidən render et:
 - `LİNKSİZ RƏQƏM`: id əlavə et. Mənbəsi yoxdursa, rəqəmi çıxar.
 - `İSTİNADLA UYĞUN GƏLMİR`: rəqəm, miqyas, il və ya id səhvdir; sitata bax.
-- `işlənməyən təsdiqlənmiş fakt`: suala aiddirsə, əlavə et.
+- `HESABATA DÜŞMƏYƏN`: tapdığın faktın itməsi ən çox bal itirən səhvdir. Siyahını sona qədər oxu və suala aid olanların **hamısını** əlavə et; mütəxəssis siyahısındakı bəndə cavab verən fakt kənarda qalmasın.
 - `°` işarəli fakt: silmə. Qərarın ona söykənirsə, ikinci mənbə axtar və ya bunu açıq de.
 
 Yekun cavab qısadır, hesabatı təkrarlamır: qərar (1–2 cümlə), ən vacib 3 rəqəm (linklə), ən zəif yer, fayl yolu (`report.md`) və yoxlama sətri (saylar dəyişmədən).

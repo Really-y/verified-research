@@ -26,7 +26,9 @@ Pay hər üç rəqibin yarısından azdır, amma qaydanın ikinci şərti (təsd
 
 **Niyə uduzduq.** Çatışmayan faktların çoxu plugin-in **açdığı səhifələrdə var idi**, sübut faylına düşməmişdi: agent səhifəni bütöv oxumur, yalnız axtardığı sözün ətrafına baxırdı (`--grep`). Qalanı: mexanizmin izahsız qalması, bir yerdə üçüncü tərəf xülasəsinə söykənmə (−25 bal), yekun cavabın hesabatı təkrarlaması.
 
-**Nə etdik (sınanmayıb):** `collector` ana mənbələri bütöv oxuyur, plan mütəxəssisin gözlədiyi bəndlərdən qurulur, hesabatdan izah tələb olunur. Bu üç tapşırıq artıq inkişaf materialıdır və bir də test kimi işlənməyəcək. Toxunulmamış qalanlar: `939cd89c`, `8e99d8d2`, `faeeb64e`.
+**Düzəlişin pulsuz sınağı.** Ayrı agent yeni təlimatla `ebac60ea`-nın iki bölməsini (AB sistemi, FIDO) yenidən topladı: hesabatda çatışmayan 11 faktdan 7-si sübut faylına düşdü. Onların 4-ü əvvəlki sessiyada da tapılmış, amma hesabata yazılmamışdı; ona görə `render` indi kənarda qalan faktların tam siyahısını verir. Bu, inkişaf tapşırığıdır, müstəqil sübut deyil.
+
+**Nə etdik (real sessiyada sınanmayıb):** `collector` ana mənbələri bütöv oxuyur, plan mütəxəssisin gözlədiyi bəndlərdən qurulur, hesabatdan izah tələb olunur. Bu üç tapşırıq artıq inkişaf materialıdır və bir də test kimi işlənməyəcək. Toxunulmamış qalanlar: `939cd89c`, `8e99d8d2`, `faeeb64e`.
 
 ## 2026-12-28, v0.15.0: yeni yüngül nüvə (hələ real sessiyada müqayisə olunmayıb)
 
