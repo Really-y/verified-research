@@ -120,8 +120,8 @@ with tempfile.TemporaryDirectory() as t:
     assert run(E.cmd_gate, d)[0] == 1
     J("plan.json", [{"item": "boş", "kind": "figure"}, {"item": "r", "kind": "rival", "facts": ["s2"]}, {"item": "yox", "kind": "cause", "facts": ["zz9"]}])
     rc, out = run(E.cmd_gate, d)
-    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "rival sınanmayıb" in out and "zz9" in out and "risk bəndi 0" in out and "sintez.json yoxdur" in out, out
-    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 3 + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2)
+    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "rival sınanmayıb" in out and "zz9" in out and "risk bəndi 0" in out and "yenilənməyib" in out and "sintez.json yoxdur" in out, out
+    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 2 + [{"item": "y", "kind": "figure", "facts": ["s2"], "by": "after_findings"}] + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2)
     S = dict(conclusion="n", facts=["s2", "s6"], cause="c", conflict="k", verdict="h", changes_if="i")
     J("sintez.json", [S] * 3)
     rc, out = run(E.cmd_gate, d)

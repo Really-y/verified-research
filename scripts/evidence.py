@@ -353,6 +353,8 @@ def gate(folder):
                 out.append("PLAN | %s | %s hökmü faktsızdır: təsdiqlənmiş fakt göstər və ya open yaz" % (name, p["result"]))
     if len([p for p in plan if p.get("by") in ("insider", "skeptic", "after_findings")]) < 3:
         out.append("PLAN | questioner-in sualları plana düşməyib (\"by\": insider, skeptic, after_findings; ən azı 3)")
+    if not any(p.get("by") == "after_findings" for p in plan):
+        out.append("PLAN | plan tapıntılardan sonra yenilənməyib: ilk dalğadan doğan yeni bəndi \"by\": \"after_findings\" ilə yaz")
     for kind, n in PLAN_NEED:
         have = [p for p in plan if p.get("kind") == kind]
         if len(have) < n and not any(p.get("skip") for p in have):

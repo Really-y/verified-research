@@ -13,6 +13,16 @@ Məqsəd: daha çox aid məlumat toplamaq, onu düzgün sintez etmək, fərqli b
 | Əvvəl fərqli istiqamətlər, sonra paralel fikir | STORM (persona) | müxtəliflik artır ([Anchorless](https://arxiv.org/abs/2605.30150)); koordinasiyasız paralel agentlər isə 12–21% az müxtəlifdir ([ACL 2026](https://aclanthology.org/2026.findings-acl.1894.pdf)) | `questioner`: ayrı baxışlar |
 | Rəqib izahı sınayıb rədd etmək | hyperresearch: yalnız "nə yıxardı" axtarışı | yoxdur | `rival` bəndi və `result` |
 
+**Pullu alətlərdən götürülən yanaşmalar (0.21.0, alətlərin özü qoşulmayıb, API açarı lazım deyil).** Mənbə: [top-mcps](https://top-mcps.com/guides/best-mcps-for-research), [NewsCatcher](https://www.newscatcherapi.com/blog-posts/best-deep-research-tools). İkincisi öz məhsulunu satır; hər ikisinin iddiası müstəqil ölçmə deyil.
+
+| Kimdə | Yanaşma | Bizdə |
+|---|---|---|
+| Exa | açar sözlə yox, axtarılan səhifənin təsviri ilə sorğu | `collector`: ideal səhifənin təsviri |
+| NewsCatcher | əvvəl çox tap, sonra təkrarı at və yoxla | paralel ifadələr, surətlər bir mənbə sayılır |
+| NewsCatcher yazısı | ilk dövrədən sonra planı yeniləmək | `gate`: `after_findings` bəndi olmadan keçmir |
+| Perplexity, Claude Research | qaralamadan sonra istinad yoxlaması | artıq vardı (`verify`, `checker`) |
+| Firecrawl | bot qorumasını keçmək | götürülmədi: bloklanan saytı yan keçmirik |
+
 **Götürülmədi:** üç tam qaralama və dörd tənqidçi (bahadır, hər yenidən yazma təhrif riski yaradır); "suggests"-i "shows"-a çevirən cilalama (mənanı dəyişir); sərbəst təkrar redaktə (yaxşı məzmunun 16–28%-ni pozur, [Mr Dre](https://arxiv.org/abs/2601.13217)).
 
 **Bilinməyən:** dərc olunmuş təsirlərin çoxu 0,5–3 baldır və müəlliflərin öz sistemlərindədir. Mənbə sayı artdıqca istinad dəqiqliyi düşə bilər (2-dən 150 alət çağırışına: 80%→58%, [Cited but Not Verified](https://arxiv.org/abs/2605.06635)), ona görə hər fakt ayrıca yoxlanmağa davam edir.

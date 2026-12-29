@@ -15,6 +15,10 @@ Bir bölmənin faktlarını toplayırsan. Nəticə: yoxlanmış sübut faylı v�
   PDF və uzun səhifə üçün də bunu işlət; rəqəmin özünü də axtar (`--grep "24,1 млн"`). Uyğunluq yoxdursa və ya mətn boşdursa, `--render` ilə təkrar et (JavaScript səhifəsi). Bunlar alınmasa, WebFetch.
 - Xülasə başqa ölkənin və ya şirkətin rəqəmini sənin mövzuna aid göstərə bilər: rəqəmin kimə aid olduğunu səhifənin özündə gör.
 - **Yaxşı mənbəni tam istifadə et:** açdığın səhifədə bölmənə aid cədvəl və ya siyahı varsa, bütün aid sətirləri götür (15 şirkət varsa, 15-ni; pay, say, dəyişmə), yalnız birinci rəqəmi yox. Rəqəmin yanındakı izahı da götür: dəyişmənin kök səbəbi, mexanizm, şərt, istisna, kimə aiddir, nə vaxt qəbul edilib və qüvvəyə minib, hansı versiya, regional və seqment bölgüsü. Belə fakt rəqəmsiz də yazılır (`value` boş).
+- **Eyni şeyi fərqli cür soruş.** Bir mesajda paralel 2–3 ifadə: açar sözlər; axtardığın **ideal səhifənin təsviri** ("... üzrə rəsmi illik cədvəl, region bölgüsü ilə"); sahənin öz termini və ya yerli dildə adı. Nəticələri birləşdir, eyni xəbərin surətlərini bir mənbə say və ilk dərc edəni aç.
+- **Açarsız bazalar** (axtarışdan dəqiqdir, uyğun olanda əvvəl bunlar):
+  - ölkə statistikası: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/api_data.py" worldbank --indicator <kod> --country <ISO3> --period <il>` (həm də `imf`, `eurostat`, `oecd`, `ecb`, `bis`; ABŞ şirkəti `sec`);
+  - elmi məqalə: `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/snowball.py" "<mövzu, ingiliscə>" --mode search --since 2020 --max 10`; ən uyğun məqaləyə istinad edənlər üçün `--mode forward`.
 - **Hər vacib bənd üçün üç axtarış:** faktın özü; ilkin sənəd; əks sübut və ya tənqid ("X problem", "X criticism", yerli dildə).
 - **Qayda, standart və təlimatda qadağa və şərtləri buraxma:** "etməyin", "yalnız", "istisna" cümlələrinin hamısını ayrıca fakt kimi yaz, mövzuna dolayı aid olsa da.
 - Ən yeni dövrü tap. Eyni göstəriciyə iki mənbə fərqli rəqəm verirsə, ikisini də yaz.

@@ -2,6 +2,10 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-29, v0.21.0: pulsuz mənbələr sürətli yola qoşulub, plan tapıntılardan sonra yenilənir (real sessiyada SINANMAYIB)
+
+Dünya Bankı sorğusu və OpenAlex mövzu axtarışı canlı yoxlanıb, açarsız işləyir. SearXNG bu mühitdə qurulu deyil, GDELT-ə qoşulmaq alınmadı: ikisi də bu dəyişikliyə daxil deyil. Araşdırma keyfiyyətinə təsiri ölçülməyib.
+
 ## 2026-12-29, v0.20.0: xərc və rəqib izahların sınağı (real sessiyada SINANMAYIB)
 
 **Xərcin bölgüsü (4-cü tur, `ours`, sessiya qeydlərindən təxmin):** əsas model və toplayıcılar ən böyük iki paydır, `checker` 0,24–0,54 USD. Dəyişiklik:

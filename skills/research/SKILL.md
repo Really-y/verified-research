@@ -44,6 +44,7 @@ Hər agentə üst-üstə düşməyən bir bölmə ver. Tapşırıqda yaz: istifa
 
 `python3 "${CLAUDE_PLUGIN_ROOT}/scripts/evidence.py" table research/<ad>` ilə bütün faktlara bax və soruş:
 - `plan.json`-da hər bəndin `facts` sahəsinə fakt id-lərini, tapılmayana `searched`-ə axtarışlarını yaz. Hansı bənd boşdur, hansına cəmi bir mənbə var? Hansı iki mənbə eyni şeyə fərqli rəqəm verir və niyə (tərif, dövr, qiymət səviyyəsi)?
+- **Planı yenilə.** İlk dalğa sualı dəyişdirə bilər: qərara təsir etməyən bəndi `"skip": "səbəb"` ilə bağla, tapıntılardan doğan yeni bəndi `"by": "after_findings"` ilə əlavə et, ən zəif dayağı olan nəticəni birinci araşdır. Köhnə planı sona qədər icra etmək məqsəd deyil.
 - **Rəqibləri sına.** `deepsearch-harness:questioner`-i bir dəfə `after_findings` baxışı ilə çağır, tapıntıların qısa xülasəsini ver. Hər `rival` bəndində əvvəlcə `killer` yaz: hansı konkret sübut onu yıxardı. Sonra məhz onu axtar (`searched`), tapdığın faktı `facts`-a, hökmü `result`-a yaz: `kept`, `rejected` və ya `open`. Hamısını eyni dərinlikdə sına: xoşuna gələni yüngül yoxlama. Yalnız öz fikrinə görə rədd etmə.
 
 Boş bəndlər, rəqiblər, yeni suallar və agentlərin qaytardığı açılmamış mənbələr üçün bir dalğa da topla (ən çox 2 agent). Qərarı dəyişməyən boşluğa vaxt xərcləmə. Öz hesabını ayrıca `ev/hesab.json`-da `"kind": "calc"` və `formula` ilə yaz, rəqəmin yox, faktın id-si ilə (məsələn `"bazar1 * oyuncu2 / 100"`) və `evidence.py verify` işlət.
