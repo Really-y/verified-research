@@ -1,5 +1,25 @@
 # Sınaq nəticələri
 
+## 2026-12-29, DRACO 3-cü (son) tur: 7 üsul, 3 yeni tapşırıq: yenə birinci, amma fərq 0,3 bal
+
+Qayda: `tests/eval/draco/PROTOCOL.md`, "3-cü tur" (sessiyalardan əvvəl). Plugin commit `5881fd0`. Sahələr 1-ci turda uduzduğumuz sahələrdir. 21 sessiyanın hamısı hesabat yazıb.
+
+| Qol | DRACO balı | Finance `e179559d` | Technology `e1f2c310` | Academic `43c7e377` | Xərc, USD |
+|---|---|---|---|---|---|
+| **ours** | **77,0** | 72 | 70 | 89 | 18,80 |
+| skill199 | 76,7 | 76 | 70 | 85 | 11,29 |
+| plain | 74,8 | 69 | 73 | 82 | 9,53 |
+| hyper (hyperresearch) | 73,9 | 67 | 70 | 85 | 17,15 |
+| deerflow | 68,4 | 67 | 54 | 85 | 11,11 |
+| gptr (GPT Researcher) | 65,6 | 67 | 66 | 64 | 12,46 |
+| storm (STORM) | 27,9 | 37 | 0 | 47 | 11,28 |
+
+**2-ci və 3-cü tur birlikdə (6 tapşırıq, 6 sahə):** ours 79,5; skill199 78,5; plain 77,5; deerflow 73,3. Tapşırıq üzrə qalib/məğlub: `plain`-ə qarşı 4/2, `skill199`-a qarşı 3/2 (biri bərabər), `deerflow`-a qarşı 6/0.
+
+**Hökm.** Əvvəlcədən yazılmış qayda ilə "hamısından yaxşı": bəli, orta bal hər rəqibdən yüksəkdir. Amma `skill199` (1,0 bal) və `plain` (2,0 bal) ilə fərq təsadüfdən seçilmir. "2 qat yaxşı" (itirilən balın yarısı) yalnız STORM-a qarşı ödənir, o isə müqayisə üçün etibarlı deyil (aşağıda). Hakim razılaşması 265/269.
+
+**Əlavə üç rəqib haqqında:** hyperresearch bu suallarda özü qısa axınını seçdi (10–16 dəqiqə, bir iş ~5,7 USD), tam 16 mərhələlik axını sınanmayıb; gizlədici brauzer söndürülüb. GPT Researcher və STORM `bridge.py` ilə işləyib. STORM əvvəlki nəsil modellə işləyib və Vikipediya üslublu məqalə yazır, tapşırığın sualına birbaşa cavab vermir: bu, onun təyinatına uyğun olmayan sınaqdır.
+
 ## 2026-12-29, DRACO 2-ci tur (toxunulmamış 3 tapşırıq): "hamısından yaxşı" HƏ (kiçik fərqlə), "2 qat" YOX
 
 Qayda: `tests/eval/draco/PROTOCOL.md`, "2-ci tur" (sessiyalardan əvvəl). Dondurulmuş commit `8490184`. Xərc 42,93 USD, 12 sessiyanın hamısı tamamlanıb, heç biri həddə çatmayıb, benchmarkın özünü açan olmayıb.

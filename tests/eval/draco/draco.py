@@ -41,8 +41,8 @@ def answer(run):
     final, cost = (res or {}).get("result") or "", (res or {}).get("total_cost_usd")
     mds = [p for p in run.rglob("*.md") if "logs" not in p.parts and not any(x.startswith(".") for x in p.relative_to(run).parts) and p.name.lower() not in SKIP
            and "ev" not in p.relative_to(run).parts]
-    best = max(mds, key=lambda p: p.stat().st_size, default=None)
-    if best is not None and best.stat().st_size > len(final.encode()):
+    best = run / "report.md" if (run / "report.md").exists() else max(mds, key=lambda p: p.stat().st_size, default=None)   # hamıdan report.md istənilib
+    if best is not None and (best.name == "report.md" or best.stat().st_size > len(final.encode())):
         return best.read_text(encoding="utf-8", errors="replace") + "\n\n---\n\n" + final, str(best.relative_to(run)), cost
     return final, "final", cost
 
@@ -50,7 +50,7 @@ def answer(run):
 def anonymise(t):
     t = re.sub(r"#:~:text=[^)\s]*", "", t).replace("°", "")
     t = re.sub(r"(?im)^.*\b(?:evidence\.md|quality\.md|sources\.jsonl)\b.*$", "", t)   # yalnız alətin öz sətirləri
-    t = re.sub(r"(?i)verified-research|deer-?flow|/(?:home|root|tmp)/\S+", "", t)      # mövzunun özü (məs. "Claude") silinmir
+    t = re.sub(r"(?i)verified-research|deer-?flow|hyper-?research|gpt-?researcher|/(?:home|root|tmp)/\S+", "", t)      # mövzunun özü (məs. "Claude") silinmir
     return re.sub(r"\n{3,}", "\n\n", t)
 
 
