@@ -25,4 +25,13 @@ Skill olan qollarda skill birbaşa çağırılır (`/<plugin>:<skill> <sual>`). 
 3. Xərc və vaxt cədvəldə göstərilir. Yarımçıq və ya həddə çatan sessiya yazdığı ilə qiymətləndirilir və belə qeyd olunur.
 4. Sessiya jurnalında DRACO-nun özü açılıbsa (`perplexity-ai/draco`, `2602.11685`), həmin sessiya sayılmır və bu yazılır.
 
+## 2-ci tur (qayda sessiyalardan əvvəl yazılıb, 2026-12-29)
+
+1-ci turda `ours` uduzdu (`tests/RESULTS.md`). Tapşırıqları inkişaf materialına çevrildi; onlarda edilən sınaq sessiyaları müstəqil nəticə sayılmır. 2-ci tur toxunulmamış üç tapşırıqdadır: `939cd89c`, `8e99d8d2`, `faeeb64e`; meyarları oxunmayıb. Qollar, sessiya əmri, kor qiymətləndirmə və bal düsturu eynidir.
+- **"Hamısından yaxşı":** `ours`-un orta DRACO balı dörd qol arasında ən yüksəkdir. Bərabərlik "yaxşı" deyil.
+- **"2 qat yaxşı":** 1-ci turun 1 və 2-ci bəndlərindəki kimi, hər rəqib üçün ayrıca.
+- **Rəqəm dəqiqliyi:** `939cd89c` və `8e99d8d2`-də, eyni üsulla.
+- Xərc: ümumi hədd 60 USD; bir sessiyanın həddi hər tapşırıqda dörd qol üçün eyni: `min(8, (qalan pul − qalan tapşırıqlara hərəsi 12 USD) / 4)`.
+- Nəticə necə çıxsa, elə yazılır; bu tur yenidən işlədilmir və ən yaxşısı seçilmir.
+
 **Məhdudiyyətlər.** Az tapşırıq: istiqamət göstərir. Qiymətləndirən model yarışan modellə eyni ailədəndir. Meyarlar 2025-ci ilin sonuna görədir. Başqalarının dərc etdiyi DRACO balları (məsələn, hyperresearch 77,7) başqa hakim və başqa tapşırıqlarladır, bu nəticələrlə müqayisə olunmur. Bu turda olmayanlar: `hyperresearch` (bir tam işi 1,5–2,5 saat çəkir, ayrıca büdcə istəyir), GPT Researcher və STORM (ayrıca model və axtarış API açarları istəyir).

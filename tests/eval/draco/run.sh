@@ -23,9 +23,9 @@ print(s)
 P
 }
 i=0
-for t in $(echo 2aac5ef3 ebac60ea e3734e91 939cd89c 8e99d8d2 faeeb64e | cut -d' ' -f1-"$N"); do
+for t in $(echo ${TASKS:-2aac5ef3 ebac60ea e3734e91 939cd89c 8e99d8d2 faeeb64e} | cut -d' ' -f1-"$N"); do
   i=$((i + 1)); S="$(spent)"
-  CAP="$(python3 -I -c "print(round(min(6, ($TOTAL - $S - 12 * ($N - $i)) / 4), 2))")"; export CAP
+  CAP="$(python3 -I -c "print(round(min(${MAXCAP:-6}, ($TOTAL - $S - 12 * ($N - $i)) / 4), 2))")"; export CAP
   echo "$(date +%T) tapşırıq $t: xərclənib $S, sessiya həddi $CAP"
   for a in ours plain deerflow skill199; do one "$a" "$t" & done; wait
 done
