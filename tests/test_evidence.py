@@ -100,6 +100,8 @@ with tempfile.TemporaryDirectory() as t:
     assert a("İstehsal 24,1 mlrd ton [[s2]].") == [0, 1] and a("Pay 65% [[s2]].") == [0, 1], "miqyas və ya claim-dəki rəqəm keçdi"
     assert a("2019-cu ildə 488 740 ton [[s3]].") == [0, 1] and a("2024-cü ildə 488,7 min ton [[s3]].") == [0, 0]
     assert a("Orada 12 min nəfər işləyir.") == [1, 0] and a("Orada 7 zavod var.") == [0, 0]
+    assert a("Vəziyyət: 29 dekabr 2026, December 29, 2026, 29.12.2026, №1586.") == [0, 0] and a("Cərimə 2000 GEL-dir.") == [1, 0], "tarix və ya məbləğ səhv oxunur"
+    assert a("Orada 14 mart küçəsində 350 ev var.") == [1, 0]
     run(E.cmd_context, d)
     ck = {c["id"]: c for c in json.loads((d / "check.json").read_text(encoding="utf-8"))}
     assert set(ck) == {"s2", "s3", "s6", "s9"} and "экспорт" in ck["s2"]["around"], ck

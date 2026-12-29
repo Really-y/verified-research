@@ -4,7 +4,9 @@
 
 **Tapşırıqlar:** `2aac5ef3` Finance, `ebac60ea` Technology, `e3734e91` Academic, `939cd89c` General Knowledge, `8e99d8d2` Law, `faeeb64e` Shopping. Büdcə hamısına çatmasa, bu sıra ilə ilk N-i götürülür.
 
-**Qollar** (eyni model, eyni alətlər, eyni xərc həddi, `session.sh`):
+**Tur:** istifadəçi 52 USD təsdiqləyib, ilk 3 tapşırıq götürülür. Yoxlama sessiyası (benchmarkdan kənar mövzu) 3,96 USD oldu. Tapşırıqlar növbə ilə, hər tapşırığın dörd qolu eyni vaxtda və **eyni** həddlə işləyir: `min(6, (qalan pul − qalan tapşırıqlara hərəsi 12 USD) / 4)`. Cəm 52-ni keçə bilməz.
+
+**Qollar** (eyni model, eyni alətlər, `session.sh`):
 
 | Qol | Nədir |
 |---|---|

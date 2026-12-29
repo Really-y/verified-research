@@ -266,7 +266,10 @@ def cmd_context(folder):
 
 
 SENT_RE = re.compile(r"(?<=[.!?])\s+(?=[^\W\d_a-zəöüçşığа-я]|\*\*)", re.U)
-SKIP_NUM = re.compile(r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
+MONTH = (r"(?:yan|fev|mar|apr|may|iyun|iyul|avq|sen|okt|noy|dek|jan|feb|jun|jul|aug|sep|oct|nov|dec|oca|şub|nis|haz|tem|ağu|eyl|eki|kas|ara|"
+         r"янв|фев|мар|апр|мая|май|июн|июл|авг|сен|окт|ноя|дек)[^\W\d_]*")
+SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH + r"|\b" + MONTH + r"\s+\d{1,2}(?:,?\s+(?:19|20)\d{2})?(?!\d)|(?<!\d)\d{1,2}\.\d{1,2}\.\d{4}(?!\d)|№\s*[\d-]+|"
+                      r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
 
 
 def loose_numbers(seg):
@@ -278,7 +281,7 @@ def loose_numbers(seg):
         if re.search(r"[^\W\d_]$", s[:m.start()]):   # Q3, B2B
             continue
         plain = re.fullmatch(r"\d+", raw)
-        if plain and (1900 <= int(raw) <= 2100 or (int(raw) <= 12 and not scale and not re.match(r"\s*(?:%|faiz|percent|процент)", rest))):
+        if plain and (1900 <= int(raw) <= 2100 and not scale and not V._CUR.match(s, m.end()) or (int(raw) <= 12 and not scale and not re.match(r"\s*(?:%|faiz|percent|процент)", rest))):
             continue
         out.append((raw, scale))
     return out
@@ -336,7 +339,7 @@ def audit(src, rows):
         pool = cited + [rows[x] for r in cited if r.get("kind") == "calc" for x in ID_RE.findall(str(r.get("formula"))) if x in rows]
         text = " \n ".join(str(r.get(k) or "") for r in pool for k in ("value", "quote", "unit", "period", "formula"))   # claim yoxlanmayıb, ona görə yoxdur
         bad = [n for n, sc in nums if not fits(n, sc, pool, text)]
-        years = set(YEAR_RE.findall(SKIP_NUM.sub(" ", REF_RE.sub(" ", seg))))
+        years = set(YEAR_RE.findall(SKIP_NUM.sub(" ", REF_RE.sub(" ", seg)))) - {n for n, _ in nums}
         have = set(YEAR_RE.findall(" ".join(str(r.get(k) or "") for r in pool for k in ("period", "quote", "claim"))))
         if years and have and not years & have:
             bad += sorted(years)
@@ -370,7 +373,8 @@ def cmd_render(path, lang):
                 continue
             r = cited[i] = rows[i]
             if r.get("kind") == "calc":
-                out.append("(%s%s: %s)" % (calc_word, "" if r["status"] == "calc_ok" else "°", ", ".join(dict.fromkeys(map(link, leaves(r, rows)))) or "–"))
+                src_links = ", ".join(dict.fromkeys(map(link, leaves(r, rows))))
+                out.append("(%s%s%s)" % (calc_word, "" if r["status"] == "calc_ok" else "°", ": " + src_links if src_links else ""))
             elif r.get("url"):
                 out.append(link(r))
         return " ".join(dict.fromkeys(out))
