@@ -53,6 +53,18 @@ flowchart LR
 - **Calculations are recomputed** from the facts they use.
 - `evidence.md` holds the quote, link and status of every fact.
 
+**How it compares** (independent [DRACO](https://huggingface.co/datasets/perplexity-ai/draco) tasks, graded blind; 3 tasks, one run each, so treat it as a direction, not proof):
+
+| | Score /100 | Wrong or unsourced figures | Confirmed figures | Cost of 3 runs |
+|---|---|---|---|---|
+| **verified-research** | **82.1** | **9.9%** | **135** | $19.60 |
+| claude-deep-research-skill | 80.3 | 13.9% | 85 | $9.64 |
+| Claude without plugins | 80.1 | 30.1% | 48 | $6.57 |
+| DeerFlow deep-research skill | 78.3 | 24.1% | 49 | $7.12 |
+
+The score lead is small. The gain is in checkable figures, at about three times the price of plain Claude.
+An earlier version lost the first round of this test. Both rounds: [tests/RESULTS.md](tests/RESULTS.md).
+
 A single-figure question skips all this: Claude opens the source and answers with the link and a quote.
 
 **Audit-grade mode** (`/verified-research:research-method`, or ask for an "audit") is the older, much slower pipeline:

@@ -1,5 +1,38 @@
 # Sınaq nəticələri
 
+## 2026-12-29, DRACO 2-ci tur (toxunulmamış 3 tapşırıq): "hamısından yaxşı" HƏ (kiçik fərqlə), "2 qat" YOX
+
+Qayda: `tests/eval/draco/PROTOCOL.md`, "2-ci tur" (sessiyalardan əvvəl). Dondurulmuş commit `8490184`. Xərc 42,93 USD, 12 sessiyanın hamısı tamamlanıb, heç biri həddə çatmayıb, benchmarkın özünü açan olmayıb.
+
+| Qol | DRACO balı | itirilən | General `939cd89c` | Law `8e99d8d2` | Shopping `faeeb64e` | Xərc, USD |
+|---|---|---|---|---|---|---|
+| **ours** | **82,1** | 17,9 | 86 | 84 | 77 | 19,60 |
+| skill199 | 80,3 | 19,7 | 90 | 81 | 70 | 9,64 |
+| plain | 80,1 | 19,9 | 83 | 90 | 67 | 6,57 |
+| deerflow | 78,3 | 21,7 | 82 | 79 | 74 | 7,12 |
+
+**Hökm 1.** Qayda ilə "hamısından yaxşı": ortalama ən yüksəkdir. Amma fərq 1,8–3,8 baldır, 3 tapşırıqdan yalnız birində birinciyik və bir paketi ikinci hakim 4,6 bal fərqlə qiymətləndirdi: bu, statistik sübut deyil. "2 qat yaxşı" heç bir rəqibə qarşı ödənmir (itirilən bal yarıya enməlidir). Hakim razılaşması 116/118.
+
+**Hökm 2 (rəqəm dəqiqliyi, `939cd89c` və `8e99d8d2`):**
+
+| Qol | təsdiq | səhv | mənbəsiz | açılmadı | pay (qayda ilə) | pay, sualın öz faktları çıxılanda |
+|---|---|---|---|---|---|---|
+| **ours** | **135** | 9 | 6 | 2 | **9,9%** | **6,2%** |
+| skill199 | 85 | 5 | 9 | 2 | 13,9% | 6,5% |
+| deerflow | 49 | 7 | 13 | 14 | 24,1% | 18,2% |
+| plain | 48 | 5 | 17 | 3 | 30,1% | 22,7% |
+
+- **"2 qat dəqiq" adi Claude-a və DeerFlow metoduna qarşı ödənir**: pay onların yarısından azdır, təsdiqlənmiş rəqəm isə çoxdur (Fisher p = 0,0002 və 0,007). `skill199`-a qarşı ödənmir.
+- Hüquq tapşırığındakı "mənbəsiz" rəqəmlərin biri istisna hamısı sualın öz şərtləridir (tarix, say); son sütun onları bütün qollardan eyni qayda ilə çıxarır. Bu sütun nəticələr göründükdən sonra əlavə olunub.
+- Bizim 9 səhvin ən azı 3-ü canlı bilet qiymətidir: toplama anında saxlanmış səhifə nüsxəsində həmin rəqəmlər var. Cədvəl dəyişdirilməyib. Qalanları əsasən dəqiqləşdirmənin itməsidir (hansı ay, hansı istiqamət, aralığın bir ucu).
+- 327 hesablamadan 2-si yanlışdır (1 `plain`, 1 `deerflow`).
+
+**Xərc.** Bizim sessiya orta hesabla 6,53 USD, `plain` 2,19: təxminən 3 qat. Vaxt 9–16 dəqiqə.
+
+**1-ci turdan sonra nə dəyişmişdi:** ana mənbələrin bütöv oxunması, mütəxəssis bəndləri, kənarda qalan faktların tam siyahısı, `reviewer` agenti, təməl faktlar. Tanış iki tapşırıqda (müstəqil deyil, 10,93 USD) bal 64→72 və 43→62 olmuşdu.
+
+**Ümumi məhdudiyyət.** İki turda cəmi 6 tapşırıq, hər qolda bir sessiya; hakim yarışanlarla eyni ailədən modeldir. 1-ci tur (köhnə versiya) ilə 2-ci tur birləşdirilmir.
+
 ## 2026-12-29, v0.15.0: DRACO üzrə müstəqil müqayisə: "2 qat yaxşı" YOX, "yaxşı" da YOX
 
 Qayda: `tests/eval/draco/PROTOCOL.md` (sessiyalardan əvvəl). 3 tapşırıq × 4 qol, dondurulmuş commit `484978c`. Xərc 37,76 USD + yoxlama sessiyası 3,96 = 41,72 USD (hədd 52). Heç bir sessiya həddə çatmayıb, heç biri benchmarkın özünü açmayıb.
