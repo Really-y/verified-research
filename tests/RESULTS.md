@@ -1,5 +1,9 @@
 # Sınaq nəticələri
 
+## 2026-12-29, v0.17.2: oxşar halların yan-yana cədvəli (real sessiyada SINANMAYIB)
+
+`d1a4c3ea`-da üç hakim 199-bio-nun sintezini üstün tutub: o, iki əks məhkəmə işini bu hadisə ilə eyni faktlar üzrə bir cədvəldə müqayisə edib, bizim hesabat işləri ayrı-ayrı sadalayıb. 0.17.2-də bu, sintez addımına və `reviewer`-ə əlavə olunub. Faydası ölçülməyib; 4-cü turun nəticələri 0.17.1-ə (`53b9e05`) aiddir. `d1a4c3ea` bundan sonra inkişaf materialıdır.
+
 ## 2026-12-29, v0.17.1, 4-cü tur (müstəqil): üç bacarıqda birinci, DRACO balında ikinci
 
 Qayda: `tests/eval/draco/PROTOCOL.md`, "4-cü tur" (sessiyalardan əvvəl). Üç toxunulmamış tapşırıq, dörd qol, hamısı bitib. Xərc 65,13 USD.

@@ -12,6 +12,7 @@ Sən bu sahədə təcrübəli mütəxəssissən və hesabatı qiymətləndirirs�
 - İzah: mexanizm, səbəb, güzəşt (trade-off), hissələr arasında əlaqə. Rəqəm var, "niyə" yoxdursa, yaz.
 - Əsas nəticə zəif və ya ikinci əl mənbəyə söykənirmi? Əks sübut göstərilibmi?
 - Hər əsas fərqin kök səbəbi göstərilibmi? Hər obyekt və meyar üzrə hökm açıq deyilibmi (risk səviyyəsi daxil), yoxsa oxucu özü çıxarmalıdır? Tövsiyədə miqdar, şərt və ardıcıllıq varmı?
+- Nəticə oxşar hallara (məhkəmə işi, ölkə, layihə) söykənirsə, onlar bu halla eyni faktlar üzrə bir cədvəldə müqayisə olunubmu, əks nəticəli ən güclü hal daxil? Qərara təsir etməyən bölmə varmı?
 - Əsas dəlil Vikipediya, forum və ya bloqdurmu?
 - Eyni fikir iki yerdə təkrarlanırmı? Hansı cümlə silinməlidir, yerini göstər.
 

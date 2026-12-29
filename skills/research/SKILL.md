@@ -55,6 +55,8 @@ Boş bəndlər, rəqiblər, yeni suallar və agentlərin qaytardığı açılmam
 [{"conclusion": "...", "facts": ["bazar1", "qanun4"], "cause": "niyə belədir (fakt id-si ilə) və ya məlum deyil", "conflict": "hansı mənbə və ya rəqib izah bunun əksini deyir, fərq nədəndir (tərif, dövr, həqiqi mübahisə), niyə bu tərəf seçildi", "verdict": "aydın hökm", "changes_if": "nə olsa, hökm dəyişər"}]
 ```
 
+**Oxşar halları yan-yana qoy.** Nəticə oxşar hallara söykənirsə (məhkəmə işi, başqa ölkənin təcrübəsi, əvvəlki layihə), onları ayrı-ayrı sadalama: hesabatda bir cədvəl qur. Sətirlər həlledici faktlardır, sütunlar 2–3 ən yaxın hal və sonda "bu hal"; ən azı biri sənin nəticənin əksinə qurtarmış ən güclü hal olsun. Mənbə bir faktı demirsə, "deyilmir" yaz. Cədvəldən sonra nəticəni məhz hansı faktın dəyişdiyini bir cümlə ilə de. Qalan hallar qısa siyahıdır, qərara təsir etməyən hal hesabata düşmür.
+
 **Tövsiyəni sına.** Tövsiyə edəcəyin hər şey üçün (məhsul, üsul, addım) `evidence.py against research/<ad> "<sənədin dilində söz>" "<sinonim>"` işlət: oxuduğun qaydalarda onu qadağan edən və ya şərtə bağlayan cümlələri göstərir. Zidd cümlə varsa, fakt kimi yaz və hökmü dəyiş. Tövsiyə etdiyin model ilə xərcini, ölçüsünü və sertifikatını verdiyin model eyni olsun.
 
 Yazmazdan əvvəl hər nəticənin dayaq faktlarının sitatına yenidən bax. Sonra `evidence.py gate research/<ad>` işlət. Boşluqları doldur və ya tapılmadığını yaz; keçməyincə hesabata başlama (ən çox 2 cəhd, sonra qalan boşluğu "nə tapılmadı"-da de). Yer doldurmaq üçün səbəb və ya risk uydurma.
