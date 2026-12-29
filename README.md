@@ -63,7 +63,7 @@ flowchart LR
 | DeerFlow deep-research skill | 73.3 | 24.6% | 173 | $18.23 |
 
 The score lead over the first two rivals is within noise. The gain is in checkable figures, at more than twice the price of plain Claude.
-Two more tools ran on 3 of these tasks, where this plugin scored 77.0 with 6.8% bad figures: hyperresearch in its light mode scored 73.9 but had fewer bad figures (0.7%), and GPT Researcher scored 65.6 (15.2%).
+Two more tools ran on 3 of these tasks, where this plugin scored 77.0 with 6.8% bad figures: hyperresearch, held to its light mode by our $15 cap on two of the three, scored 73.9 but had fewer bad figures (0.7%), and GPT Researcher scored 65.6 (15.2%).
 An earlier version lost the first round of this test. All rounds: [tests/RESULTS.md](tests/RESULTS.md).
 
 A single-figure question skips all this: Claude opens the source and answers with the link and a quote.
