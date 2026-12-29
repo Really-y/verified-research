@@ -24,6 +24,7 @@ Tapşırıqda `wording` sözü varsa, yuxarıdakının əvəzinə `wording.json`
 - bir halın rəqəmi ümumi yazılıb və ya bir hədd başqa hədd kimi adlandırılıb;
 - cədvəl başlığı və ya qeydi sətrin öz şərtinə ziddir;
 - `NƏTİCƏ:` ilə başlayan sətirdə nəticə, səbəb və ya hökm verilən faktlardan çıxmır və ya onlardan güclüdür (əlaqə səbəb kimi, "ola bilər" "belədir" kimi);
+- tövsiyə edilən obyekt ilə qiyməti, ölçüsü və ya sertifikatı verilən obyekt eyni deyil;
 - iki sətir bir-birinə ziddir (eyni göstərici, fərqli rəqəm və ya hökm).
 
 Üslub, yuvarlaqlaşdırma, düz hesablama və sənin öz biliyin təhrif deyil. `drift.json` yaz: `[{"id": "bazar3", "text": "cümlədən qısa parça", "problem": "bir cümlə"}]`, yoxdursa `[]`. Cavabın: say və hər hal bir sətirdə.

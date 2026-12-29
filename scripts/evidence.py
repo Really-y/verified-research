@@ -5,6 +5,7 @@
   evidence.py table  research/<ad>                     # bütün sübutlar, hərəsi bir sətir
   evidence.py context research/<ad>                    # check.json: fakt + sitatın səhifədəki ətrafı; checker agenti mənanı buradan yoxlayır, doubt.json yazır
   evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
+  evidence.py against research/<ad> "battery" "UPS"    # tövsiyə etdiyin şey oxunmuş sənədlərdə qadağan və ya şərtlidirmi
   evidence.py wording research/<ad>                    # wording.json: hesabatın sətri + faktları; checker cümlənin faktı təhrif etdiyini tapır
   evidence.py render research/<ad>/report.src.md [--lang az|en|ru|tr]   # report.md + evidence.md
 
@@ -276,6 +277,25 @@ SKIP_NUM = re.compile(r"(?i)(?<!\d)\d{1,2}(?:\s*[–-]\s*\d{1,2})?\s+" + MONTH +
                       r"\]\([^)]*\)|`[^`]*`|https?://\S+|\b\d{4}-\d{2}(?:-\d{2})?\b|\b(?:19|20)\d{2}\s*[–-]\s*(?:19|20)?\d{2}\b")
 
 
+# shortcut: qadağa və şərt sözləri az, en, ru, tr üçün; başqa dildəki sənəddə heç nə tapmaya bilər
+LIMIT_RE = re.compile(r"(?i)\b(?:do not|don['’]t|must|may not|shall|cannot|not (?:be )?(?:allowed|permitted|recommended|eligible|approved)|prohibit\w*|unless|only if|except|"
+                      r"qadağan\w*|olmaz|yalnız|icazə verilm\w*|məcburi\w*|запрещ\w*|не допуска\w*|нельзя|только|обязан\w*|yasak\w*|zorunlu\w*|ancak)\b")
+
+
+def cmd_against(folder, terms):
+    """Tövsiyənin açar sözü oxunmuş bütün səhifələrdə qadağa və şərt sözü ilə bir cümlədə keçirsə, göstər."""
+    urls = sorted({str(r["url"]) for r in load_all(folder).values() if r.get("url")})
+    n = 0
+    for u, page in fetch_pages(urls).items():
+        text = re.sub(r"\s+", " ", page[1] or "") if page[0] == 200 else ""
+        hits = [s for s in dict.fromkeys(re.split(r"(?<=[.!?;•])\s+", text)) if len(s) < 600 and LIMIT_RE.search(s) and any(t.lower() in s.lower() for t in terms)]
+        for s in hits[:12]:
+            n += 1
+            print("%s | %s" % (u, s[:300]))
+    print("cəmi %d cümlə, %d səhifə. Tövsiyəyə zidd olanı fakt kimi yaz və hökmü düzəlt" % (n, len(urls)))
+    return 0
+
+
 PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2))   # ən tez-tez unudulan növlər: kök səbəb, risk, rəqib izah və ya seçim
 SYNTH_FIELDS = ("conclusion", "cause", "conflict", "verdict", "changes_if")
 
@@ -295,6 +315,8 @@ def gate(folder):
             out.append("PLAN | %s | təsdiqlənmiş fakt yoxdur və 2 fərqli axtarış yazılmayıb" % name)
         if p.get("kind") == "rival" and p.get("result") not in ("kept", "rejected", "open"):
             out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
+    if len([p for p in plan if p.get("by") in ("insider", "skeptic", "after_findings")]) < 3:
+        out.append("PLAN | questioner-in sualları plana düşməyib (\"by\": insider, skeptic, after_findings; ən azı 3)")
     for kind, n in PLAN_NEED:
         have = [p for p in plan if p.get("kind") == kind]
         if len(have) < n and not any(p.get("skip") for p in have):
@@ -495,12 +517,15 @@ def main():
     sp.add_parser("context").add_argument("folder")
     sp.add_parser("wording").add_argument("folder")
     sp.add_parser("gate").add_argument("folder")
+    p = sp.add_parser("against")
+    p.add_argument("folder")
+    p.add_argument("terms", nargs="+")
     p = sp.add_parser("render")
     p.add_argument("path")
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_render(a.path, a.lang)
+        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1

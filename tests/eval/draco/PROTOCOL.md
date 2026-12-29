@@ -45,14 +45,15 @@ Məqsəd: 2-ci turun kiçik üstünlüyünün 1-ci turda uduzduğumuz sahələrd
   - Ümumi hökm ("hamısından yaxşı", 6 tapşırıq) ilk üç rəqib üçündür; əlavə üçü ilə müqayisə 3 tapşırıqda ayrıca yazılır.
 - Nəticə necə çıxsa, elə yazılır; bundan sonra bu versiya üçün yeni tur işlədilmir.
 
-## 4-cü tur (qayda sessiyalardan əvvəl yazılıb, 2026-12-29), versiya 0.16.0
+## 4-cü tur (qayda sessiyalardan əvvəl yazılıb, 2026-12-29), versiya 0.17.1
 
-2 və 3-cü turun tapşırıqları 0.16.0 üçün inkişaf materialıdır: itirilən ballar onlarda oxunub. Sessiyalardan əvvəl 0.16.0-a hazır mətnin öz faktları ilə tutuşdurulması (`wording`) da əlavə olunub. Dəyişiklik yalnız ümumi qaydalardır (təkrar, zəif mənbə, kök səbəb, açıq hökm, icra oluna bilən tövsiyə); heç bir tapşırığın rəqəmi və ya mövzusu plugin-ə yazılmayıb.
-- **Tapşırıqlar:** eyni düsturla General Knowledge, Law və Shopping sahələrinin ikinci tapşırığı. Meyarları oxunmayıb.
-- **Qollar:** `ours` və əvvəlki turların ən güclü üç rəqibi: `skill199`, `plain`, `hyper` (rejimini özü seçir). Zəif çıxan `deerflow` və `gptr` xərcə görə buraxılır; onlar haqqında yeni iddia edilmir.
-- **Xərc:** ümumi hədd 75 USD; sessiya həddi 8 USD, `hyper` üçün 15 USD.
-- **Hökm:** "hamısından yaxşı" və "2 qat yaxşı" 1-ci turun qaydası ilə, hər rəqib üçün ayrıca. Əlavə olaraq 2–4-cü turun birləşmiş balı yazılır (versiya fərqi qeyd olunur).
-- **Rəqəm dəqiqliyi:** seçilmiş üç tapşırıqdan ilk ikisində (General Knowledge, Law). Hesabatın özü haqqında cümlələr (neçə fakt yoxlanıb, neçə mənbə açılıb, söz sayı) **heç bir qolda** rəqəm siyahısına salınmır: 3-cü turda bu, qollar arasında fərqli tətbiq olunmuşdu.
+Əvvəlki 0.16.0 qaydasını əvəz edir; o turun heç bir sessiyası işləməyib. 2 və 3-cü turun tapşırıqları inkişaf materialıdır. Plugin-ə heç bir tapşırığın rəqəmi və ya mövzusu yazılmayıb.
+- **Tapşırıqlar:** eyni düsturla General Knowledge, Law və Shopping sahələrinin ikinci tapşırığı: `614a5d4c`, `d1a4c3ea`, `b0e3597d`. Meyarları oxunmayıb.
+- **Qollar:** `ours`, `skill199`, `plain`, `hyper`. Sessiya həddi hamıya eyni, 11 USD; ümumi hədd 90 USD. Bu həddlə `hyper` qısa rejim seçə bilər: nəticə onun tam gücü kimi təqdim olunmur.
+- **Əsas ölçü (istifadəçinin hədəfi):** üç bacarıq, `ABILITIES.md` ilə: `gather`, `synthesis`, `brainstorm`, hərəsi 0–10. Hər tapşırıqda dörd cavabı üç müstəqil hakim kor və fərqli sıra ilə müqayisə edir. Hesab: hakimlərin ortası, sonra tapşırıqların ortası. "Yaxşı": üç bacarığın hər birində orta bal hər rəqibdən yüksəkdir; hansında deyilsə, o ayrıca yazılır. Hakimin `gather` və `brainstorm` meyarları plugin-in yeni addımları ilə eyni məqsədə baxır, bunu nəzərə almaq lazımdır.
+- **İkinci ölçü:** DRACO balı, əvvəlki düstur; "2 qat" 1-ci turun qaydası ilə.
+- **Kor saxlamaq üçün** `ours`-un yoxlama sətri ("cited facts") və bütün qolların alət adları silinir.
+- Rəqəm dəqiqliyi: `614a5d4c` və `d1a4c3ea`; hesabatın özü haqqında cümlələr **heç bir qolda** siyahıya salınmır.
 - Nəticə necə çıxsa, elə yazılır; bu versiya üçün tur təkrarlanmır.
 
 **Məhdudiyyətlər.** Az tapşırıq: istiqamət göstərir. Qiymətləndirən model yarışan modellə eyni ailədəndir. Meyarlar 2025-ci ilin sonuna görədir. Başqalarının dərc etdiyi DRACO balları (məsələn, hyperresearch 77,7) başqa hakim və başqa tapşırıqlarladır, bu nəticələrlə müqayisə olunmur. Bu turda olmayanlar: `hyperresearch` (bir tam işi 1,5–2,5 saat çəkir, ayrıca büdcə istəyir), GPT Researcher və STORM (ayrıca model və axtarış API açarları istəyir).

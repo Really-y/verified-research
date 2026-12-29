@@ -1,5 +1,24 @@
 # Sınaq nəticələri
 
+## 2026-12-29, v0.17.0: plan, sintez və beyin fırtınası addımları, inkişaf sınağı
+
+Müstəqil nəticə deyil: iki tapşırıq əvvəldən məlum idi, hərəsi bir sessiya (6,52 və 9,25 USD).
+
+**DRACO balı, iki hakim:** `e179559d` 71,8 → 75,8 və 75,8; `faeeb64e` 76,6 → 76,6 və 73,5. Aydın artım yoxdur.
+
+**Üç bacarıq (istifadəçinin hədəfi), kor müqayisə, hər tapşırıqda 5 cavab və 2 hakim, 0–10:**
+
+| | Toplama | Sintez | Beyin fırtınası |
+|---|---|---|---|
+| **0.17.0** | **8,75** | 7,75 | **9,0** |
+| 0.15.0 | 8,25 | 7,5 | 8,0 |
+| skill199 | 7,5 | **8,0** | 6,75 |
+| plain | 6,25 | 6,25 | 6,0 |
+| deerflow (1 tapşırıq) | 7,0 | 8,0 | 6,5 |
+| hyper (1 tapşırıq) | 6,0 | 6,5 | 6,0 |
+
+Sintezdə birinci deyilik: `faeeb64e`-də hər iki hakim 199-bio-nu üstün tutub (9-a 7). Səbəb: Montana təlimatındakı "Do not use ... battery packs" cümləsi toplayanın ekranına çıxıb, amma yazılmayıb, hesabat isə batareya tövsiyə edib; tövsiyə olunan model ilə xərci verilən model də fərqlidir. 0.17.1-də `evidence.py against` tövsiyəni oxunmuş sənədlərdəki qadağalarla tutuşdurur; həmin sessiyanın səhifələrində bu cümləni tapır. Meyarları biz yazmışıq və onlar yeni addımlarla eyni məqsədə baxır.
+
 ## 2026-12-29, v0.16.0: inkişaf sınağı fayda göstərmədi; "2 qat" balda demək olar əlçatmazdır
 
 **Sınaq (müstəqil nəticə deyil, tapşırıq əvvəldən məlum idi).** `e179559d`, bir sessiya, 6,50 USD, 21,5 dəqiqə: 0.15.0-da 71,8, 0.16.0-da **71,8** (iki kor hakim, hər ikisi 71,8; meyar üzrə razılaşma 50/52). Üç meyar düzəlib (innovasiya mövzuları, birbaşa üst-üstə düşmə, pay aralığı), üçü itib (xərc faizi, risk növləri, riskə görə gəlirlilik). Kök səbəb və risk səviyyəsi haqqında yeni qaydalar yazılsa da, hesabatda onlara əməl olunmayıb. Yəni 0.16.0-ın 0.15.0-dan yaxşı olduğu göstərilməyib.
