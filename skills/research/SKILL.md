@@ -51,7 +51,7 @@ Vacib boşluq varsa, bir dalğa da topla (ən çox 2 agent). Qərarı dəyişmə
 - Mənbələr fərqli rəqəm verirsə, hər ikisini və fərqin səbəbini yaz. Dövrü həmişə göstər; "eyni dövr" kimi qeyri-müəyyən söz işlətmə.
 - Fakt, sənin nəticən və tövsiyən bir-birindən seçilsin. Oxucu üçün yaz: id, JSON, "hipotez H1" kimi daxili sözlər hesabata düşmür.
 
-## 5. Render, bir düzəliş, təhvil
+## 5. Render, kənar rəy, təhvil
 
 ```bash
 python3 "${CLAUDE_PLUGIN_ROOT}/scripts/evidence.py" render research/<ad>/report.src.md --lang az
@@ -64,5 +64,11 @@ Skript linkləri, mənbə siyahısını və yoxlama sətrini yazır, sonra xəb�
 - `İSTİNADLA UYĞUN GƏLMİR`: rəqəm, miqyas, il və ya id səhvdir; sitata bax.
 - `HESABATA DÜŞMƏYƏN`: tapdığın faktın itməsi ən çox bal itirən səhvdir. Siyahını sona qədər oxu və suala aid olanların **hamısını** əlavə et; mütəxəssis siyahısındakı bəndə cavab verən fakt kənarda qalmasın.
 - `°` işarəli fakt: silmə. Qərarın ona söykənirsə, ikinci mənbə axtar və ya bunu açıq de.
+
+**Kənar rəy (bir dəfə).** `verified-research:reviewer` agentini çağır: yalnız istifadəçinin sualı (sözbəsöz) və `report.md`-nin yolu, başqa izahat yox. Qaytardığı bəndləri belə bağla:
+1. `evidence.py table`-da varsa, hesabata yaz.
+2. Açdığın sənəddə ola bilərsə, `fetch_text.py "<URL>" --grep "<söz>"` ilə tap (səhifə keşdədir, sürətlidir).
+3. Qalan vacib bəndlər üçün bir `collector` (və ya özün) bir dəfə axtar.
+Yeni faktı `ev/rey.json`-a yazıb `verify` et, hesabata əlavə et, yenidən render et. Tapılmayanı "nə tapılmadı"-da yaz. İkinci dəfə rəy alma.
 
 Yekun cavab qısadır, hesabatı təkrarlamır: qərar (1–2 cümlə), ən vacib 3 rəqəm (linklə), ən zəif yer, fayl yolu (`report.md`) və yoxlama sətri (saylar dəyişmədən).

@@ -43,6 +43,7 @@ flowchart LR
     V --> G[gaps, contradictions,<br/>what would overturn this?]
     G --> R["report with [[id]] marks"]
     R --> L{{evidence.py render<br/>links, sources, warnings}}
+    L --> W[reviewer agent:<br/>what is missing?] --> R
     L --> O[report.md + evidence.md]
 ```
 
@@ -115,7 +116,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 ## 🧩 What's inside
 
 <table>
-<tr><th>Skills (17)</th><th>Agents (8)</th><th>Scripts</th></tr>
+<tr><th>Skills (17)</th><th>Agents (9)</th><th>Scripts</th></tr>
 <tr valign="top"><td>
 
 - `research` (entry point)
@@ -140,6 +141,7 @@ PATH="$PWD/.venv/bin:$PATH" claude --plugin-dir ./verified-research
 
 - `collector` (default mode: gathers and checks the facts of one section)
 - `checker` (default mode: checks that each quote is really about the claim)
+- `reviewer` (default mode: reads only the question and the draft, lists what is missing)
 - `researcher` (audit-grade mode; one agent; the task names the field: market, competitor, customer, marketing, company, literature, regulatory, technical, policy)
 - `fact-checker`
 - `critic`
