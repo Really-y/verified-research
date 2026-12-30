@@ -510,6 +510,8 @@ def gate(folder):
                 out.append("PLAN | %s | rival sınanmayıb: `killer` (hansı sübut onu yıxardı) və həmin sübut üçün `searched` yaz" % name)
             if p.get("result") in ("kept", "rejected") and not facts & good:
                 out.append("PLAN | %s | %s hökmü faktsızdır: təsdiqlənmiş fakt göstər və ya open yaz" % (name, p["result"]))
+            elif p.get("result") == "kept" and len({V.registrable(V.host_of(str(x.get("url")))) for x in leaves({"formula": " ".join(facts & good)}, rows)}) < 2:
+                out.append("PLAN | %s | kept üçün ən azı 2 müstəqil mənbənin müsbət sübutu lazımdır; əksini tapmamaq sübut deyil: open yaz" % name)
     if len([p for p in plan if p.get("by") in ("insider", "skeptic", "after_findings")]) < 3:
         out.append("PLAN | questioner-in sualları plana düşməyib (\"by\": insider, skeptic, after_findings; ən azı 3)")
     if not any(p.get("by") == "after_findings" for p in plan):

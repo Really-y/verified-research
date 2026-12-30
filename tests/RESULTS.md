@@ -2,6 +2,10 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-30, v0.25.0: kakao geriləməsinin səbəbləri (düzəliş real sessiyada SINANMAYIB)
+
+Səbəblər: (1) "əksini tapmadım" ifadəsi "əsas səbəb" hökmünə çevrilib; (2) Cargill-in öz hesabatı saytında bağlıdır, 0.17.1 onun açıq nüsxəsini tapmışdı (18 fakt), 0.24.0 axtarmayıb; (3) fərqli mənbələri birləşdirən hesab azdır, hakimlər isə bunu sintezin ən güclü yeri sayır. Düzəliş: `kept` hökmü 2 müstəqil mənbənin müsbət sübutunu tələb edir (`gate`), bağlanan ana sənədin açıq dərc olunmuş nüsxəsi bir dəfə axtarılır, ən azı bir nəticə mənbələri hesabla birləşdirir.
+
 ## 2026-12-30, v0.24.0: iki real sessiya (tapşırıqlar əvvəldən məlum idi, müstəqil nəticə deyil)
 
 Axın bütöv işləyib: hər iki sessiyada süpürmə, sınaq, qapı və yazı yoxlaması edilib, `gate` sonda boşdur, Stop hook-a ehtiyac olmayıb.
