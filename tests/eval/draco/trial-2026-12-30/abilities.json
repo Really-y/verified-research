@@ -1,0 +1,146 @@
+[
+{
+"set": "614a1",
+"arm": "0.17.1",
+"gather": 9,
+"synthesis": 9,
+"brainstorm": 8,
+"why": "Broadest relevant sourced evidence: Trase vs CBI splits, traceable tonnages by country, the farmgate price series, Cargill's 14% indirect traceability and 6-22% polygon overlaps, and buyer-by-buyer supply links. It explains why the splits reverse, derives EU-bound indirect tonnage per firm with a stated caveat, and tests price against programme effects (ofi's 2021-22 rise despite a price cut) and 'buyers own the programmes' against 'integration wins contracts'."
+},
+{
+"set": "614a1",
+"arm": "0.24.0",
+"gather": 8,
+"synthesis": 8,
+"brainstorm": 9,
+"why": "Rich sourced detail on ownership, licensed buyers, premiums, pre-surge ofi income stagnation and yearly mapping rates, though it lacks Cargill's indirect traceability, the EUDR country risk class and any Lindt link. It best raises and tests rivals: a section weighs 'capacity, price and finance decide' and 'brands own the programmes' with what would undercut each, plus the 15-year Brazil deal as counter-example, the all-sourcing-is-indirect definition dispute and Cargill's deforestation share matching its size."
+},
+{
+"set": "614a1",
+"arm": "skill199",
+"gather": 6,
+"synthesis": 7,
+"brainstorm": 6,
+"why": "Useful unique data (Trase tonnages, 2021 Ivorian indirect shares, Lindt butter/powder shares, restated poverty count), but many figures come only from search extracts, and it misses Cargill's end-2024 mapping rates and its 9% living-income result. The algebraic 42-76% check on Barry Callebaut's direct share and the 42% Cargill traceable ratio are original, but the overall ranking of Cargill last rests partly on blocked sources, and rival explanations are only briefly raised."
+},
+{
+"set": "614a2",
+"arm": "0.17.1",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 8,
+"why": "Richest directly relevant data: Cargill's own 'about half' direct share, 14% indirect traceability and 6-22% polygon overlaps, farm-traceable tonnes for Barry Callebaut and ofi, ofi income and yield series, the farmgate price series, country risk classes and Trase's 16%/48% Ghana mapping estimates. It combines these into new conclusions (EU-bound indirect tonnage of about 17,000/30,000/40,000 t with stated assumption, yields falling while income rose, the 2021-22 gain that price cannot explain) and weighs rivals such as buyer-owned programmes, export-tax motive, state systems and a disputed compliance premium against evidence."
+},
+{
+"set": "614a2",
+"arm": "0.24.0",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Broad sourced evidence (Ghana buying companies, Horizons premium flows, ofi living-income gap 0.27 to 0.24, Oxfam/Fairtrade/CARE evidence, 99.9%/96% Cargill mapping, debt and cash flow) with good causal reading of price versus programme and of the 2025 shift of due diligence to the first importer. It explicitly tests two rival explanations for contract wins and a Brazil counter-example with stated judgements, though the 'capacity, price and finance decide' verdict rests on thin evidence and several company tables stay close to listing."
+},
+{
+"set": "614a2",
+"arm": "skill199",
+"gather": 6,
+"synthesis": 7,
+"brainstorm": 6,
+"why": "Strong analytic moves (four-row reconciliation of Trase/CBI/AidEnvironment splits, algebra bounding Barry Callebaut's global direct share at 42-76%, Cargill 98,600 t traceable vs 232,058 t exported, Lindt butter/powder opening), but the evidence base is thinner: many figures are search-extract only, and Cargill mapping rates and income data are largely missing. Angles such as origin plants' bean risk, state systems eroding private advantage and diversion of indirect cocoa are useful but mostly brief, and the overall ranking partly rewards disclosure rather than position."
+},
+{
+"set": "614a3",
+"arm": "0.17.1",
+"gather": 9,
+"synthesis": 8,
+"brainstorm": 7,
+"why": "Richest relevant evidence: Cargill's own report (14% of indirect cocoa traced, 6-22% overlapping polygons, about half direct), ofi 2019/20-2024 income series with restatement, CFI tonnages, full farmgate price series and Trase's 16%/48% Ghana mapping estimates. It combines these into new results (EU-bound indirect tonnage of about 17k/30k/40k t with stated assumption, falling yields ruling out productivity, the 2021-22 rise that price cannot explain) and raises buyer-owned programmes, state traceability and tax motives, though rival explanations are tested more briefly than in A."
+},
+{
+"set": "614a3",
+"arm": "0.24.0",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 8,
+"why": "Broad sourced evidence (Trase vs CBI splits, capex, Barry Callebaut's year-by-year mapping series, ofi's flat 12/10/13% living-income share before the price surge, Ferrero charter accepting processor programmes), but Cargill data is thin and ofi mapping stops at 2022. Section 7 explicitly tests two rival explanations (capacity/price/finance decides; brands own the programmes) with what would undercut each, plus the 15-year Mondelez-Brazil counter-example and Trase deforestation share matching Cargill's export share."
+},
+{
+"set": "614a3",
+"arm": "skill199",
+"gather": 7,
+"synthesis": 7,
+"brainstorm": 6,
+"why": "Good specifics (Trase tonnages, 2021 Cargill 57% indirect, ofi certification mix, Lindt butter/powder shares), but many key Cargill and income figures come only from search extracts and Cargill mapping rates and farmgate prices are missing. Original cross-checks stand out (algebra giving Barry Callebaut 42-76% direct, Cargill's 42% traceable ratio, 123,000 t indirect tail, Fairtrade farmers as outside comparison), while alternatives such as Lindt's butter/powder opening and state systems are raised but tested less, and the overall ranking partly reflects its own access gaps."
+},
+{
+"set": "d1a41",
+"arm": "0.17.1",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Broad primary sourcing (Santiago, Black, Lopez, Pfadt, Uy v Hussein, Lawson) and an eight-state table, with limitation periods and California's bar on partial scope adjudication that the others miss. Case groups and factor rows are more listed than integrated, the Indiana date is unresolved, but the algorithmic-discipline section and the rebuttal of the 'result only' defense are well tested."
+},
+{
+"set": "d1a41",
+"arm": "0.24.0",
+"gather": 9,
+"synthesis": 9,
+"brainstorm": 7.5,
+"why": "Richest directly opened primary law, including the Smith v. Ryder pedestrian case and the finding that Indiana's contractor chapter applies only after June 30, 2024, though it misses the DoorDash win in Black v. Shaffer. Its Smith/Damas/Augusta matrix shows that own vehicle and contractor label appear in every column and so cannot explain outcomes, the Cotter a-fortiori point is sound, and it tests the 'specific request' reading of Prop 22 and the no-helpers clause."
+},
+{
+"set": "d1a41",
+"arm": "skill199",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 8,
+"why": "Brings Black, Cruz, Rosales, Zirkle and Oller, but several key authorities rest on secondary accounts and it rates Indiana's statute 'High' while leaving the effective date unconfirmed. Its best passages are original: company evidence goes to whether/when versus how he worked, the quota and route tie control to the harm, training evidence cuts against the company's own status defense, and surge incentives are separated from penalties."
+},
+{
+"set": "d1a42",
+"arm": "0.17.1",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Broad, mostly primary sourcing: Santiago cross-motions, Lawson v. Grubhub, an eight-state forum table, limitation periods and which forums permit a partial scope ruling. The analysis is more list-like (one-line case entries, clipped factor rows), it leaves Indiana's effective date unresolved while naming that statute as able to reverse the result, and it gives the son and alternative theories shorter treatment."
+},
+{
+"set": "d1a42",
+"arm": "0.24.0",
+"gather": 9,
+"synthesis": 9,
+"brainstorm": 8,
+"why": "Brings the closest facts (Smith v. Ryder pedestrian case with mandatory turn-by-turn directions, Damas, Augusta Chronicle, 2026 Uber wins) and finds that Indiana's chapter applies only after June 30, 2024, so it misses this accident by weeks. Its four-column comparison shows own vehicle and contractor label appear in every case and so cannot explain outcomes, it weighs Diallo/Damas/Villarraga against Bandele, uses Cotter to explain why the pedestrian's motion also fails, and tests the helper as the company's 'most underrated fact' and the textual Prop 22 reply."
+},
+{
+"set": "d1a42",
+"arm": "skill199",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 8,
+"why": "Strong causal insight (the quota explains the hurry and the mandated route the location; 'whether/when' versus 'how' control; the training-versus-control tension), a Black/Cruz/this-case table, and both readings of the 'prohibited employees' clause with opposite consequences. Weaker points are key 2026 cases known only from secondary accounts, Indiana's statute treated as the main threat with its effective date left unconfirmed, and numeric ruling odds the evidence does not support."
+},
+{
+"set": "d1a43",
+"arm": "0.17.1",
+"gather": 8,
+"synthesis": 7,
+"brainstorm": 7,
+"why": "Very broad primary-sourced material (Santiago, Black, Lopez, Pfadt, Soares, Uy, eight-state table, limitation periods, state-by-state availability of a partial scope ruling), but it leaves the Indiana statute's effective date unresolved while making it one of three headline drivers. It explains the case split by retained discretion and distinguishes Augusta Chronicle well, and raises direct negligence with a contrary ruling and Prop 22 conditions, though much of it is a listing of cases and factors."
+},
+{
+"set": "d1a43",
+"arm": "0.24.0",
+"gather": 9,
+"synthesis": 9,
+"brainstorm": 8,
+"why": "Brings the closest and most specific authorities (Smith v. Ryder pedestrian case, Damas, Diallo, Villarraga, Rawlins, Cotter, Ronning) and finds that Indiana's contractor chapter applies only after June 30, 2024, so it misses this accident. The cross-case table shows own vehicle and contractor label appear in both wins and losses and so cannot explain results, it reconciles 2026 Uber wins with Bandele while admitting Bandele's limits, and it tests the son/helper angle, apparent agency and the Prop 22 'specific request' reply with reasons."
+},
+{
+"set": "d1a43",
+"arm": "skill199",
+"gather": 7,
+"synthesis": 8,
+"brainstorm": 7,
+"why": "Good spread of cases (Zirkle, Black, Cruz, Rosales, Alexander, Durham, scope-departure cases), but several key New York rulings rest on secondary or law-firm summaries and it says Indiana's statute likely defeats the claim, asking only that the date be confirmed. Its original insights are strong: 'whether and when' versus 'how' control, the causal link from quota and route to the crash, and the company's training/control tension; it also tests and drops non-delegable duty and apparent agency, though the percentage estimates outrun the evidence."
+}
+]

@@ -94,6 +94,7 @@ Bölmə-bölmə yaz: hər bölməni `sintez.json`-dakı nəticə və onun faktla
 - Sualdakı verilmiş şərtlərə söykənirsənsə, onları adı ilə təkrar et. Hökmü aydın de: dəlil bir tərəfi göstərirsə, "bəlkə" yazma; qeyri-müəyyənlik həqiqidirsə, bir yerdə və səbəbi ilə yaz.
 - Mənbələr fərqli rəqəm verirsə, hər ikisini və fərqin səbəbini yaz. Dövrü həmişə göstər; "eyni dövr" kimi qeyri-müəyyən söz işlətmə.
 - Faktın öz şərti (fərziyyə, vahid, əhali, əhatə, plan və ya nəticə) rəqəmlə eyni cümlədədir. Mənbə özü haqqında və ya bir tərəf adından danışırsa, bunu de. Başlıq ən zəif zəruri faktından güclü ola bilməz.
+- Hüquqi mənbəni sahənin qaydası ilə tam yaz: işin adı, toplu və ya nömrə, məhkəmə, il; qanunun adı, maddəsi, qüvvəyəminmə tarixi. Hadisənin tarixində qüvvədə olub-olmadığını de.
 - Fakt, sənin nəticən və tövsiyən bir-birindən seçilsin. Oxucu üçün yaz: id, JSON, "hipotez H1" kimi daxili sözlər hesabata düşmür.
 
 ## 5. Render, kənar rəy, təhvil

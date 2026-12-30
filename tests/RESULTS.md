@@ -2,6 +2,31 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-30, v0.24.0: iki real sessiya (tapşırıqlar əvvəldən məlum idi, müstəqil nəticə deyil)
+
+Axın bütöv işləyib: hər iki sessiyada süpürmə, sınaq, qapı və yazı yoxlaması edilib, `gate` sonda boşdur, Stop hook-a ehtiyac olmayıb.
+
+| | Hüquq `d1a4c3ea`: 0.17.1 → 0.24.0 | Kakao `614a5d4c`: 0.17.1 → 0.24.0 |
+|---|---|---|
+| Keşdə oxunmuş səhifə | 88 → 192 | 108 → 242 |
+| Fakt | 145 → 121 | 246 → 248 |
+| Hesabatda fərqli link | 49 → 42 | 75 → 76 |
+| Xərc, USD | 7,25 → 6,87 | 9,66 → 9,83 |
+| Vaxt, dəqiqə | 17 → 17 | 20 → 29 |
+| DRACO, bir hakim | 83,4 → 69,8 | 41,5 → 47,2 |
+
+**Üç bacarıq, üç kor hakim, üç cavab:**
+
+| | Hüquq: toplama / sintez / beyin fırtınası | Kakao | Orta |
+|---|---|---|---|
+| **0.24.0** | **9,0 / 9,0 / 7,83** | 8,0 / 7,33 / **8,0** | 8,5 / **8,17** / **7,92** |
+| 0.17.1 | 8,0 / 7,0 / 7,0 | **9,0 / 8,33** / 7,67 | 8,5 / 7,67 / 7,33 |
+| skill199 | 7,0 / 8,0 / 7,67 | 6,33 / 7,0 / 6,0 | 6,67 / 7,5 / 6,83 |
+
+**Nəticə qarışıqdır.** Hüquqda üç hakimin üçü də sintezdə yeni versiyanı birinci sayıb (əvvəl 199-bio-ya uduzurduq); həlledici olan İndiana qanununun yalnız 30 iyun 2024-dən sonra tətbiq olunduğunun tapılması və oxşar işlərin yan-yana cədvəlidir. Kakaoda köhnə versiya sintezdə 1 bal üstündür: yenidə Cargill məlumatı zəif, bir hökm ("qiymət və güc həll edir") az sübuta söykənir. Hər şərtdə bir sessiya var, sessiyalar arası səpələnmə ölçülməyib. Rəqəm dəqiqliyi yoxlanmayıb.
+
+DRACO-da hüquq balının düşməsi: işlərin tam rəsmi istinad formasında yazılmaması (10 xal) və üç ayrı ifadə (26 xal). 0.24.1-də hüquqi istinad qaydası əlavə olunub, sınanmayıb.
+
 ## 2026-12-29, v0.24.0: çox mənbə və sintez, oflayn A/B (tam sessiyada SINANMAYIB)
 
 **Material:** 4-cü turun iki hazır araşdırması (hüquq `d1a4c3ea`, kakao `614a5d4c`). Süpürmə açılmamış ünvanlardan +24 və +27 fakt verib, 51-i də mənbədə sözbəsöz təsdiqlənib. Eyni sual və eyni faktlardan 700–1100 sözlük sintezlər yazılıb, kor hakimlər cüt-cüt müqayisə edib. Hər şərtdə 1–2 yazan var, yazan təsadüfü tam ayrılmayıb; hakimlər Claude-dur.
