@@ -62,6 +62,9 @@ def log_websearch(data):
     try:
         import search_log as SL
         cwd = data.get("cwd") or str(Path.cwd())
+        if (Path(cwd) / "research").is_dir():   # sürətli yol: tapılan bütün ünvanlar süpürmə üçün yadda qalır
+            import sweep
+            sweep.remember(cwd, str((data.get("tool_input") or {}).get("query") or ""), data.get("tool_response") or "")
         if SL.env_value() is not None and SL.env_value().lower() in SL.OFF_VALUES:
             return 0
         if not research_workspace(cwd):

@@ -2,6 +2,92 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-30, 0.24.0 kakao hesabatının doğruluğu və v0.27.0
+
+Hesabatdakı 175 rəqəm iddiası mənbə səhifələri ilə tutuşdurulub (54 səhifə yenidən endirilib, 9-u araşdırma zamanı saxlanmış nüsxədən, çünki arxiv və EUR-Lex açılmadı).
+
+| | Say |
+|---|---|
+| Mənbədən götürülən rəqəm: təsdiq / səhv | 167 / 1 (0,6%) |
+| Hesablama: düz / yanlış / yoxlanmaz | 6 / 0 / 1 |
+| Əsas nəticə (15): sübuta uyğun / **sübutdan güclü** / əsassız | 8 / **7** / 0 |
+| Yalnız şirkətlərin öz sözünə söykənən nəticə | 5, onlardan 2-si bunu demir |
+
+Yəni zəif yer rəqəm yox, nəticədir. Səbəb: `wording` yalnız istinadlı sətirləri checker-ə verirdi, istinadsız başlıq və hökmlər yoxlanmırdı.
+
+**0.27.0:** `wording` istinadsız cümlələri də `HÖKM:` kimi verir, checker onları bütün sübutla tutuşdurur və daha dar forma təklif edir. Həmin hesabatda təkrar: 7 nəticənin 7-si və səhv rəqəm tutulub (cəmi 32 irad); hüquq hesabatında 14 irad.
+
+**Hədlər:** qayda məhz bu hesabatın səhvlərinə görə yazılıb, sınaq da onun üzərindədir. Nəticələri bir yoxlayıcı qiymətləndirib, uyğun sayılan 8 nəticədən 2-sinə checker irad tutub (qiymətin rolu, müqavilə nəzarəti). İradlardan sonra hesabatın həqiqətən yaxşılaşması real sessiyada sınanmayıb. Yoxlayanlar Claude-dur.
+
+## 2026-12-30, v0.25.0: kakao iki dəfə, sınaq ETİBARSIZDIR (13,75 USD)
+
+Sessiyaların ikisi də hesabat verib (6,43 və 7,32 USD; 11 və 14 dəqiqə), amma plugin-in skriptləri heç işləməyib: `map`, süpürmə, sınaq, `gate`, `render` yoxdur. Birinci əmr bir neçə əmrin zənciri idi və plugin qovluğuna `ls` edirdi, icazə rədd edilib; rədd mesajını Claude bütün əmrlərə aid sayıb. 0.24.0 sessiyalarında da ilk əmr rədd edilmişdi, amma onda davam etmişdi. Stop hook susub, çünki yalnız `report.src.md` olanda işləyirdi. Hər iki hesabat yoxlamanın işləmədiyini özü yazıb.
+
+Ona görə bal hesablanmayıb: bu, 0.25.0-ın düzəlişləri haqqında heç nə demir.
+
+**0.26.0-da düzəliş (real sessiyada SINANMAYIB):** əmrlər tək-tək işlədilir, bir rədd bütün skriptlərə aid edilmir; plan və hesabat var, `report.src.md` yoxdursa, Stop hook bir dəfə geri qaytarır (iki uğursuz sessiyanın surətində işləyir). Hər faktda `voice` (official, independent, self, repeat): yalnız tərəfin öz sözünə söykənən nəticəni `gate` göstərir. Səbəb: 0.24.0 kakao hesabatında 177 faktın 69-u üç şirkətin özündən idi.
+
+## 2026-12-30, v0.25.0: kakao geriləməsinin səbəbləri (düzəliş real sessiyada SINANMAYIB)
+
+Səbəblər: (1) "əksini tapmadım" ifadəsi "əsas səbəb" hökmünə çevrilib; (2) Cargill-in öz hesabatı saytında bağlıdır, 0.17.1 onun açıq nüsxəsini tapmışdı (18 fakt), 0.24.0 axtarmayıb; (3) fərqli mənbələri birləşdirən hesab azdır, hakimlər isə bunu sintezin ən güclü yeri sayır. Düzəliş: `kept` hökmü 2 müstəqil mənbənin müsbət sübutunu tələb edir (`gate`), bağlanan ana sənədin açıq dərc olunmuş nüsxəsi bir dəfə axtarılır, ən azı bir nəticə mənbələri hesabla birləşdirir.
+
+**Hədd:** `gate` həmin kakao sessiyasını yenə boş sayır: hökm formal olaraq iki saytdan fakta istinad edirdi, amma onlar iddianı birbaşa təsdiqləmirdi. Yəni bu halda yalnız təlimatdakı qayda işləyə bilər, skript yox.
+
+## 2026-12-30, v0.24.0: iki real sessiya (tapşırıqlar əvvəldən məlum idi, müstəqil nəticə deyil)
+
+Axın bütöv işləyib: hər iki sessiyada süpürmə, sınaq, qapı və yazı yoxlaması edilib, `gate` sonda boşdur, Stop hook-a ehtiyac olmayıb.
+
+| | Hüquq `d1a4c3ea`: 0.17.1 → 0.24.0 | Kakao `614a5d4c`: 0.17.1 → 0.24.0 |
+|---|---|---|
+| Keşdə oxunmuş səhifə | 88 → 192 | 108 → 242 |
+| Fakt | 145 → 121 | 246 → 248 |
+| Hesabatda fərqli link | 49 → 42 | 75 → 76 |
+| Xərc, USD | 7,25 → 6,87 | 9,66 → 9,83 |
+| Vaxt, dəqiqə | 17 → 17 | 20 → 29 |
+| DRACO, bir hakim | 83,4 → 69,8 | 41,5 → 47,2 |
+
+**Üç bacarıq, üç kor hakim, üç cavab:**
+
+| | Hüquq: toplama / sintez / beyin fırtınası | Kakao | Orta |
+|---|---|---|---|
+| **0.24.0** | **9,0 / 9,0 / 7,83** | 8,0 / 7,33 / **8,0** | 8,5 / **8,17** / **7,92** |
+| 0.17.1 | 8,0 / 7,0 / 7,0 | **9,0 / 8,33** / 7,67 | 8,5 / 7,67 / 7,33 |
+| skill199 | 7,0 / 8,0 / 7,67 | 6,33 / 7,0 / 6,0 | 6,67 / 7,5 / 6,83 |
+
+**Nəticə qarışıqdır.** Hüquqda üç hakimin üçü də sintezdə yeni versiyanı birinci sayıb (əvvəl 199-bio-ya uduzurduq); həlledici olan İndiana qanununun yalnız 30 iyun 2024-dən sonra tətbiq olunduğunun tapılması və oxşar işlərin yan-yana cədvəlidir. Kakaoda köhnə versiya sintezdə 1 bal üstündür: yenidə Cargill məlumatı zəif, bir hökm ("qiymət və güc həll edir") az sübuta söykənir. Hər şərtdə bir sessiya var, sessiyalar arası səpələnmə ölçülməyib. Rəqəm dəqiqliyi yoxlanmayıb.
+
+DRACO-da hüquq balının düşməsi: işlərin tam rəsmi istinad formasında yazılmaması (10 xal) və üç ayrı ifadə (26 xal). 0.24.1-də hüquqi istinad qaydası əlavə olunub, sınanmayıb.
+
+## 2026-12-29, v0.24.0: çox mənbə və sintez, oflayn A/B (tam sessiyada SINANMAYIB)
+
+**Material:** 4-cü turun iki hazır araşdırması (hüquq `d1a4c3ea`, kakao `614a5d4c`). Süpürmə açılmamış ünvanlardan +24 və +27 fakt verib, 51-i də mənbədə sözbəsöz təsdiqlənib. Eyni sual və eyni faktlardan 700–1100 sözlük sintezlər yazılıb, kor hakimlər cüt-cüt müqayisə edib. Hər şərtdə 1–2 yazan var, yazan təsadüfü tam ayrılmayıb; hakimlər Claude-dur.
+
+| Müqayisə | Hüquq | Kakao | Nəticə |
+|---|---|---|---|
+| Hamısını bir oturuma qarışdırmaq, köhnə dəstə qarşı | 2/3 | 0/3 | götürülmədi |
+| Hər bəndə hökm kartı, sonra sintez | 0/3 | 1/3 | götürülmədi: ən güclü əks sübut itir |
+| Özək sintez + yeni faktlarla sınaq, sınaqsız özəyə qarşı | 4/4 | 4/4 | **götürüldü** |
+| Yeni faktlarla sınaq, yalnız köhnə işlədilməmiş faktlarla sınağa qarşı | 3/3 | 0/3 | mənbə yox, sınaq addımı da kömək edir |
+| Bütün işlədilməmiş faktlarla sınaq, eyni nəzarətə qarşı | 3/3 | 0/3 | yeni mənbə hüquqda kömək edir, kakaoda yox |
+
+**Nəticə.** (1) Sabit qazanc quruluşdandır: az, güclü sübutdan özək sintez, sonra işlədilməmiş faktlarla sınaq və yerində düzəliş. (2) Daha çox mənbə yalnız ilk axtarış əks sübutu qaçıranda kömək edir (hüquqda Texas və FedEx işləri); zəngin dəstdə faydası görünmür. Ona görə süpürmədən ən çox 12 fakt götürülür, əvvəl nəticəyə qarşı olanlar. Bu hədd özü ayrıca sınanmayıb.
+
+`gate` indi `challenge.json` olmadan keçmir, nəticəyə qarşı fakt sintezdə və hesabatda yoxdursa, göstərir. Tam sessiyada xərc, vaxt və axının işləkliyi hələ yoxlanmayıb.
+
+## 2026-12-29, v0.23.0: süpürmə və sübut xəritəsi (real sessiyada hələ sınanmayıb)
+
+**Problem ölçülüb.** 4-cü turun üç sessiyasında (`ours`) axtarış 2627 ünvan tapıb, 287-si açılıb (11%).
+**Həll.** Hook hər axtarışın nəticəsini yadda saxlayır, `sweep.py` açılmamışları paralel oxuyur (robots.txt-yə əməl edir) və plan bəndi üzrə parça seçir, `evidence.py map` mənbələri yan-yana qoyur, `gate` ziddiyyətin sintezdə buraxılmasına icazə vermir.
+**Oflayn sınaq.** Həmin sessiyaların açılmamış ünvanlarında, model xərci olmadan: +118, +79 və +95 səhifə, 35–66 saniyə. Seçilmiş parça sayı 37–41.
+
+## 2026-12-29, v0.22.0: atlanan addım qapısı, surət mənbələr, əvvəlki bilik (real sessiyada SINANMAYIB)
+
+Vahid testləri keçir. Surət axtarışı 6 köhnə araşdırmada (407 mənbə) bir qrup tapıb: eyni qurutma maşını təlimatı üç saytda. Stop hook-un canlı sessiyada davranışı və keyfiyyətə, xərcə təsiri yoxlanmayıb. Söndürmək: `VERIFIED_RESEARCH_STOP_GATE=off`.
+
+## 2026-12-29, v0.21.0: pulsuz mənbələr sürətli yola qoşulub, plan tapıntılardan sonra yenilənir (real sessiyada SINANMAYIB)
+
+Dünya Bankı sorğusu və OpenAlex mövzu axtarışı canlı yoxlanıb, açarsız işləyir. SearXNG bu mühitdə qurulu deyil, GDELT-ə qoşulmaq alınmadı: ikisi də bu dəyişikliyə daxil deyil. Araşdırma keyfiyyətinə təsiri ölçülməyib.
+
 ## 2026-12-29, v0.20.0: xərc və rəqib izahların sınağı (real sessiyada SINANMAYIB)
 
 **Xərcin bölgüsü (4-cü tur, `ours`, sessiya qeydlərindən təxmin):** əsas model və toplayıcılar ən böyük iki paydır, `checker` 0,24–0,54 USD. Dəyişiklik:

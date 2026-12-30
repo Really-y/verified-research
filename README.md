@@ -52,6 +52,10 @@ flowchart LR
 - **Nothing is deleted.** A fact that could not be confirmed (for example the site blocks automated reading) stays, marked `°`.
 - **Calculations are recomputed** from the facts they use.
 - `evidence.md` holds the quote, link and status of every fact.
+- **Steps cannot be skipped silently.** If the report is written but a check was missed, a Stop hook sends Claude back once (`VERIFIED_RESEARCH_STOP_GATE=off` disables it).
+- **Sources nobody opened are swept.** In our tests a search found about nine times more pages than were ever read. A script reads the rest at no model cost and brings back what argues against the draft.
+- **The conclusion is challenged, not just written.** Every fact the draft left out is tested against it, and contrary evidence cannot silently disappear.
+- **Copies count as one source.** The same press release on three sites is not three confirmations.
 
 **How it compares** (version 0.17.1; 3 tasks nobody had tuned for, one run each, graded blind, so treat it as a direction, not proof):
 

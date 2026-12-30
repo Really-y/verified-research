@@ -5,6 +5,7 @@
   snowball.py 10.1038/s41586-020-2649-2
   snowball.py W3035965352 --mode forward --since 2021 --max 10
   snowball.py "Array programming with NumPy" --mode back --depth 1 --json
+  snowball.py "cocoa farmer living income" --mode search --since 2020 --max 10   # mövzu üzrə məqalə axtarışı, açarsız
 
 Giriş DOI, OpenAlex ID (W...) və ya başlıq axtarışı ola bilər. Nəticələr
 sitat sayı, təzəlik və ümumi istinad örtüşməsi (overlap) üzrə sıralanır.
@@ -124,6 +125,31 @@ def forward_url(wid, max_results, since=None):
         "sort": "cited_by_count:desc",
         "select": SELECT,
     })
+
+
+def topic_url(text, max_results, since=None):
+    params = {"search": text, "per-page": min(PAGE_LIMIT, max(1, int(max_results))), "select": SELECT + ",abstract_inverted_index"}
+    if since:
+        params["filter"] = "from_publication_date:%04d-01-01" % int(since)
+    return _url("/works", params)
+
+
+def abstract_of(work, limit=260):
+    """OpenAlex annotasiyanı söz -> mövqe kimi verir."""
+    pos = sorted((p, w) for w, ps in (work.get("abstract_inverted_index") or {}).items() for p in ps)
+    text = re.sub(r"\s+", " ", " ".join(w for _, w in pos)).strip()
+    return text[:limit] + ("…" if len(text) > limit else "")
+
+
+def topic_search(text, max_results=10, since=None):
+    """Mövzuya uyğun məqalələr, OpenAlex-in uyğunluq sırası ilə. Geri çağırılanlar işarələnir, atılmır."""
+    works = (fetch_json(topic_url(text, max_results, since)) or {}).get("results") or []
+    out = ["Mövzu: %s | %d məqalə. Bu siyahı yol göstərəndir: faktı məqalənin öz səhifəsindən götür." % (text, len(works))]
+    for n, w in enumerate(works, 1):
+        flag = "[GERİ ÇƏKİLİB] " if is_retracted_work(w) else "[PREPRINT] " if is_preprint_work(w) else ""
+        out.append("%d. %s%s (%s; %s; sitat %s)\n   %s%s\n   %s" % (n, flag, _title(w), _year(w) or "il yoxdur", venue_of(w) or "mənbə yoxdur", _cites(w), w.get("doi") or w.get("id") or "",
+                                                              " | PDF: " + pdf_url_of(w) if pdf_url_of(w) else "", abstract_of(w)))
+    return "\n".join(out)
 
 
 def fixture_path(url):
@@ -563,8 +589,8 @@ def main(argv=None):
     parser.add_argument("--depth", type=int, default=1, help="Zəncir dərinliyi (default 1)")
     parser.add_argument("--max", dest="max_results", type=int, default=25, help="Maksimum nəticə (default 25)")
     parser.add_argument("--since", type=int, help="Yalnız bu ildən və sonra nəşr olunanlar")
-    parser.add_argument("--mode", choices=("back", "forward", "both"), default="both",
-                        help="back=istinad etdikləri, forward=sitat gətirənlər, both=hər ikisi (default)")
+    parser.add_argument("--mode", choices=("back", "forward", "both", "search"), default="both",
+                        help="back=istinad etdikləri, forward=sitat gətirənlər, both=hər ikisi (default), search=mövzu üzrə məqalə axtarışı")
     parser.add_argument("--json", action="store_true", help="JSON nəticə çap et")
     args = parser.parse_args(argv)
     if args.depth < 1:
@@ -574,6 +600,9 @@ def main(argv=None):
         print("XƏTA: --max ən azı 1 olmalıdır", file=sys.stderr)
         return 1
     try:
+        if args.mode == "search":
+            print(topic_search(args.query, args.max_results, args.since))
+            return 0
         data = snowball(args.query, mode=args.mode, depth=args.depth,
                         max_results=args.max_results, since=args.since)
     except SnowballError as e:

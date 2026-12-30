@@ -41,6 +41,12 @@ assert S.classify_input("https://doi.org/10.5555/seed") == ("doi", "10.5555/seed
 assert S.classify_input("W100") == ("id", "W100")
 assert S.classify_input("https://openalex.org/W100") == ("id", "W100")
 assert S.classify_input("Seed Review") == ("search", "Seed Review")
+_w = [{"id": "https://openalex.org/W1", "display_name": "Living income", "publication_year": 2021, "cited_by_count": 5, "doi": "https://doi.org/10.1/a", "type": "article",
+       "abstract_inverted_index": {"Farmers": [0], "earn": [1], "less": [2, 4], "and": [3]}}, {"id": "https://openalex.org/W2", "display_name": "Old", "is_retracted": True}]
+with mock.patch.object(S, "fetch_json", return_value={"results": _w}) as _f:
+    _o = S.topic_search("living income", 5, 2020)
+assert "Farmers earn less and less" in _o and "[GERİ ÇƏKİLİB] Old" in _o and "2 məqalə" in _o, _o
+assert "from_publication_date:2020-01-01" in _f.call_args[0][0] and "per-page=5" in _f.call_args[0][0]
 print("snowball giriş/URL: OK")
 
 # DOI girişi, hər iki istiqamət, JSON forması, dedupe, sıralama, bayraqlar

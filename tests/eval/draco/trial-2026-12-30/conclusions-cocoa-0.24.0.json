@@ -1,0 +1,107 @@
+[
+{
+"conclusion": "Upstream investment gets the three processors into premium supply chains (programmes are 'an entry requirement'), though there is no evidence it wins or holds a contract alone.",
+"label": "too strong",
+"support": "mixed",
+"disclosed": false,
+"why": "The second half is properly hedged. The first half is stated as fact but rests on Ferrero's 2026 charter, which accepts processor programmes next to Rainforest Alliance and Fairtrade: a possible qualification, not a requirement. The Mondelēz relationship predates its farm programme (2010 deal, Cocoa Life in 2015), and Lindt's suppliers are unknown."
+},
+{
+"conclusion": "Of the three, Barry Callebaut has the strongest documented position with Mondelēz.",
+"label": "supported",
+"support": "mixed",
+"disclosed": true,
+"why": "27 Ivorian cooperatives against 16 (Olam) and 13 (Cargill) in the 2021 list, plus the 2010 and 2015 deals and the 2026 agreement. The table states medium confidence, counts not tonnes, and the list's age."
+},
+{
+"conclusion": "Integration is contractual control, not ownership: supply comes from smallholders, while the companies own buying companies and grinding plants.",
+"label": "supported",
+"support": "mixed",
+"disclosed": false,
+"why": "Peer-reviewed studies describe purchases through cooperatives and intermediaries; filings and trade press show owned buyers and plants. ofi's own plantations are acknowledged. The bottom-line item does not say which parts come from company documents."
+},
+{
+"conclusion": "Loyalty has to be bought every season through premiums, finance and services.",
+"label": "too strong",
+"support": "self-reported only",
+"disclosed": false,
+"why": "Cargill says farmers are free to choose and turn over, which supports weak loyalty. But Barry Callebaut reports three-year contracts with 90% of its direct Ivorian cooperatives, which cuts against 'every season', and no cited fact shows that premiums, finance or services determine loyalty."
+},
+{
+"conclusion": "The direct-sourcing ranking depends on scope: Barry Callebaut leads in Côte d'Ivoire (2024), while a 2021 overall-supply estimate reverses the order.",
+"label": "supported",
+"support": "independent",
+"disclosed": true,
+"why": "Trase: 86.4/78.5/75.8% direct. CBI implies 40/60/about 67%. Different years, scopes and CBI's missing method are disclosed, and both are called third-party estimates."
+},
+{
+"conclusion": "Cargill disclosed the most origin processing capex in the period.",
+"label": "supported",
+"support": "self-reported only",
+"disclosed": true,
+"why": "More than US$113m against CHF 55m, with no Olam figure found. The claim is limited to what was disclosed, the table labels it 'announced', and the report warns that Olam's gap does not mean a small presence."
+},
+{
+"conclusion": "The 2023-24 jump in reported farmer income cannot be credited to the programmes; price played a large part.",
+"label": "supported",
+"support": "mixed",
+"disclosed": true,
+"why": "Both companies cite prices, no control group was found, and the Fairtrade study shows strong price sensitivity. ofi says only that price 'influenced' the rise, so 'large part' is better grounded for Barry Callebaut; ofi's simultaneous survey change is noted in the table."
+},
+{
+"conclusion": "Before the price surge there was little progress in farmer income.",
+"label": "too strong",
+"support": "self-reported only",
+"disclosed": true,
+"why": "The heading is general but the trend data are ofi's alone, for 2021-2023. In them Ghana improved (0.24 to 0.29), and ofi also reports rising net income in all origins except Côte d'Ivoire, which the report omits. Barry Callebaut's count rose from 143,233 to 269,762 before 2023/24, partly across a method change. The 73-90% figure is a level, not a trend."
+},
+{
+"conclusion": "The EUDR did not take effect in 2024, so 2024 data show preparation, not compliance.",
+"label": "supported",
+"support": "independent",
+"disclosed": true,
+"why": "EU legal texts and Commission guidance establish the original date, both delays and the 30 December 2026 application date."
+},
+{
+"conclusion": "None of the three discloses a volume excluded as non-compliant, in the documents that could be opened.",
+"label": "supported",
+"support": "self-reported only",
+"disclosed": true,
+"why": "No such figure appears in the evidence, and the claim is limited to opened documents, with Cargill's blocked site and newer reports disclosed. Section 9 repeats it without the limit ('none of them publishes'), which is stronger than the search allows."
+},
+{
+"conclusion": "Indirect supply is the shared traceability gap.",
+"label": "supported",
+"support": "mixed",
+"disclosed": true,
+"why": "WWF found no trader reporting progress to farm level for indirect supply; Barry Callebaut and ofi both say national systems are needed. The sources are named in the text."
+},
+{
+"conclusion": "Capacity, price and finance are likely the main driver of who wins brand contracts.",
+"label": "too strong",
+"support": "mixed",
+"disclosed": true,
+"why": "Labelled a judgement and 'likely', with low overall confidence on contracts. Even so, the 2010 outsourcing deal bears on capacity at one brand only, Barry Callebaut's explanation of its volume loss does not say why contracts are won, and nothing cited compares price or finance. Not finding a traceability-led switch is treated as support although contract terms are not public."
+},
+{
+"conclusion": "Brands own the farmer programmes, so processors are interchangeable: largely true for Lindt, partly true for Ferrero and Mondelēz.",
+"label": "too strong",
+"support": "mixed",
+"disclosed": false,
+"why": "Own programmes and common standards make this plausible. For Lindt, no supplier names, shares or switches were found, and its statement cites 'long-term supplier partnerships', which cuts against interchangeability. The verdict does not flag that the Lindt and Ferrero basis is the brands' own statements."
+},
+{
+"conclusion": "Capacity is not the bottleneck, beans are; origin plants pay off only for a company that can secure beans, which is the business case for funding cooperatives.",
+"label": "too strong",
+"support": "independent",
+"disclosed": true,
+"why": "The evidence is about 50% utilisation in Ghana around 2019, with no cause cited, and a one-week halt at one Cargill plant in February 2024. It fits a bean shortage then, but no cited fact covers plant returns or shows that funding cooperatives secures beans."
+},
+{
+"conclusion": "Certification follows customer orders, so it shows what brands will pay for and not what the processor owns, and it can shrink quickly.",
+"label": "too strong",
+"support": "self-reported only",
+"disclosed": false,
+"why": "The demand link is Cargill's own statement, generalised to all three. The 27% fall is one programme's half-year purchases with no cause cited, and Barry Callebaut's certified share rose every reported year from 37.0% to 55.5%. The conclusion is worded as fact."
+}
+]

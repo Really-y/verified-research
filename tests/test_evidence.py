@@ -120,17 +120,21 @@ with tempfile.TemporaryDirectory() as t:
     assert run(E.cmd_gate, d)[0] == 1
     J("plan.json", [{"item": "boş", "kind": "figure"}, {"item": "r", "kind": "rival", "facts": ["s2"]}, {"item": "yox", "kind": "cause", "facts": ["zz9"]}])
     rc, out = run(E.cmd_gate, d)
-    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "rival sınanmayıb" in out and "zz9" in out and "risk bəndi 0" in out and "sintez.json yoxdur" in out, out
-    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 3 + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2)
+    assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "rival sınanmayıb" in out and "zz9" in out and "risk bəndi 0" in out and "yenilənməyib" in out and "sintez.json yoxdur" in out, out
+    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 2 + [{"item": "y", "kind": "figure", "facts": ["s2"], "by": "after_findings"}] + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2)
     S = dict(conclusion="n", facts=["s2", "s6"], cause="c", conflict="k", verdict="h", changes_if="i")
     J("sintez.json", [S] * 3)
     rc, out = run(E.cmd_gate, d)
     assert rc == 1 and "bir səhifədəndir" in out and "PLAN" not in out, out
-    e2 = json.loads(p.read_text(encoding="utf-8")) + [base(claim="başqa səhifə", value="471", url=A, quote="471 аптека")]
+    e2 = [dict(x, voice="official") for x in json.loads(p.read_text(encoding="utf-8"))] + [base(claim="başqa səhifə", value="471", url=A, quote="471 аптека", voice="independent")]
     p.write_text(json.dumps(e2, ensure_ascii=False), encoding="utf-8"); run(E.cmd_verify, p)
     new = [r["id"] for r in E.load(p) if r["claim"] == "başqa səhifə"][0]
     J("sintez.json", [dict(S, facts=["s2", new])] * 3)
+    J("challenge.json", [])
     assert run(E.cmd_gate, d)[0] == 0, run(E.cmd_gate, d)[1]
+    pl = json.loads((d / "plan.json").read_text(encoding="utf-8")); K = lambda f: J("plan.json", [dict(x, result="kept", facts=f) if x["kind"] == "rival" else x for x in pl])
+    K(["s2"]); assert "müsbət sübutu lazımdır" in run(E.cmd_gate, d)[1], "bir mənbə ilə kept keçir"
+    K(["s2", new]); assert run(E.cmd_gate, d)[0] == 0, run(E.cmd_gate, d)[1]
     PAGES[A] = (200, PAGES[A][1] + " Keep it cold. Do not use extension cords, battery packs, or surge protectors. Battery life is long.", "", "")
     _, out = run(E.cmd_against, d, ["battery"])
     assert "Do not use extension cords" in out and "Battery life" not in out and "cəmi 1 cümlə" in out, out
@@ -172,4 +176,9 @@ S = "## A\n" + long + "[[a1]] [[a2]] [[a3]]\n## B\n" + long + "[[b1]] [[b2]] [[b
 assert [h for h, _ in E.idle_sections(S, [{"facts": ["a2"]}])] == ["B"]
 for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.nvidia.com/t/1", 1), ("https://x.com.az/blog/a", 1), ("https://stat.gov.kz/a", 0), ("https://notreddit.com/a", 0), ("https://bloggers-law.org/a", 0)):
     assert bool(E.WEAK_RE.search(u)) == bool(w), u
+vr = {i: dict(id=i, url="https://%s.com/x" % i, voice=v) for i, v in (("c1", "self"), ("c2", "repeat"), ("i1", "independent"), ("n1", None))}
+vg = lambda f, **k: E.voice_gaps([dict(conclusion="n", facts=f, **k)], vr)
+assert "öz sözünə" in vg(["c1", "c2"])[0] and not vg(["c1", "c2"], self_reported="şirkət") and not vg(["c1", "i1"]) and "n1" in vg(["c1", "n1"])[0]
+bv = E.bare_verdicts("## Beans, not capacity, are the real bottleneck\nOutput fell 5% [[a1]]. Price is therefore the main driver of contracts. Short one.\n| a | b c d e f g |\n## Boş bölmə\nBurada heç bir istinad yoxdur, ona görə keçilir.\n")
+assert [x for x, _ in bv] == ["Beans, not capacity, are the real bottleneck", "Price is therefore the main driver of contracts."] and bv[0][1] == ["a1"], bv
 print("test_evidence: OK")
