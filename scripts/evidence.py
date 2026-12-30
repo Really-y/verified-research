@@ -583,6 +583,21 @@ def cmd_gate(folder):
     return 1 if bad else 0
 
 
+def bare_verdicts(src):
+    """(cümlə, bölmənin fakt id-ləri): istinadsız başlıq və hökmlər. Rəqəmi yoxdur deyə heç bir yoxlama onları görmürdü, həddən güclü nəticə isə burada olur."""
+    out = []
+    for part in re.split(r"(?m)^(?=#{1,4} )", src):
+        ids = list(dict.fromkeys(x.strip() for m in REF_RE.finditer(part) for x in m.group(1).split(",") if x.strip() != "own"))
+        for line in part.splitlines():
+            line = line.strip()
+            if not ids or line.startswith("|") or set(line) <= set("-*_ "):
+                continue
+            for s in re.split(r"(?<=[.!?])(?:\*\*)?\s+(?=[^\W\d_a-z]|\*\*)", line):
+                if not REF_RE.search(s) and len(re.findall(r"[^\W\d_]+", s)) >= 5:
+                    out.append((s.strip("#*- "), ids))
+    return out
+
+
 def cmd_wording(folder):
     """Hesabatın hər istinadlı sətri öz faktları ilə yanaşı: checker cümlənin faktı təhrif edib-etmədiyinə baxır."""
     rows, out = load_all(folder), []
@@ -594,6 +609,8 @@ def cmd_wording(folder):
     for s in load(Path(folder) / "sintez.json") if (Path(folder) / "sintez.json").exists() else []:
         out.append({"text": "NƏTİCƏ: %s | SƏBƏB: %s | ƏKS TƏRƏF: %s | HÖKM: %s" % tuple(str(s.get(k) or "") for k in ("conclusion", "cause", "conflict", "verdict")),
                     "facts": [{k: str(rows[i].get(k) or "")[:300] for k in ("id", "claim", "value", "unit", "period", "quote", "formula")} for i in s.get("facts") or [] if i in rows]})
+    for text, ids in bare_verdicts((Path(folder) / "report.src.md").read_text(encoding="utf-8")):
+        out.append({"text": "HÖKM: " + text, "section": " ".join(i for i in ids if i in rows), "facts": []})
     p = Path(folder) / "wording.json"
     write_rows(p, [dict(x, facts=[{k: v for k, v in f.items() if v} for f in x["facts"]]) for x in out])
     print("yazıldı: %s, %d sətir" % (p, len(out)))

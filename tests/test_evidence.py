@@ -179,4 +179,6 @@ for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.
 vr = {i: dict(id=i, url="https://%s.com/x" % i, voice=v) for i, v in (("c1", "self"), ("c2", "repeat"), ("i1", "independent"), ("n1", None))}
 vg = lambda f, **k: E.voice_gaps([dict(conclusion="n", facts=f, **k)], vr)
 assert "öz sözünə" in vg(["c1", "c2"])[0] and not vg(["c1", "c2"], self_reported="şirkət") and not vg(["c1", "i1"]) and "n1" in vg(["c1", "n1"])[0]
+bv = E.bare_verdicts("## Beans, not capacity, are the real bottleneck\nOutput fell 5% [[a1]]. Price is therefore the main driver of contracts. Short one.\n| a | b c d e f g |\n## Boş bölmə\nBurada heç bir istinad yoxdur, ona görə keçilir.\n")
+assert [x for x, _ in bv] == ["Beans, not capacity, are the real bottleneck", "Price is therefore the main driver of contracts."] and bv[0][1] == ["a1"], bv
 print("test_evidence: OK")

@@ -28,6 +28,14 @@ Tapşırıqda `wording` sözü varsa, yuxarıdakının əvəzinə `wording.json`
 - tövsiyə edilən obyekt ilə qiyməti, ölçüsü və ya sertifikatı verilən obyekt eyni deyil;
 - iki sətir bir-birinə ziddir (eyni göstərici, fərqli rəqəm və ya hökm).
 
+**`HÖKM:` ilə başlayan sətirlər** hesabatın istinadsız cümlə və başlıqlarıdır: `section` həmin bölmənin fakt id-ləridir. Əvvəl qovluqdakı `evidence.md`-ni bütöv oxu, sonra hər sətirdə soruş: bu, fakta söykənən nəticə, səbəb, sıralama və ya ümumiləşdirmədirmi? Deyilsə (keçid cümləsi, hesabatın öz həddi, "tapılmadı"), keç. Nəticədirsə, **ən zəif zəruri halqasını** tap və bunlardan biri varsa yaz:
+- əksini tapmamaq sübut kimi işlədilib ("nümunə tapmadım, deməli əsas amil budur");
+- bir şirkətin, ölkənin, ilin və ya hadisənin faktı hamıya aid edilib;
+- tərəfin özü haqqında dediyi yoxlanmış fakt kimi verilib;
+- səbəb, "əsas", "tələb", "yalnız", "hər" kimi söz var, amma faktlar yalnız əlaqə və ya imkan göstərir;
+- `evidence.md`-də bu hökmə zidd və ya onu məhdudlaşdıran fakt var, hesabatın həmin yerində deyilmir.
+Yanındakı "ehtimal ki" kimi söz yalnız sübut həqiqətən o istiqaməti göstərirsə kifayətdir. Belə halda `problem`-də hökmün sübutun icazə verdiyi ən güclü formasını da yaz: "...; belə yaz: ...". `id`-yə ən yaxın faktı qoy.
+
 Üslub, yuvarlaqlaşdırma, düz hesablama və sənin öz biliyin təhrif deyil. `drift.json` yaz: `[{"id": "bazar3", "text": "cümlədən qısa parça", "problem": "bir cümlə"}]`, yoxdursa `[]`. Cavabın: say və hər hal bir sətirdə.
 
 ## `doubt.json`

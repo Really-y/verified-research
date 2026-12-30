@@ -2,6 +2,23 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-30, 0.24.0 kakao hesabatının doğruluğu və v0.27.0
+
+Hesabatdakı 175 rəqəm iddiası mənbə səhifələri ilə tutuşdurulub (54 səhifə yenidən endirilib, 9-u araşdırma zamanı saxlanmış nüsxədən, çünki arxiv və EUR-Lex açılmadı).
+
+| | Say |
+|---|---|
+| Mənbədən götürülən rəqəm: təsdiq / səhv | 167 / 1 (0,6%) |
+| Hesablama: düz / yanlış / yoxlanmaz | 6 / 0 / 1 |
+| Əsas nəticə (15): sübuta uyğun / **sübutdan güclü** / əsassız | 8 / **7** / 0 |
+| Yalnız şirkətlərin öz sözünə söykənən nəticə | 5, onlardan 2-si bunu demir |
+
+Yəni zəif yer rəqəm yox, nəticədir. Səbəb: `wording` yalnız istinadlı sətirləri checker-ə verirdi, istinadsız başlıq və hökmlər yoxlanmırdı.
+
+**0.27.0:** `wording` istinadsız cümlələri də `HÖKM:` kimi verir, checker onları bütün sübutla tutuşdurur və daha dar forma təklif edir. Həmin hesabatda təkrar: 7 nəticənin 7-si və səhv rəqəm tutulub (cəmi 32 irad); hüquq hesabatında 14 irad.
+
+**Hədlər:** qayda məhz bu hesabatın səhvlərinə görə yazılıb, sınaq da onun üzərindədir. Nəticələri bir yoxlayıcı qiymətləndirib, uyğun sayılan 8 nəticədən 2-sinə checker irad tutub (qiymətin rolu, müqavilə nəzarəti). İradlardan sonra hesabatın həqiqətən yaxşılaşması real sessiyada sınanmayıb. Yoxlayanlar Claude-dur.
+
 ## 2026-12-30, v0.25.0: kakao iki dəfə, sınaq ETİBARSIZDIR (13,75 USD)
 
 Sessiyaların ikisi də hesabat verib (6,43 və 7,32 USD; 11 və 14 dəqiqə), amma plugin-in skriptləri heç işləməyib: `map`, süpürmə, sınaq, `gate`, `render` yoxdur. Birinci əmr bir neçə əmrin zənciri idi və plugin qovluğuna `ls` edirdi, icazə rədd edilib; rədd mesajını Claude bütün əmrlərə aid sayıb. 0.24.0 sessiyalarında da ilk əmr rədd edilmişdi, amma onda davam etmişdi. Stop hook susub, çünki yalnız `report.src.md` olanda işləyirdi. Hər iki hesabat yoxlamanın işləmədiyini özü yazıb.

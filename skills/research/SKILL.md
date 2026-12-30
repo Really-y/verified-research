@@ -121,6 +121,6 @@ Skript linkləri, mənbə siyahısını və yoxlama sətrini yazır, sonra xəb�
 3. Qalan vacib bəndlər üçün bir `collector` (və ya özün) bir dəfə axtar.
 Yeni faktı `ev/rey.json`-a yazıb `verify` et, hesabata əlavə et, yenidən render et. Tapılmayanı "nə tapılmadı"-da yaz. İkinci dəfə rəy alma.
 
-**Yazı yoxlaması (rəydən sonra, bir dəfə).** Fakt düz, cümlə səhv ola bilər. `evidence.py wording research/<ad>` işlət, sonra `deepsearch-harness:checker` agentini qovluq yolu və `wording` sözü ilə çağır. `drift.json`-dakı hər halı cümlədə düzəlt: şərti qaytar, aralığı tam yaz, ümumiləşdirməni götür. Yenidən render et.
+**Yazı yoxlaması (rəydən sonra, bir dəfə).** Fakt düz, cümlə səhv ola bilər. `evidence.py wording research/<ad>` işlət, sonra `deepsearch-harness:checker` agentini qovluq yolu və `wording` sözü ilə çağır. `drift.json`-dakı hər halı cümlədə düzəlt: şərti qaytar, aralığı tam yaz, ümumiləşdirməni götür. Həddən güclü hökmü sübutun icazə verdiyi formaya endir, **hər keçdiyi yerdə** (başlıq, xülasə, cədvəl, tövsiyə); ona söykənən tövsiyəni də yenidən düşün. Yalnız "ehtimal ki" əlavə etmək düzəliş deyil. Checker də səhv edə bilər: əvvəl sitata bax, sübut hökmü daşıyırsa, onu saxla; hesabat qərarsız qalmasın. Yenidən render et.
 
 Yekun cavab qısadır, hesabatı təkrarlamır: qərar (1–2 cümlə), ən vacib 3 rəqəm (linklə), ən zəif yer, fayl yolu (`report.md`) və yoxlama sətri (saylar dəyişmədən).
