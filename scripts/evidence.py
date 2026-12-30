@@ -33,6 +33,7 @@ import verify_report as V  # noqa: E402
 REF_RE = re.compile(r"\[\[([^\[\]]+)\]\](?!\()")
 GOOD = ("ok", "calc_ok")
 # shortcut: ünvana görə təxmin; adi domendəki bloq tutulmur, siyahı lazım olanda genişlənir
+VOICES = ("official", "independent", "self", "repeat")   # mənbə kimin adından danışır
 WEAK_RE = re.compile(r"(?i)//(?:[^/]*\.)?(?:wikipedia\.org|reddit\.com|quora\.com|medium\.com|substack\.com|(?:forums?|community|discuss|blogs?)\.[^/]+)(?:/|$)|//[^/]+/(?:forums?|blogs?)/")
 FIELDS = ("claim", "value", "unit", "period", "url", "quote")
 SCALE = {"min": 1e3, "milyon": 1e6, "milyard": 1e9, "yuzmilyard": 1e11, "trilyon": 1e12, "kvadrilyon": 1e15}
@@ -490,6 +491,19 @@ def challenge_gaps(folder, rows, synth):
     return out
 
 
+def voice_gaps(synth, rows):
+    """Nəticə yalnız maraqlı tərəfin öz sözünə (self) və ya onun təkrarına (repeat) söykənirsə, bunu göstər."""
+    out, blank = [], set()
+    for s in synth:
+        base = [x for x in leaves({"formula": " ".join(set(s.get("facts") or []) & set(rows))}, rows) if x.get("url")]
+        blank |= {str(x.get("id")) for x in base if x.get("voice") not in VOICES}
+        if base and all(x.get("voice") in ("self", "repeat") for x in base) and not str(s.get("self_reported") or "").strip():
+            out.append("SİNTEZ | %s | yalnız tərəfin öz sözünə söykənir: müstəqil mənbə tap; yoxdursa, `self_reported`-də kimin sözü olduğunu yaz və hesabatda da de" % str(s.get("conclusion") or "?")[:90])
+    if blank:
+        out.append("MƏNBƏ | %d dayaq faktında `voice` yoxdur (%s): %s" % (len(blank), ", ".join(VOICES), ", ".join(sorted(blank)[:12])))
+    return out
+
+
 def gate(folder):
     """plan.json və sintez.json-dakı boşluqlar. Skript yalnız doldurulduğunu görür, düşüncənin düzlüyünü yox: onu checker yoxlayır."""
     folder, rows, out = Path(folder), load_all(folder), []
@@ -527,7 +541,7 @@ def gate(folder):
         return out + ["SİNTEZ | sintez.json yoxdur"]
     synth = load(folder / "sintez.json")
     V.SNAP_DIR = V.snap_dir_for(folder.resolve().parent.parent)
-    out += challenge_gaps(folder, rows, synth)
+    out += challenge_gaps(folder, rows, synth) + voice_gaps(synth, rows)
     if len(synth) < 3:
         out.append("SİNTEZ | %d nəticə var, ən azı 3 lazımdır" % len(synth))
     for s in synth:

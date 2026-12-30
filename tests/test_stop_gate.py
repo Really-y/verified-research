@@ -36,6 +36,14 @@ with tempfile.TemporaryDirectory() as t:
     bad = subprocess.run([sys.executable, str(ROOT / "scripts" / "stop_gate.py")], input="pozuq", capture_output=True, text=True)
     assert bad.returncode == 0 and not bad.stdout
 
+    # plan və hesabat var, amma skriptlər heç işləməyib: bir dəfə dayandır
+    with tempfile.TemporaryDirectory() as t3:
+        q = Path(t3) / "research" / "az"; q.mkdir(parents=True); P3 = {"cwd": t3, "transcript_path": str(tr)}
+        tr.write_text("research/az", encoding="utf-8"); (q / "plan.json").write_text("[]", encoding="utf-8")
+        assert G.decide(P3) is None, "hesabatsız dayandırır"
+        (Path(t3) / "report.md").write_text("x", encoding="utf-8"); os.utime(Path(t3) / "report.md", (time.time() + 5,) * 2)
+        r3 = G.decide(P3); assert r3 and "avtomatik yoxlamadan keçməyib" in r3["reason"] and G.decide(P3) is None, r3
+
     # surətlər: fərqli saytda eyni press-reliz bir mənbədir, fərqli mətn iki mənbədir
     E.V.SNAP_DIR = Path(t) / "research" / ".pages"; E.V.SNAP_DIR.mkdir()
     pr = " ".join("söz%d" % i for i in range(300))

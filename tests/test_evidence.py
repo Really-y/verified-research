@@ -126,7 +126,7 @@ with tempfile.TemporaryDirectory() as t:
     J("sintez.json", [S] * 3)
     rc, out = run(E.cmd_gate, d)
     assert rc == 1 and "bir səhifədəndir" in out and "PLAN" not in out, out
-    e2 = json.loads(p.read_text(encoding="utf-8")) + [base(claim="başqa səhifə", value="471", url=A, quote="471 аптека")]
+    e2 = [dict(x, voice="official") for x in json.loads(p.read_text(encoding="utf-8"))] + [base(claim="başqa səhifə", value="471", url=A, quote="471 аптека", voice="independent")]
     p.write_text(json.dumps(e2, ensure_ascii=False), encoding="utf-8"); run(E.cmd_verify, p)
     new = [r["id"] for r in E.load(p) if r["claim"] == "başqa səhifə"][0]
     J("sintez.json", [dict(S, facts=["s2", new])] * 3)
@@ -176,4 +176,7 @@ S = "## A\n" + long + "[[a1]] [[a2]] [[a3]]\n## B\n" + long + "[[b1]] [[b2]] [[b
 assert [h for h, _ in E.idle_sections(S, [{"facts": ["a2"]}])] == ["B"]
 for u, w in (("https://en.wikipedia.org/wiki/X", 1), ("https://forums.developer.nvidia.com/t/1", 1), ("https://x.com.az/blog/a", 1), ("https://stat.gov.kz/a", 0), ("https://notreddit.com/a", 0), ("https://bloggers-law.org/a", 0)):
     assert bool(E.WEAK_RE.search(u)) == bool(w), u
+vr = {i: dict(id=i, url="https://%s.com/x" % i, voice=v) for i, v in (("c1", "self"), ("c2", "repeat"), ("i1", "independent"), ("n1", None))}
+vg = lambda f, **k: E.voice_gaps([dict(conclusion="n", facts=f, **k)], vr)
+assert "öz sözünə" in vg(["c1", "c2"])[0] and not vg(["c1", "c2"], self_reported="şirkət") and not vg(["c1", "i1"]) and "n1" in vg(["c1", "n1"])[0]
 print("test_evidence: OK")

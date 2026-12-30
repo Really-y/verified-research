@@ -2,6 +2,14 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2026-12-30, v0.25.0: kakao iki dəfə, sınaq ETİBARSIZDIR (13,75 USD)
+
+Sessiyaların ikisi də hesabat verib (6,43 və 7,32 USD; 11 və 14 dəqiqə), amma plugin-in skriptləri heç işləməyib: `map`, süpürmə, sınaq, `gate`, `render` yoxdur. Birinci əmr bir neçə əmrin zənciri idi və plugin qovluğuna `ls` edirdi, icazə rədd edilib; rədd mesajını Claude bütün əmrlərə aid sayıb. 0.24.0 sessiyalarında da ilk əmr rədd edilmişdi, amma onda davam etmişdi. Stop hook susub, çünki yalnız `report.src.md` olanda işləyirdi. Hər iki hesabat yoxlamanın işləmədiyini özü yazıb.
+
+Ona görə bal hesablanmayıb: bu, 0.25.0-ın düzəlişləri haqqında heç nə demir.
+
+**0.26.0-da düzəliş (real sessiyada SINANMAYIB):** əmrlər tək-tək işlədilir, bir rədd bütün skriptlərə aid edilmir; plan və hesabat var, `report.src.md` yoxdursa, Stop hook bir dəfə geri qaytarır (iki uğursuz sessiyanın surətində işləyir). Hər faktda `voice` (official, independent, self, repeat): yalnız tərəfin öz sözünə söykənən nəticəni `gate` göstərir. Səbəb: 0.24.0 kakao hesabatında 177 faktın 69-u üç şirkətin özündən idi.
+
 ## 2026-12-30, v0.25.0: kakao geriləməsinin səbəbləri (düzəliş real sessiyada SINANMAYIB)
 
 Səbəblər: (1) "əksini tapmadım" ifadəsi "əsas səbəb" hökmünə çevrilib; (2) Cargill-in öz hesabatı saytında bağlıdır, 0.17.1 onun açıq nüsxəsini tapmışdı (18 fakt), 0.24.0 axtarmayıb; (3) fərqli mənbələri birləşdirən hesab azdır, hakimlər isə bunu sintezin ən güclü yeri sayır. Düzəliş: `kept` hökmü 2 müstəqil mənbənin müsbət sübutunu tələb edir (`gate`), bağlanan ana sənədin açıq dərc olunmuş nüsxəsi bir dəfə axtarılır, ən azı bir nəticə mənbələri hesabla birləşdirir.

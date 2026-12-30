@@ -36,12 +36,13 @@ Verilən fayla (`research/<ad>/ev/<bölmə>.json`) **Write** ilə JSON siyahı y
 
 ```json
 [{"claim": "Aptek satışı, bütün kateqoriyalar, Qazaxıstan, 2025 (Proxima)", "value": "983,1", "unit": "mlrd tenge", "period": "2025",
-  "url": "https://...", "quote": "възлизат на 983,1 милиарда тенге", "source": "Proxima / BCCI, 04.03.2026"}]
+  "url": "https://...", "quote": "възлизат на 983,1 милиарда тенге", "source": "Proxima / BCCI, 04.03.2026", "voice": "independent"}]
 ```
 
 - `claim`: təkbaşına aydın olsun: nə, kim, harada, dövr, kimin ölçməsi. `value`: mənbədəki yazılışla. Rəqəmsiz fakt da olar (`value` boş).
 - `quote`: səhifədən **hərfi**, tərcüməsiz, qısa, dəyəri **və kimə/nəyə aid olduğunu** içində saxlayan parça ("Зерде Фарма – доля 11,64%", tək "11,64%" yox). Cədvəldən götürülən rəqəmdə sütunu təxmin etmə: `fetch_text.py "<URL>" --table "<rəqəm>"` işlət və sütunun tam başlığını `column` sahəsinə yaz (ölkə, dövr, "müştərilər adından" kimi şərt daxil), onu `claim`-də də de. Boş xana olan sətirdə rəqəmlər sürüşür: tam dolu sətirlə tutuşdur. Sütun aydın deyilsə, bunu `claim`-də yaz və ya faktı götürmə. Bir sətir = bir dəyər: `claim`-ə ikinci rəqəm yazma.
 - **Dəqiqləşdirməni itirmə:** mənbə aralıq verirsə ("30–40"), aralığı yaz; rəqəm bir aya, istiqamətə, sinfə, markaya və ya ölçüyə aiddirsə, bunu `claim`-də de. Dəyişən qiymətə (bilet, otel, məzənnə) baxış tarixini `period`-da göstər.
+- `voice`: mənbə **bu iddia üçün** kimin adından danışır. `official`: qanun, məhkəmə, dövlət statistikası, auditdən keçmiş maliyyə hesabatı. `independent`: məlumatı özü toplayan kənar tərəf (tədqiqat, auditor, jurnalist araşdırması). `self`: şirkət, qurum və ya tərəf özü haqqında deyir (davamlılıq hesabatı, press-reliz, öz sorğusu). `repeat`: xəbər və ya icmal başqasının sözünü təkrarlayır. Sayta yox, iddiaya bax: qəzetdə çıxan press-reliz `repeat`-dir.
 - `plan`: tapşırıqda verilən bəndin id-si (`"plan": "p3"`). Heç birinə uyğun deyilsə, yazma.
 - Hesablama: `{"kind": "calc", "claim": "...", "value": "...", "unit": "...", "formula": "bazar1 * bazar2 / 100"}`.
 - Rəqəm uydurma. Tapılmayanı xülasədə yaz.
