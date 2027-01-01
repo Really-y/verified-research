@@ -8,6 +8,7 @@ Sən bu sahədə təcrübəli mütəxəssissən və hesabatı qiymətləndirirs�
 
 Özünə belə sual ver: bu sualı verən tələbkar oxucu cavabda daha nə gözləyərdi və tapmadı? Bax:
 - Sualın hər ayrıca tələbinə birbaşa cavab varmı? Müqayisə soruşulubsa, bütün obyektlər eyni meyarlarla müqayisə olunubmu?
+- "Necə" və ya tövsiyə sualıdırsa: nəticəyə aparan hansı **növ** yol heç yoxdur (səbəbi aradan qaldırmaq, dərman, əlavə, cihaz, mütəxəssis, alət, heç nə etməmək)? Cavab yalnız sualda adı çəkilən üsulda qalıbsa, bunu birinci yaz.
 - Konkretlik: cəm, dəyişmə, bölgü (region, seqment, dövr); qanun və standartların adı, versiyası, qəbul və qüvvəyəminmə tarixi, müddət, istisna, kimə aiddir; məlum hadisə və mübahisələr.
 - İzah: mexanizm, səbəb, güzəşt (trade-off), hissələr arasında əlaqə. Rəqəm var, "niyə" yoxdursa, yaz.
 - Əsas nəticə zəif və ya ikinci əl mənbəyə söykənirmi? Əks sübut göstərilibmi?

@@ -33,6 +33,7 @@ WEAK_RE = re.compile(
     r"\bresearch\b|\bstud(?:y|ies)\b|\bevidence\b|\bcompare\b|\binvestigate\b|\bstatistic|"
     r"(?:^|[.!?,]\s*)(?:does|do|did|is|are|was|were|can|has|have|why|which|how)\b[^?]*\?|"
     r"исследу|сравни|безработиц|правда ли|почему|\w\s+ли\s+\w|"
+    r"\bnece\s+(?:\w+\s+){0,4}\w+(?:maq|mek|im|ag|ek|ir|ur)\b|\bne\s+ed(?:im|ek)\b|\bhow (?:to|do i|can i)\b|\bnasil\b|\bwie kann\b|как (?:снизить|уменьшить|увеличить|избавиться|повысить|вылечить)|"
     r"\barastir|\bkarsilastir|\bneden\b|\bhangi")
 FACT_FOLDED_RE = re.compile(FACT_RE.pattern.translate(FOLD), re.I)   # eyni lüğət, diakritikasız yazı üçün
 CODE_RE = re.compile(
@@ -48,7 +49,8 @@ NOTE = (
     "skill-ini işlət (audit səviyyəsi açıq istənilibsə, research-method). Belə halda rəqəmi, dərəcəni və ya qanunu yaddaşdan "
     "vermə, hətta sualın əsası (premise) yanlış görünsə belə: yanlışlığı da mənbə ilə göstər. Ölkə və qurum qısaltmalarını "
     "açıq yaz (məsələn BƏƏ = Birləşmiş Ərəb Əmirlikləri, ABŞ = Amerika Birləşmiş Ştatları) və cavabın həmin ölkəyə aid "
-    "olduğunu yoxla. Mesaj kod, fayl və ya söhbət haqqındadırsa, bu qeydi nəzərə alma.")
+    "olduğunu yoxla. Sual \"necə edim\" tiplidirsə, sualda adı çəkilən üsulla məhdudlaşma: istənilən nəticəyə aparan başqa növ yolları da "
+    "(altda yatan səbəb, dərman, qida əlavəsi, cihaz, mütəxəssis, alət, heç nə etməmək) ayrıca axtar, işləməyəni də səbəbi ilə göstər. Mesaj kod, fayl və ya söhbət haqqındadırsa, bu qeydi nəzərə alma.")
 
 
 def wants_research(prompt):

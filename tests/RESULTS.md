@@ -2,6 +2,14 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2027-01-01, v0.28.0: "necə" sualı bir yola bağlanırdı (düzəliş real sessiyada SINANMAYIB)
+
+Real istifadədə "necə" tipli sual yalnız bir növ həll verib, başqa növ yollar çıxmayıb. Kodda uyğun səbəb: planda `route` (məqsədə aparan fərqli mexanizm) növü yox idi, axtarış sualın felinə bağlanırdı; "how to" suallarında xatırlatma hook-u da susurdu.
+
+Düzəliş: yollar xəritəsi axtarışdan əvvəl, ən azı 4 `route` və hər birinə hökm (`gate`), `questioner`-də `routes` baxışı, hesabatda yollar cədvəli, itən yol üçün `render` xəbərdarlığı, `reviewer`-də ayrıca sual, hook xatırlatmasında eyni qayda.
+
+**Köhnə və yeni plan müqayisəsi ETİBARSIZDIR:** hər iki planlayıcı problemin təsvirini kontekstdə görüb, köhnə qayda ilə də çatışmayan yollar plana düşüb. Düzəlişin faydası hələ göstərilməyib; bunu yalnız ayrı sessiya göstərə bilər.
+
 ## 2026-12-30, 0.24.0 kakao hesabatının doğruluğu və v0.27.0
 
 Hesabatdakı 175 rəqəm iddiası mənbə səhifələri ilə tutuşdurulub (54 səhifə yenidən endirilib, 9-u araşdırma zamanı saxlanmış nüsxədən, çünki arxiv və EUR-Lex açılmadı).
