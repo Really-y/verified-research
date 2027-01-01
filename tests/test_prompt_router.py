@@ -19,6 +19,7 @@ cases = [
     ("azerbaycanda ehali ne qederdir", True), ("bakida menzil qiymeti necedir", True), ("kofe zererlidirmi", True),
     ("Does coffee cause cancer?", True), ("research the CRM market in Georgia", True), ("compare Stripe and Paddle fees", True),
     ("Вреден ли кофе?", True), ("исследуй рынок кофе в Грузии", True), ("Kahve zararlı mı?", True),
+    ("yuxusuzluqdan nece qurtulmaq olar", True), ("how to lower blood pressure", True), ("как снизить давление", True), ("stressi nece azaldim", True),
     ("testler kecdimi", False), ("maine pushladinmi?", False), ("bu skripti arasdir", False), ("Can you fix this bug?", False),
     ("Does this function work?", False), ("maine pushla", False), ("testi arasdirma", False), ("mənə kömək et", False), ("searxng nece etmek olar her defe islesin", False),
     ("fix the failing test in line 42 of utils.py", False), ("please share this file with the team", False),

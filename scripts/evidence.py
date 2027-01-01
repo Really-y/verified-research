@@ -333,7 +333,8 @@ def cmd_against(folder, terms):
     return 0
 
 
-PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2))   # ən tez-tez unudulan növlər: kök səbəb, risk, rəqib izah və ya seçim
+ROUTE_RESULTS = ("works", "weak", "harmful", "unproven")
+PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2), ("route", 4))   # ən tez-tez unudulan növlər: kök səbəb, risk, rəqib izah və ya seçim
 SYNTH_FIELDS = ("conclusion", "cause", "conflict", "verdict", "changes_if")
 
 
@@ -517,6 +518,8 @@ def gate(folder):
             out.append("PLAN | %s | belə fakt yoxdur: %s" % (name, ", ".join(sorted(facts - set(rows)))))
         elif not facts & good and len(set(p.get("searched") or [])) < 2 and not p.get("skip"):
             out.append("PLAN | %s | təsdiqlənmiş fakt yoxdur və 2 fərqli axtarış yazılmayıb" % name)
+        if p.get("kind") == "route" and not p.get("skip") and p.get("result") not in ROUTE_RESULTS:
+            out.append("PLAN | %s | yol sınanmayıb: result yaz (%s)" % (name, ", ".join(ROUTE_RESULTS)))
         if p.get("kind") == "rival" and not p.get("skip"):
             if p.get("result") not in ("kept", "rejected", "open"):
                 out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
@@ -757,6 +760,10 @@ def cmd_render(path, lang):
         lost = [str(s.get("conclusion"))[:110] for s in load(path.parent / "sintez.json") if not set(s.get("facts") or []) & set(cited)] if (path.parent / "sintez.json").exists() else []
         for x in gate(path.parent) + ["SİNTEZ | %s | hesabatda yoxdur" % x for x in lost]:
             print("⚠ " + x)
+        for r in load(path.parent / "plan.json"):
+            ids = set(r.get("facts") or []) | set(plan_facts(r, rows))
+            if r.get("kind") == "route" and not r.get("skip") and ids and not ids & set(cited):
+                print("⚠ YOL HESABATDA YOXDUR: %s | hökm: %s. Cədvələ yaz, işləmirsə, səbəbi ilə" % (str(r.get("item"))[:110], r.get("result")))
         if (path.parent / "challenge.json").exists():
             for c in load(path.parent / "challenge.json"):
                 if c.get("effect") in ("overturns", "limits") and c.get("id") in rows and c["id"] not in cited:
