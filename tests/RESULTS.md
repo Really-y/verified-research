@@ -2,6 +2,13 @@
 
 **Ad dəyişikliyi (0.19.0, 2026-12-29):** plugin və repo `verified-research` idi, indi `deepsearch-harness`-dir. Aşağıdakı köhnə qeydlərdə əvvəlki ad saxlanılıb.
 
+## 2027-01-02, v0.29.0: yanlış "tapılmadı" və itən xəbərdarlıq (real sessiyada SINANMAYIB)
+
+0.28.0 bir real səhhət sualında tam işləyib (7,58 USD, 30 dəqiqə): yollar plana düşüb, hərəsinə hökm verilib, hesabatda bir cədvəldə göstərilib. Ayrıca yoxlama 65 iddiadan 49-unu düz sayıb, 12-də xəbərdarlıq çatışmayıb, 2-si həddən güclü, 1-i yanlış "sınanmayıb", 1-i səhv istinad olub.
+
+- **`absent`:** hesabatın "tapılmadı" cümlələri oxunmuş **bütün** səhifələrdə axtarılır. İki məlum yanlış hal (kakao hesabatında təchizatçı, səhhət hesabatında "sınanmayıb") təkrarlanıb: hər ikisində təkzib edən cümlə birinci çıxıb. Axtarış sözlərini mən seçmişəm, sessiyada onları model seçəcək.
+- **`risks`:** yollarda adı çəkilən maddə və alətlərin xəbərdarlıqları oxunmuş səhifələrdən yığılır, checker hesabatla tutuşdurur. Həmin hesabatda təkrar: xəbərdarlığı yarımçıq olan 3 dərman qrupunun 3-ü tutulub (16 irad). Oxunmamış etiketi tapmır, yalnız "rəsmi etiketi aç" deyir; hər növdən ən çox 6 cümlə göstərir, ona görə tam siyahı deyil.
+
 ## 2027-01-01, v0.28.0: "necə" sualı bir yola bağlanırdı (düzəliş real sessiyada SINANMAYIB)
 
 Real istifadədə "necə" tipli sual yalnız bir növ həll verib, başqa növ yollar çıxmayıb. Kodda uyğun səbəb: planda `route` (məqsədə aparan fərqli mexanizm) növü yox idi, axtarış sualın felinə bağlanırdı; "how to" suallarında xatırlatma hook-u da susurdu.

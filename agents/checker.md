@@ -36,6 +36,8 @@ Tapşırıqda `wording` sözü varsa, yuxarıdakının əvəzinə `wording.json`
 - `evidence.md`-də bu hökmə zidd və ya onu məhdudlaşdıran fakt var, hesabatın həmin yerində deyilmir.
 Yanındakı "ehtimal ki" kimi söz yalnız sübut həqiqətən o istiqaməti göstərirsə kifayətdir. Belə halda `problem`-də hökmün sübutun icazə verdiyi ən güclü formasını da yaz: "...; belə yaz: ...". `id`-yə ən yaxın faktı qoy.
 
+Qovluqda `risks.md` varsa, onu da oxu: hesabat bir maddəni, aləti və ya proseduru müzakirə edir, amma orada yazılan ağır zərəri, "olmaz" şərtini və ya kəsmə qaydasını demirsə, yaxud kimə verildiyini mənbədən geniş yazırsa, bunu da hal kimi yaz.
+
 Üslub, yuvarlaqlaşdırma, düz hesablama və sənin öz biliyin təhrif deyil. `drift.json` yaz: `[{"id": "bazar3", "text": "cümlədən qısa parça", "problem": "bir cümlə"}]`, yoxdursa `[]`. Cavabın: say və hər hal bir sətirdə.
 
 ## `doubt.json`

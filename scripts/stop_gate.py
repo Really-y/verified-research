@@ -24,6 +24,9 @@ def missing(folder, now):
     out = list(E.gate(folder))[:8]
     if not (folder / "report.md").exists():
         out.append("report.md yoxdur: `evidence.py render`")
+    left = E.absent_open(folder)
+    if left:
+        out.append("yoxlanmamış \"tapılmadı\" cümləsi: %d (`evidence.py absent`)" % len(left))
     w, d = folder / "wording.json", folder / "drift.json"
     if not w.exists():
         out.append("yazı yoxlaması edilməyib: `evidence.py wording`, sonra checker agenti `wording` sözü ilə")

@@ -1,5 +1,6 @@
 """evidence.py: fakt tapılan anda yoxlanır, heç nə silinmir, link itmir, xəbərdarlıqlar bloklamır."""
 import contextlib
+import gzip
 import io
 import json
 import os
@@ -121,7 +122,7 @@ with tempfile.TemporaryDirectory() as t:
     J("plan.json", [{"item": "boş", "kind": "figure"}, {"item": "r", "kind": "rival", "facts": ["s2"]}, {"item": "yox", "kind": "cause", "facts": ["zz9"]}])
     rc, out = run(E.cmd_gate, d)
     assert rc == 1 and "boş | təsdiqlənmiş" in out and "rival üçün result" in out and "rival sınanmayıb" in out and "zz9" in out and "risk bəndi 0" in out and "yenilənməyib" in out and "sintez.json yoxdur" in out, out
-    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 2 + [{"item": "y", "kind": "figure", "facts": ["s2"], "by": "after_findings"}] + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2 + [{"item": "yol", "kind": "route", "facts": ["s2"]}] * 4)
+    J("plan.json", [{"item": "a", "kind": "cause", "searched": ["x", "y"]}] * 2 + [{"item": "b", "kind": "risk", "skip": "aid deyil"}] + [{"item": "q", "kind": "figure", "facts": ["s2"], "by": "skeptic"}] * 2 + [{"item": "y", "kind": "figure", "facts": ["s2"], "by": "after_findings"}] + [{"item": "c", "kind": "rival", "facts": ["s2"], "result": "rejected", "killer": "k", "searched": ["q"]}] * 2 + [{"item": "yol", "kind": "route", "facts": ["s2"], "agents": []}] * 4)
     S = dict(conclusion="n", facts=["s2", "s6"], cause="c", conflict="k", verdict="h", changes_if="i")
     J("sintez.json", [S] * 3)
     rc, out = run(E.cmd_gate, d)
@@ -183,4 +184,17 @@ vg = lambda f, **k: E.voice_gaps([dict(conclusion="n", facts=f, **k)], vr)
 assert "öz sözünə" in vg(["c1", "c2"])[0] and not vg(["c1", "c2"], self_reported="şirkət") and not vg(["c1", "i1"]) and "n1" in vg(["c1", "n1"])[0]
 bv = E.bare_verdicts("## Beans, not capacity, are the real bottleneck\nOutput fell 5% [[a1]]. Price is therefore the main driver of contracts. Short one.\n| a | b c d e f g |\n## Boş bölmə\nBurada heç bir istinad yoxdur, ona görə keçilir.\n")
 assert [x for x, _ in bv] == ["Beans, not capacity, are the real bottleneck", "Price is therefore the main driver of contracts."] and bv[0][1] == ["a1"], bv
+with tempfile.TemporaryDirectory() as t4:   # yanlış "tapılmadı" və itən xəbərdarlıq: cavab sitat gətirilməyən saxlanmış səhifədədir
+    d4 = Path(t4) / "research" / "x"; (d4 / "ev").mkdir(parents=True); (d4.parent / ".pages").mkdir()
+    for n, u, x in (("a", "https://n.ch/1", "Child labour story about cocoa farms. ECOM is Lindt official supplier of Ghanaian cocoa beans. Other text follows here."),
+                    ("b", "https://l.gov/2", "Drugx tablets label. Drugx is contraindicated in: acute hepatitis; severe kidney failure. Patients should be warned of the risk of hepatic injury. Do not stop abruptly, reduce gradually."),
+                    ("c", "https://o.com/3", "Another medicine carries a risk of hepatic injury in some patients.")):
+        (d4.parent / ".pages" / (n + ".json.gz")).write_bytes(gzip.compress(json.dumps(dict(url=u, text=x)).encode()))
+    w4 = lambda n, v: (d4 / n).write_text(v if isinstance(v, str) else json.dumps(v), encoding="utf-8")
+    w4("report.src.md", "## Lindt\nNo supplier names found for this brand. Riski yoxdur və qiymət sabitdir.\n| Lindt | Təchizatçı tapılmadı |\n")
+    _, out = run(E.cmd_absent, d4); assert "cümləsi: 2" in out and "Riski" not in out, out
+    w4("absent.json", [dict(text="supplier names found", all=["lindt"], any=["supplier"]), dict(text="Təchizatçı tapılmadı", all=["lindt"], any=["supplier"], verdict="changed")])
+    _, out = run(E.cmd_absent, d4); assert "cümləsi: 1" in out and "ECOM is Lindt" in (d4 / "absent.md").read_text(encoding="utf-8"), out
+    w4("plan.json", [dict(item="r", kind="route", agents=["drugx|dgx"])]); run(E.cmd_risks, d4); m4 = (d4 / "risks.md").read_text(encoding="utf-8")
+    assert "severe kidney failure" in m4 and "warned of the risk of hepatic injury" in m4 and "abruptly" in m4 and "o.com" not in m4 and "etiketi" in m4, m4
 print("test_evidence: OK")
