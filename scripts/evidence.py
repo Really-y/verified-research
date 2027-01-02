@@ -9,6 +9,8 @@
   evidence.py gate research/<ad>                       # plan.json və sintez.json-un boş yerləri; boşluq varsa çıxış kodu 1
   evidence.py recall research/<ad> "kakao" "gəlir"     # əvvəlki araşdırmaların təsdiqlənmiş faktları
   evidence.py against research/<ad> "battery" "UPS"    # tövsiyə etdiyin şey oxunmuş sənədlərdə qadağan və ya şərtlidirmi
+  evidence.py risks research/<ad>                      # route-lardakı maddə, alət və prosedurların xəbərdarlıqları oxunmuş bütün səhifələrdən
+  evidence.py absent research/<ad>                     # hesabatın "tapılmadı" cümlələri oxunmuş səhifələrlə təkzib olunurmu
   evidence.py wording research/<ad>                    # wording.json: hesabatın sətri + faktları; checker cümlənin faktı təhrif etdiyini tapır
   evidence.py render research/<ad>/report.src.md [--lang az|en|ru|tr]   # report.md + evidence.md
 
@@ -333,6 +335,114 @@ def cmd_against(folder, terms):
     return 0
 
 
+# "tapılmadı" deyən cümlə: az, en, ru, tr. Tək "yoxdur" sayılmır ("riski yoxdur"), yanında sübut, məlumat, tədqiqat sözü lazımdır
+ABSENT_RE = re.compile(
+    r"(?i)tap(?:ılma|ma|a bilmə)(?:dı|yıb|mış|dıq|dım|yan)|(?:sına|ölçül|öyrənil|yoxla|açıqla)n?m[əa]y(?:ib|ıb)|(?:sübut|məlumat|tədqiqat|sınaq|rəqəm|mənbə)\w*\s+(?:\w+\s+){0,2}yoxdur|"
+    r"\b(?:found no(?:ne|thing)?|no (?:\w+ ){0,3}(?:found|evidence|data|studies|trials|names?|figures?)|not (?:found|find|disclosed|tested|studied|published)|none found|could not (?:find|verify)|never (?:been )?(?:tested|studied))\b|"
+    r"не (?:найден|нашл|обнаруж|раскры|изуч)|нет (?:данных|доказательств|исследован)|bulunama|bulamad|kanıt yok|veri yok")
+RISK_RE = (
+    ("olmaz", re.compile(r"(?i)contraindicat|should not (?:be )?(?:use|take|given|prescri|receive)|do not (?:use|take)|must not|not recommended|reserved for|only (?:in|for|when|if)\b|əks[- ]göstəriş|противопоказан|kontrendike")),
+    ("ağır zərər", re.compile(r"(?i)boxed warning|fatal|death|life-threatening|serious (?:adverse|risk|harm|side)|suicidal|hepatotox|hepatitis|(?:hepatic|hepatocellular|liver) (?:injury|failure|damage|insufficiency|disease)|meningioma|thrombo|osteopor|bone (?:loss|mineral)|seizure|overdose|toxicit|irreversib|остеопор|смерт")),
+    ("kəsmə", re.compile(r"(?i)discontinu|withdraw|abrupt|taper|gradually reduc|after stopping|отмен[аыу]")),
+    ("hamiləlik, yaş", re.compile(r"(?i)pregnan|breast-?feed|lactat|fetal|teratogen|adolescen|children|paediatric|pediatric|elderly|беремен|детям")),
+    ("birgə istifadə", re.compile(r"(?i)interact|co-?administ|concomitant|combin(?:ed|ation) with|together with|serotonin syndrome|взаимодейств")))
+
+
+def saved_pages(folder):
+    """(url, mətn): araşdırmanın açdığı bütün səhifələr, sitat gətirilməyənlər də. Şəbəkəyə çıxmır."""
+    for p in sorted(V.snap_dir_for(Path(folder).resolve().parent.parent).glob("*.gz")):
+        try:
+            d = json.loads(gzip.decompress(p.read_bytes()))
+        except (OSError, ValueError, EOFError):
+            continue
+        if isinstance(d, dict) and d.get("text") and not d.get("note"):
+            yield str(d.get("url") or p.name), re.sub(r"\s+", " ", str(d["text"]))
+
+
+def sentences(text):
+    return [s for s in dict.fromkeys(re.split(r"(?<=[.!?;•])\s+", text)) if 25 < len(s) < 700]
+
+
+def cmd_risks(folder, per=6):
+    """Hər `agents` adı üçün xəbərdarlıqlar, növ üzrə. Qısaltma və başqa ad: "acetylsalicylic acid|ASA". Adı çəkməyən cümlə yalnız səhifə həmin maddə haqqındadırsa (ad başlıqda və ya çox tez-tez) sayılır.
+    Qadağa çox vaxt siyahıdır, ona görə cümlədən sonrakı hissə də göstərilir; eyni etiketin surətləri bir dəfə sayılır."""
+    names = list(dict.fromkeys(str(a).strip().lower() for p in load(Path(folder) / "plan.json") for a in p.get("agents") or [] if str(a).strip()))
+    pages, out = list(saved_pages(folder)) if names else [], []
+    for name in names:
+        nx = re.compile(r"(?i)\b(?:%s)" % "|".join(re.escape(a.strip()) + (r"\b" if len(a.strip()) < 5 else "") for a in name.split("|") if a.strip()))
+        about = [(u, x, bool(nx.search(x[:400])) or len(nx.findall(x)) * 1500 > len(x)) for u, x in pages if nx.search(x)]
+        out.append("# %s (%d səhifədə)" % (name, len(about)))
+        for kind, rx in RISK_RE:
+            hits = []
+            for u, text, own in about:
+                for m in rx.finditer(text):
+                    a = max([text.rfind(c, 0, m.start()) for c in ".;•!?"]) + 1
+                    b = min([k for k in (text.find(c, m.end()) for c in ".;!?") if k > 0] or [len(text)]) + 1
+                    s = text[a:b].strip()
+                    near = bool(nx.search(text[max(0, a - 250):b + 100]))
+                    if not near and not own or len(s) < 20:
+                        continue
+                    tail = text[b:b + 320].strip() if re.search(r"(?i)contraindicat|əks[- ]göstəriş|противопоказан", s) else ""
+                    strong = len(re.findall(r"(?i)contraindicat|warn|risk of|boxed|fatal|should not|do not|avoid|severe|serious", s + tail))
+                    hits.append((-(2 * near + own + V.is_official(V.host_of(u)) + min(strong, 4)), u, s[:380] + (" … " + tail if tail else "")))
+            seen, got, picked = {}, set(), []
+            for _, u, s in sorted(hits):
+                key = re.sub(r"\W+", "", s.lower())[:70]
+                if key not in got and seen.get(V.host_of(u), 0) < 3 and len(picked) < per:
+                    got.add(key)
+                    seen[V.host_of(u)] = seen.get(V.host_of(u), 0) + 1
+                    picked.append("- %s | %s" % (s, u))
+            out.append("## %s\n%s" % (kind, "\n".join(picked) or "- oxunmuş səhifələrdə yoxdur: rəsmi etiketi və ya təlimatı aç"))
+    (Path(folder) / "risks.md").write_text("\n".join(out) + "\n", encoding="utf-8")
+    print("yazıldı: %s, %d ad: %s" % (Path(folder) / "risks.md", len(names), ", ".join(names) or "route-larda `agents` boşdur"))
+    return 0
+
+
+def absences(src):
+    return [s.strip("#*-| ") for line in src.split("## Mənbələr")[0].splitlines() for s in re.split(r"(?<=[.!?;])\s+|\s*\|\s*", line) if len(s) > 15 and ABSENT_RE.search(s)]
+
+
+def absent_open(folder):
+    """absent.json-da hökmü olmayan "tapılmadı" cümlələri."""
+    src = Path(folder) / "report.src.md"
+    f = Path(folder) / "absent.json"
+    norm = lambda x: re.sub(r"\W+", " ", REF_RE.sub(" ", str(x))).strip().lower()
+    done = [norm(r.get("text")) for r in (load(f) if f.exists() else []) if r.get("verdict") in ("holds", "changed")]
+    return [s for s in absences(src.read_text(encoding="utf-8")) if not any(d and d in norm(s) for d in done)] if src.exists() else []
+
+
+def cmd_absent(folder, per=8):
+    """absent.json: [{"text": cümlədən parça, "all": [...], "any": [...]}]. `all`-ın hamısı və `any`-dən biri keçən cümlələri bütün saxlanmış səhifələrdən göstərir."""
+    f = Path(folder) / "absent.json"
+    rows = load(f) if f.exists() else []
+    pages, out = list(saved_pages(folder)) if rows else [], []
+    for r in rows:
+        need, some = [str(x).lower() for x in r.get("all") or []], [str(x).lower() for x in r.get("any") or []]
+        hits = []
+        for u, text in pages:
+            low = text.lower()
+            if (need or some) and all(x in low for x in need):
+                for s in sentences(text):
+                    l = s.lower()
+                    k = sum(x in l for x in some)
+                    if all(x in l for x in need) and (k or not some):
+                        hits.append((-k, len(s), u, s))
+        seen, picked = {}, []
+        for h in sorted(hits):
+            if seen.get(h[2], 0) < 2 and h[3] not in [x[1] for x in picked] and len(picked) < per:
+                seen[h[2]] = seen.get(h[2], 0) + 1
+                picked.append((h[2], h[3]))
+        out.append("# %s\n(%d uyğunluq)\n%s" % (r.get("text"), len(hits), "\n".join("- %s | %s" % (s[:420], u) for u, s in picked)))
+    if rows:
+        (Path(folder) / "absent.md").write_text("\n\n".join(out) + "\n", encoding="utf-8")
+        print("yazıldı: %s. Oxu, hər sətrə `verdict` yaz: holds və ya changed (hesabatı düzəlt)" % (Path(folder) / "absent.md"))
+    left = absent_open(folder)
+    print("yoxlanmamış \"tapılmadı\" cümləsi: %d" % len(left))
+    for s in left[:40]:
+        print(" - " + s[:200])
+    return 0
+
+
 ROUTE_RESULTS = ("works", "weak", "harmful", "unproven")
 PLAN_NEED = (("cause", 2), ("risk", 3), ("rival", 2), ("route", 4))   # ən tez-tez unudulan növlər: kök səbəb, risk, rəqib izah və ya seçim
 SYNTH_FIELDS = ("conclusion", "cause", "conflict", "verdict", "changes_if")
@@ -520,6 +630,8 @@ def gate(folder):
             out.append("PLAN | %s | təsdiqlənmiş fakt yoxdur və 2 fərqli axtarış yazılmayıb" % name)
         if p.get("kind") == "route" and not p.get("skip") and p.get("result") not in ROUTE_RESULTS:
             out.append("PLAN | %s | yol sınanmayıb: result yaz (%s)" % (name, ", ".join(ROUTE_RESULTS)))
+        if p.get("kind") == "route" and not p.get("skip") and not isinstance(p.get("agents"), list):
+            out.append("PLAN | %s | `agents` yaz: bu yolda işlənən maddə, alət, prosedur adları mənbə dilində (yoxdursa [])" % name)
         if p.get("kind") == "rival" and not p.get("skip"):
             if p.get("result") not in ("kept", "rejected", "open"):
                 out.append("PLAN | %s | rival üçün result yoxdur (kept, rejected, open)" % name)
@@ -540,6 +652,8 @@ def gate(folder):
         have = [p for p in plan if p.get("kind") == kind]
         if len(have) < n and not any(p.get("skip") for p in have):
             out.append("PLAN | %s bəndi %d-dir, ən azı %d lazımdır (mövzuya aid deyilsə, bir bəndə \"skip\": \"səbəb\" yaz)" % (kind, len(have), n))
+    if any(p.get("agents") for p in plan) and not (folder / "risks.md").exists():
+        out.append("RİSK | xəbərdarlıqlar yığılmayıb: `evidence.py risks %s`, risks.md-ni oxu" % folder)
     if not (folder / "sintez.json").exists():
         return out + ["SİNTEZ | sintez.json yoxdur"]
     synth = load(folder / "sintez.json")
@@ -756,6 +870,8 @@ def cmd_render(path, lang):
         print("ZƏİF MƏNBƏ (ensiklopediya, forum, bloq): %d. İlkin sənədlə əvəz et; yoxdursa, cümlədə mənbənin növünü de və qərarı ona söykəmə" % len(weak))
         for r in weak:
             print("   %s | %s | %s" % (r["id"], V.host_of(str(r["url"])), str(r.get("claim"))[:110]))
+    if absent_open(path.parent):
+        print("⚠ YOXLANMAMIŞ \"TAPILMADI\": %d cümlə. absent.json yaz, `evidence.py absent %s`" % (len(absent_open(path.parent)), path.parent))
     if (path.parent / "plan.json").exists():
         lost = [str(s.get("conclusion"))[:110] for s in load(path.parent / "sintez.json") if not set(s.get("facts") or []) & set(cited)] if (path.parent / "sintez.json").exists() else []
         for x in gate(path.parent) + ["SİNTEZ | %s | hesabatda yoxdur" % x for x in lost]:
@@ -791,6 +907,8 @@ def main():
     sp.add_parser("gate").add_argument("folder")
     sp.add_parser("map").add_argument("folder")
     sp.add_parser("challenge").add_argument("folder")
+    sp.add_parser("risks").add_argument("folder")
+    sp.add_parser("absent").add_argument("folder")
     for c in ("against", "recall"):
         p = sp.add_parser(c)
         p.add_argument("folder")
@@ -800,7 +918,7 @@ def main():
     p.add_argument("--lang", default="en", choices=sorted(LABELS))
     a = ap.parse_args()
     try:
-        return cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_map(a.folder) if a.cmd == "map" else cmd_challenge(a.folder) if a.cmd == "challenge" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
+        return cmd_risks(a.folder) if a.cmd == "risks" else cmd_absent(a.folder) if a.cmd == "absent" else cmd_verify(a.path) if a.cmd == "verify" else cmd_table(a.folder) if a.cmd == "table" else cmd_context(a.folder) if a.cmd == "context" else cmd_wording(a.folder) if a.cmd == "wording" else cmd_gate(a.folder) if a.cmd == "gate" else cmd_map(a.folder) if a.cmd == "map" else cmd_challenge(a.folder) if a.cmd == "challenge" else cmd_against(a.folder, a.terms) if a.cmd == "against" else cmd_recall(a.folder, a.terms) if a.cmd == "recall" else cmd_render(a.path, a.lang)
     except (OSError, ValueError) as e:
         print("✘ %s" % e)
         return 1
