@@ -261,7 +261,7 @@ What has been proven in real Claude Code sessions, and what has not, is written 
 
 ## 📜 License & attribution
 
-Copyright © 2026 **Yusif Ezizov / Azedev**. Licensed under the [Apache License 2.0](LICENSE).
+Copyright © 2027 **Yusif Ezizov / Azedev**. Licensed under the [Apache License 2.0](LICENSE).
 
 If you use, fork, modify or redistribute this project, you **must**:
 
